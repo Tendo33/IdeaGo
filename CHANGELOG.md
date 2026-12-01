@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1-saas] - 2026-11-30
+
+Hosted edition on `saas`. GitHub pre-release; Docker tag is `0.4.1-saas`
+only and does not move `latest` or `0.4`.
+
+### Changed
+- SaaS images publish to GHCR, and the server pulls them.
+- The dependency audit runs once, on the image's Python.
+- pip-audit findings on the saas line are cleared.
+
+### Documentation
+- `AGENTS.md` is the single entrypoint.
+- README badges and the Chinese frontend config note match the runtime
+  `/api/v1/config` path.
+
 ## [0.4.0-saas] - 2026-09-14
 
 Hosted/commercial edition on `saas`. GitHub pre-release; Docker tag is
