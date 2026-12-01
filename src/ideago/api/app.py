@@ -19,11 +19,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import RequestResponseEndpoint
 
 from ideago import __version__
 from ideago.api.errors import AppError, ErrorCode
 from ideago.api.routes import analyze, health, reports
-from ideago.config.settings import get_settings
+from ideago.config.settings import Settings, get_settings
 from ideago.observability.log_config import get_logger
 
 logger = get_logger(__name__)
@@ -103,7 +104,7 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 logger.warning("Failed to close source {}", source.platform.value)
 
 
-def _init_sentry(settings: Settings) -> None:  # type: ignore[name-defined]  # noqa: F821
+def _init_sentry(settings: Settings) -> None:
     """Initialize Sentry SDK if a DSN is configured."""
     if not settings.sentry_dsn:
         return
@@ -154,7 +155,9 @@ def create_app() -> FastAPI:
     from ideago.observability.metrics import metrics as _app_metrics
 
     @app.middleware("http")
-    async def trace_id_middleware(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
+    async def trace_id_middleware(
+        request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
         """Attach a unique trace ID and record metrics for every request."""
         trace_id = request.headers.get("X-Trace-Id") or uuid.uuid4().hex
         request.state.trace_id = trace_id
@@ -169,7 +172,9 @@ def create_app() -> FastAPI:
     _CSRF_EXEMPT_PATHS: set[str] = set()
 
     @app.middleware("http")
-    async def csrf_protection(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
+    async def csrf_protection(
+        request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
         """Reject cross-origin state-changing requests without a custom header.
 
         Browsers block cross-origin JS from setting custom headers, so
@@ -226,7 +231,9 @@ def create_app() -> FastAPI:
         )
 
     @app.middleware("http")
-    async def rate_limit_middleware(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
+    async def rate_limit_middleware(
+        request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
         """Sliding-window rate limiter for /analyze and /reports.
 
         Uses in-memory rate limiting keyed by IP and optional session ID.
@@ -269,7 +276,9 @@ def create_app() -> FastAPI:
         return await call_next(request)
 
     @app.middleware("http")
-    async def security_headers_middleware(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
+    async def security_headers_middleware(
+        request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
         """Add standard security headers to all responses."""
         response: Response = await call_next(request)
         response.headers["Content-Security-Policy"] = (

@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import NamedTuple
+from typing import Literal, NamedTuple, TypedDict
 from urllib.parse import urlsplit
 
 from tavily import AsyncTavilyClient
@@ -15,8 +15,16 @@ from ideago.models.research import Platform, RawResult
 from ideago.observability.log_config import get_logger
 from ideago.pipeline.query_builder import infer_query_family
 from ideago.sources.errors import SourceSearchError
+from ideago.sources.isolation import isolate_query
 
 logger = get_logger(__name__)
+
+
+class _TavilySearchKwargs(TypedDict, total=False):
+    query: str
+    max_results: int
+    search_depth: Literal["basic", "advanced"]
+    days: int
 
 
 class _ResolvedQuery(NamedTuple):
@@ -82,7 +90,7 @@ class TavilySource:
             return []
         query = resolved_query.text
         try:
-            search_kwargs: dict[str, object] = {
+            search_kwargs: _TavilySearchKwargs = {
                 "query": query,
                 "max_results": limit,
                 "search_depth": "basic",
@@ -90,7 +98,7 @@ class TavilySource:
             if self._max_age_days > 0:
                 search_kwargs["days"] = self._max_age_days
             response = await asyncio.wait_for(
-                self._client.search(**search_kwargs),  # type: ignore[arg-type]
+                self._client.search(**search_kwargs),
                 timeout=self._timeout,
             )
             ranked_items = sorted(
@@ -153,13 +161,13 @@ class TavilySource:
             resolved_query: _ResolvedQuery,
         ) -> tuple[str, list[RawResult] | Exception]:
             async with semaphore:
-                try:
-                    return resolved_query.text, await self._search_single_query(
+                return await isolate_query(
+                    resolved_query.text,
+                    self._search_single_query(
                         resolved_query,
                         limit,
-                    )
-                except Exception as exc:  # noqa: BLE001
-                    return resolved_query.text, exc
+                    ),
+                )
 
         grouped_results = await asyncio.gather(
             *(run_query(query) for query in resolved_queries),

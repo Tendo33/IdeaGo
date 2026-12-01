@@ -205,7 +205,7 @@ def request_model_summary(
     )
 
     try:
-        with urlopen(request, timeout=timeout) as response:  # noqa: S310
+        with urlopen(request, timeout=timeout) as response:
             response_payload = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
         print(f"[WARN] Model request HTTP error: {exc.code}", file=sys.stderr)

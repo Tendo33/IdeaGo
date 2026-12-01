@@ -35,7 +35,7 @@ from ideago.pipeline.exceptions import (
     IntentParsingError,
 )
 from ideago.pipeline.extractor import Extractor
-from ideago.pipeline.graph_state import GraphState
+from ideago.pipeline.graph_state import GraphState, merge_graph_state
 from ideago.pipeline.intent_parser import IntentParser
 from ideago.pipeline.merger import merge_competitors
 from ideago.pipeline.nodes_confidence import (
@@ -741,8 +741,7 @@ class PipelineNodes:
     async def aggregate_node(self, state: GraphState) -> GraphState:
         """Backward-compatible: merge + analyze in one step."""
         merge_result = await self.merge_node(state)
-        combined_state: GraphState = {**state, **merge_result}  # type: ignore[typeddict-item]
-        return await self.analyze_node(combined_state)
+        return await self.analyze_node(merge_graph_state(state, merge_result))
 
     async def assemble_report_node(self, state: GraphState) -> GraphState:
         """Assemble final report object from graph state."""

@@ -106,7 +106,7 @@ class TestCurrentDateTime:
 
         class FixedDateTime(datetime):
             @classmethod
-            def now(cls, tz=None):  # noqa: ANN001
+            def now(cls, tz=None):
                 if tz is timezone.utc:
                     return cls(2026, 2, 20, 0, 30, 0, tzinfo=timezone.utc)
                 return cls(2026, 2, 19, 16, 30, 0)
@@ -120,7 +120,7 @@ class TestCurrentDateTime:
 
         class FixedDateTime(datetime):
             @classmethod
-            def now(cls, tz=None):  # noqa: ANN001
+            def now(cls, tz=None):
                 if tz is timezone.utc:
                     return cls(2026, 2, 20, 0, 30, 1, tzinfo=timezone.utc)
                 return cls(2026, 2, 19, 16, 30, 2)

@@ -19,9 +19,7 @@ T = TypeVar("T")
 logger = get_logger(__name__)
 
 
-# =============================================================================
 # Unified Decorators - Auto-detect Sync/Async
-# =============================================================================
 
 
 def timing(
@@ -127,9 +125,7 @@ def log_calls(
     return decorator
 
 
-# =============================================================================
 # Helper Implementations - Sync
-# =============================================================================
 
 
 def _sync_timing_impl(func: Callable[P, R]) -> Callable[P, R]:
@@ -220,9 +216,7 @@ def _sync_log_calls_impl(
     return wrapper
 
 
-# =============================================================================
 # Helper Implementations - Async
-# =============================================================================
 
 
 def _async_timing_impl(
@@ -318,9 +312,7 @@ def _async_log_calls_impl(
     return wrapper
 
 
-# =============================================================================
 # Other Decorators
-# =============================================================================
 
 
 def deprecated(reason: str = "") -> Callable[[Callable[P, R]], Callable[P, R]]:
@@ -343,26 +335,7 @@ def deprecated(reason: str = "") -> Callable[[Callable[P, R]], Callable[P, R]]:
     return decorator
 
 
-def singleton(cls: type[T]) -> type[T]:
-    """Decorator to make a class a singleton.
-
-    Args:
-        cls: Class to decorate
-    """
-    instances: dict[type[T], T] = {}
-
-    @functools.wraps(cls)
-    def wrapper(*args: Any, **kwargs: Any) -> T:
-        if cls not in instances:
-            instances[cls] = cls(*args, **kwargs)
-        return instances[cls]
-
-    return wrapper  # type: ignore
-
-
-# =============================================================================
 # Context Managers as Decorators
-# =============================================================================
 
 
 class ContextTimer:
@@ -443,7 +416,6 @@ __all__ = [
     "catch_exceptions",
     "log_calls",
     "deprecated",
-    "singleton",
     "ContextTimer",
     "AsyncContextTimer",
     "timing_decorator",

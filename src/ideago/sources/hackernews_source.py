@@ -15,6 +15,7 @@ from ideago.models.research import Platform, RawResult
 from ideago.observability.log_config import get_logger
 from ideago.pipeline.query_builder import infer_query_family
 from ideago.sources.errors import SourceSearchError
+from ideago.sources.isolation import isolate_query
 from ideago.utils.text_utils import decode_entities_and_strip_html
 
 logger = get_logger(__name__)
@@ -166,13 +167,13 @@ class HackerNewsSource:
             resolved_query: _ResolvedQuery,
         ) -> tuple[str, list[RawResult] | Exception]:
             async with semaphore:
-                try:
-                    return resolved_query.text, await self._search_single_query(
+                return await isolate_query(
+                    resolved_query.text,
+                    self._search_single_query(
                         resolved_query,
                         limit,
-                    )
-                except Exception as exc:  # noqa: BLE001
-                    return resolved_query.text, exc
+                    ),
+                )
 
         grouped_results = await asyncio.gather(
             *(run_query(query) for query in resolved_queries),

@@ -12,7 +12,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import type { ResearchReport } from '@/lib/types/research'
 import { exportReport } from '@/lib/api/client'
-import { buttonVariants } from '@/components/ui/Button'
+import { buttonVariants } from '@/components/ui/buttonVariants'
 import { formatAppDateTime } from '@/lib/utils/dateLocale'
 import { Dropdown, DropdownItem } from './ReportHeaderMenu'
 import {

@@ -13,7 +13,6 @@ from ideago.utils.decorator_utils import (
     deprecated,
     log_calls,
     retry_decorator,
-    singleton,
     timing_decorator,
 )
 
@@ -187,40 +186,6 @@ class TestDeprecated:
             pass
 
         assert legacy_func.__name__ == "legacy_func"
-
-
-class TestSingleton:
-    """Tests for singleton decorator."""
-
-    def test_singleton_same_instance(self) -> None:
-        """Test that singleton returns same instance."""
-
-        @singleton
-        class MyClass:
-            def __init__(self, value: int = 0):
-                self.value = value
-
-        instance1 = MyClass(10)
-        instance2 = MyClass(20)
-
-        assert instance1 is instance2
-        assert instance1.value == 10  # First call's value
-
-    def test_singleton_different_classes(self) -> None:
-        """Test that different classes have different singletons."""
-
-        @singleton
-        class ClassA:
-            pass
-
-        @singleton
-        class ClassB:
-            pass
-
-        a = ClassA()
-        b = ClassB()
-
-        assert a is not b
 
 
 class TestContextTimer:

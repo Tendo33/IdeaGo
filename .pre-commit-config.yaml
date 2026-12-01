@@ -26,13 +26,16 @@ repos:
       - id: ruff-format
         exclude: ^\.trellis/
 
-  # Optional: Type checking with mypy (commented out for now)
-  # - repo: https://github.com/pre-commit/mirrors-mypy
-  #   rev: v1.8.0
-  #   hooks:
-  #     - id: mypy
-  #       additional_dependencies: [types-all]
-  #       args: [--ignore-missing-imports]
+  # mypy runs from the project environment so it sees the installed packages
+  # and the [tool.mypy] settings in pyproject.toml.
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        entry: uv run mypy
+        language: system
+        types: [python]
+        pass_filenames: false
 
 # Configuration for pre-commit
 default_stages: [pre-commit]

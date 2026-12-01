@@ -99,10 +99,10 @@ def update_file_content(
         content = file_path.read_text(encoding="utf-8")
         original_content = content
 
-        # 替换包名 (下划线版本)
+        # 包名，下划线形式
         content = content.replace(old_package, new_package)
 
-        # 替换项目名 (连字符版本)
+        # 项目名，连字符形式
         content = content.replace(old_project, new_project)
 
         if content != original_content:

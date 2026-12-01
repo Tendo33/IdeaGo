@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { startAnalysis } from '@/lib/api/client'
 import type { ResearchReport } from '@/lib/types/research'
 import { normalizeSourceErrorMessage } from '@/lib/utils/sourceErrorMessage'
-import { buttonVariants } from '@/components/ui/Button'
+import { buttonVariants } from '@/components/ui/buttonVariants'
 import { broadenQuery } from './query'
 
 export function BlueOceanState({ query }: { query: string }) {
