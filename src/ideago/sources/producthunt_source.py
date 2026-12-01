@@ -13,6 +13,7 @@ from ideago.models.research import Platform, RawResult
 from ideago.observability.log_config import get_logger
 from ideago.pipeline.query_builder import infer_query_family
 from ideago.sources.errors import SourceSearchError
+from ideago.sources.isolation import isolate_query
 
 logger = get_logger(__name__)
 # Product Hunt rate-limits aggressively, and every non-200 was treated alike:
@@ -292,13 +293,13 @@ class ProductHuntSource:
             resolved_query: _ResolvedQuery,
         ) -> tuple[str, list[str] | Exception]:
             async with query_semaphore:
-                try:
-                    return resolved_query.text, await self._find_topic_slugs(
+                return await isolate_query(
+                    resolved_query.text,
+                    self._find_topic_slugs(
                         query=resolved_query.text,
                         first=5,
-                    )
-                except Exception as exc:  # noqa: BLE001
-                    return resolved_query.text, exc
+                    ),
+                )
 
         query_slug_results = await asyncio.gather(
             *(discover_slugs(query) for query in resolved_queries),
@@ -345,15 +346,15 @@ class ProductHuntSource:
 
         async def fetch_slug(slug: str) -> tuple[str, list[dict[str, Any]] | Exception]:
             async with semaphore:
-                try:
-                    return slug, await self._fetch_posts_by_topic(
+                return await isolate_query(
+                    slug,
+                    self._fetch_posts_by_topic(
                         topic_slug=slug,
                         posted_after_iso=posted_after,
                         page_size=page_size,
                         max_pages=max_pages,
-                    )
-                except Exception as exc:  # noqa: BLE001
-                    return slug, exc
+                    ),
+                )
 
         grouped_posts = await asyncio.gather(
             *(fetch_slug(slug) for slug in unique_slugs),

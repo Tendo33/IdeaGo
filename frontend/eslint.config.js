@@ -3,6 +3,7 @@ import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
+import comments from '@eslint-community/eslint-plugin-eslint-comments'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
@@ -18,6 +19,26 @@ export default defineConfig([
     languageOptions: {
       ecmaVersion: 2020,
       globals: globals.browser,
+    },
+  },
+  {
+    files: ['**/*.{ts,tsx}'],
+    plugins: { '@eslint-community/eslint-comments': comments },
+    rules: {
+      'no-warning-comments': ['error', {
+        terms: ['fixme', 'hack', 'xxx', 'workaround', '临时方案', '权宜'],
+        location: 'start',
+      }],
+      '@typescript-eslint/ban-ts-comment': ['error', {
+        'ts-ignore': true,
+        'ts-nocheck': true,
+        'ts-expect-error': 'allow-with-description',
+        minimumDescriptionLength: 10,
+      }],
+      '@eslint-community/eslint-comments/no-unlimited-disable': 'error',
+      '@eslint-community/eslint-comments/require-description': ['error', {
+        ignore: ['eslint-enable', 'eslint-env', 'exported', 'global', 'globals'],
+      }],
     },
   },
 ])

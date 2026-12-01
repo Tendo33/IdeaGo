@@ -8,8 +8,9 @@ FastAPI 认证依赖注入：优先使用后端自签 JWT，
 from __future__ import annotations
 
 import contextlib
+import enum
 import time
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple
 
 import httpx
 import jwt
@@ -24,8 +25,14 @@ from ideago.observability.log_config import get_logger
 
 logger = get_logger(__name__)
 
-# Sentinel: distinguishes "not resolved yet" from "resolved to no user".
-_UNRESOLVED = object()
+
+class _Unresolved(enum.Enum):
+    """Marks a request whose user is not resolved yet, as opposed to ``None``."""
+
+    TOKEN = enum.auto()
+
+
+_UNRESOLVED = _Unresolved.TOKEN
 
 _http_client: httpx.AsyncClient | None = None
 _jwks_cache: dict[str, Any] | None = None
@@ -332,9 +339,11 @@ async def get_optional_user(request: Request) -> AuthUser | None:
     """
     state = getattr(request, "state", None)
     if state is not None:
-        cached = getattr(state, "_auth_user_resolution", _UNRESOLVED)
+        cached: AuthUser | None | Literal[_Unresolved.TOKEN] = getattr(
+            state, "_auth_user_resolution", _UNRESOLVED
+        )
         if cached is not _UNRESOLVED:
-            return cached  # type: ignore[return-value]
+            return cached
 
     user = await _resolve_user(request)
 

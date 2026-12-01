@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { buttonVariants } from '@/components/ui/Button'
+import { buttonVariants } from '@/components/ui/buttonVariants'
 
 export interface CompareFloatingBarProps {
   count: number

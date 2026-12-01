@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buttonVariants } from './Button'
+import { buttonVariants } from './buttonVariants'
 
 describe('buttonVariants visual normalization', () => {
   it('uses calmer baseline typography by default', () => {

@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from ideago.api.errors import AppError, ErrorCode
 from ideago.observability.error_catalog import AlertLevel, log_error_event
+
+if TYPE_CHECKING:
+    from loguru import Logger
 
 _STATUS_TO_ERROR_CODE = {
     400: ErrorCode.VALIDATION_ERROR,
@@ -20,7 +25,7 @@ _STATUS_TO_ERROR_CODE = {
 
 def register_exception_handlers(
     app: FastAPI,
-    logger,  # type: ignore[no-untyped-def]
+    logger: Logger,
     *,
     log_error_event_fn=log_error_event,
 ) -> None:

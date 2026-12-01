@@ -2561,7 +2561,7 @@ async def test_langgraph_engine_retrieval_observability_uses_runtime_adaptive_qu
 
     with (
         patch.object(
-            pipeline_nodes._SourceAdaptiveController,  # noqa: SLF001
+            pipeline_nodes._SourceAdaptiveController,
             "get_budget",
             autospec=True,
             side_effect=_adaptive_trimmed_budget,
@@ -2737,7 +2737,7 @@ async def test_langgraph_engine_orchestration_preserves_query_family_metadata(
 
 
 def test_source_adaptive_controller_preserves_degradation_behavior() -> None:
-    controller = pipeline_nodes._SourceAdaptiveController(  # noqa: SLF001
+    controller = pipeline_nodes._SourceAdaptiveController(
         runtime_metrics={},
         source_timeout=5,
     )

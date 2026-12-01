@@ -17,6 +17,7 @@ from ideago.models.research import Platform, RawResult
 from ideago.observability.log_config import get_logger
 from ideago.pipeline.query_builder import infer_query_family
 from ideago.sources.errors import SourceSearchError
+from ideago.sources.isolation import isolate_query
 from ideago.utils.text_utils import decode_entities_and_strip_html
 
 logger = get_logger(__name__)
@@ -464,33 +465,35 @@ class RedditSource:
             else _INTER_REQUEST_DELAY
         )
 
+        async def search_one(resolved_query: _ResolvedQuery) -> list[RawResult]:
+            async with request_lock:
+                if use_public_fallback:
+                    if self._public_fallback_forbidden:
+                        raise SourceSearchError(
+                            self.platform.value,
+                            "Reddit public fallback is blocked; "
+                            "skipped after the first rejection",
+                            status_code=403,
+                        )
+                    result = await self._search_single_query_public(
+                        resolved_query,
+                        limit,
+                    )
+                else:
+                    result = await self._search_single_query_oauth(
+                        resolved_query,
+                        limit,
+                    )
+                await asyncio.sleep(inter_request_delay)
+            return result
+
         async def run_query(
             resolved_query: _ResolvedQuery,
         ) -> tuple[str, list[RawResult] | Exception]:
             async with semaphore:
-                try:
-                    async with request_lock:
-                        if use_public_fallback:
-                            if self._public_fallback_forbidden:
-                                raise SourceSearchError(
-                                    self.platform.value,
-                                    "Reddit public fallback is blocked; "
-                                    "skipped after the first rejection",
-                                    status_code=403,
-                                )
-                            result = await self._search_single_query_public(
-                                resolved_query,
-                                limit,
-                            )
-                        else:
-                            result = await self._search_single_query_oauth(
-                                resolved_query,
-                                limit,
-                            )
-                        await asyncio.sleep(inter_request_delay)
-                    return resolved_query.text, result
-                except Exception as exc:  # noqa: BLE001
-                    return resolved_query.text, exc
+                return await isolate_query(
+                    resolved_query.text, search_one(resolved_query)
+                )
 
         grouped_results = await asyncio.gather(
             *(run_query(query) for query in resolved_queries),

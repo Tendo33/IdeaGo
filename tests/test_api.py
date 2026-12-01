@@ -3285,7 +3285,13 @@ async def test_health_route_internal_checks_and_main_entrypoint(tmp_path) -> Non
     assert degraded["status"] == "degraded"
     assert degraded["sources"] == {}
 
-    main_settings = type("Settings", (), {"host": "127.0.0.1", "port": 9000})()
+    main_settings = Settings(
+        _env_file=None,
+        host="127.0.0.1",
+        port=9000,
+        trust_proxy_headers=True,
+        forwarded_allow_ips="10.0.0.2, 10.0.0.3",
+    )
     with (
         patch("ideago.config.settings.get_settings", return_value=main_settings),
         patch("ideago.api.app.create_app", return_value="app"),
@@ -3300,7 +3306,7 @@ async def test_health_route_internal_checks_and_main_entrypoint(tmp_path) -> Non
         host="127.0.0.1",
         port=9000,
         proxy_headers=True,
-        forwarded_allow_ips="127.0.0.1",
+        forwarded_allow_ips=["10.0.0.2", "10.0.0.3"],
     )
 
 

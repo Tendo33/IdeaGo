@@ -908,7 +908,7 @@ def reload_settings(env_file: Path | None = None) -> Settings:
     global _settings_override
     get_settings.cache_clear()
     if env_file is not None:
-        _settings_override = Settings(_env_file=str(env_file))  # type: ignore[call-arg]
+        _settings_override = Settings(_env_file=str(env_file))
     else:
         _settings_override = None
     return get_settings()

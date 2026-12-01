@@ -686,20 +686,3 @@ async def set_user_quota(
         raise DependencyUnavailableError(
             "quota_update_network_error", dependency="supabase_profiles"
         ) from err
-
-
-# The account-deletion saga lives in `account_deletion.py`. Re-exported here so
-# existing imports (and their patch targets in tests) keep working.
-from ideago.auth.account_deletion import (  # noqa: E402
-    delete_auth_identity,
-    delete_billing_customer_data,
-    delete_user_account,
-    delete_user_data,
-)
-
-__all__ = [
-    "delete_auth_identity",
-    "delete_billing_customer_data",
-    "delete_user_account",
-    "delete_user_data",
-]

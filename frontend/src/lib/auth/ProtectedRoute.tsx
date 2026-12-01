@@ -2,7 +2,7 @@ import { Navigate, useLocation, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ShieldOff, ArrowLeft } from 'lucide-react'
 import { useAuth } from './useAuth'
-import { buttonVariants } from '@/components/ui/Button'
+import { buttonVariants } from '@/components/ui/buttonVariants'
 
 function RouteLoadingSpinner() {
   const { t } = useTranslation()

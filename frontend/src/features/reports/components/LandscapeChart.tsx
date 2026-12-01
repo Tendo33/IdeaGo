@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { getCompetitorDomId } from '../competitor'
 import type { Competitor } from '@/lib/types/research'
-import { buttonVariants } from '@/components/ui/Button'
+import { buttonVariants } from '@/components/ui/buttonVariants'
 
 interface LandscapeChartProps {
   competitors: Competitor[]

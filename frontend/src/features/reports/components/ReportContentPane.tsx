@@ -13,7 +13,7 @@ import { AllFailedState, BlueOceanState } from '@/features/reports/components/Re
 import { getCompetitorId } from '@/features/reports/competitor'
 import type { Platform, ResearchReport } from '@/lib/types/research'
 import type { SortKey, ViewMode } from './useCompetitorFilters'
-import { buttonVariants } from '@/components/ui/Button'
+import { buttonVariants } from '@/components/ui/buttonVariants'
 
 const LandscapeChart = lazy(async () => {
   const chartModule = await import('@/features/reports/components/LandscapeChart')

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import sys
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -122,9 +123,6 @@ class LangGraphEngine:
         thread_id = report_id or str(uuid4())
         config = {"configurable": {"thread_id": thread_id}}
         saver_cm, saver = await self._open_checkpoint_saver()
-        exc_type = None
-        exc = None
-        tb = None
         try:
             await saver.setup()
             graph = self._build_graph(nodes, saver)
@@ -140,13 +138,10 @@ class LangGraphEngine:
                 if force_refresh:
                     input_state["force_refresh"] = True
                 result_state = await graph.ainvoke(input_state, config=config)
-        except BaseException as run_exc:  # noqa: BLE001
-            exc_type = type(run_exc)
-            exc = run_exc
-            tb = run_exc.__traceback__
-            raise
         finally:
-            await asyncio.shield(saver_cm.__aexit__(exc_type, exc, tb))
+            # Shielded so a cancelled run still closes the checkpoint saver.
+            # Inside `finally`, sys.exc_info() is the exception in flight, if any.
+            await asyncio.shield(saver_cm.__aexit__(*sys.exc_info()))
 
         report = result_state.get("report")
         if not isinstance(report, ResearchReport):

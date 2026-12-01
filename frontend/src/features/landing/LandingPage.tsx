@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { buttonVariants } from '@/components/ui/Button'
+import { buttonVariants } from '@/components/ui/buttonVariants'
 import { ThemeModeMenu, type ThemeMode } from '@/app/ThemeModeMenu'
 import { isPricingEnabled } from '@/lib/featureFlags'
 import {

@@ -24,6 +24,15 @@ logger = get_logger(__name__)
 _MAX_REWRITES_PER_GROUP = 4
 _MAX_GROUPS = 6
 _MIN_GROUPS = 2
+# Bad or unparsable LLM output (pydantic's ValidationError and JSONDecodeError are
+# ValueErrors) and transport errors. Other exception types are logged with a
+# traceback because they usually point at a bug in this module.
+_EXPECTED_PLANNER_FAILURES = (
+    ValueError,
+    RuntimeError,
+    TimeoutError,
+    OSError,
+)
 _QUERY_FAMILY_ALIASES = {
     "adjacent_analogue": QueryFamily.ADJACENT_ANALOGY.value,
     "workflow_interface_variant": QueryFamily.WORKFLOW_INTERFACE.value,
@@ -60,8 +69,13 @@ class QueryPlanner:
             )
             if normalized.query_groups:
                 return normalized
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Query planner LLM fallback engaged: {}", exc)
+        except Exception as exc:  # noqa: BLE001 # Any LLM failure falls back to the rule plan.
+            if isinstance(exc, _EXPECTED_PLANNER_FAILURES):
+                logger.warning("Query planner LLM fallback engaged: {}", exc)
+            else:
+                logger.opt(exception=exc).warning(
+                    "Query planner LLM fallback engaged by unexpected error: {}", exc
+                )
         return fallback_plan
 
     def pop_llm_metrics_for_current_task(self) -> dict[str, Any]:

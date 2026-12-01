@@ -7,6 +7,7 @@ import uuid
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from starlette.middleware.base import RequestResponseEndpoint
 
 from ideago.api.errors import ErrorCode
 from ideago.auth.session import AUTH_SESSION_COOKIE_NAME
@@ -61,7 +62,9 @@ def register_trace_id_middleware(app: FastAPI) -> None:
     """Attach a trace ID and request timing metrics to every request."""
 
     @app.middleware("http")
-    async def trace_id_middleware(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
+    async def trace_id_middleware(
+        request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
         trace_id = request.headers.get("X-Trace-Id") or uuid.uuid4().hex
         request.state.trace_id = trace_id
         start = time.monotonic()
@@ -81,7 +84,9 @@ def register_csrf_protection_middleware(app: FastAPI) -> None:
     """Reject mutating cross-origin requests without the SPA header."""
 
     @app.middleware("http")
-    async def csrf_protection(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
+    async def csrf_protection(
+        request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
         if (
             request.method in _CSRF_METHODS
             and request.url.path.startswith("/api/")
@@ -146,7 +151,9 @@ def register_security_headers_middleware(app: FastAPI, *, environment: str) -> N
     docs_paths = {path for path in (app.docs_url, app.redoc_url) if path}
 
     @app.middleware("http")
-    async def security_headers_middleware(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
+    async def security_headers_middleware(
+        request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
         response: Response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"

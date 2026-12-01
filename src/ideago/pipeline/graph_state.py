@@ -43,3 +43,10 @@ class GraphState(TypedDict, total=False):
 
     is_cache_hit: bool
     cancelled: bool
+
+
+def merge_graph_state(state: GraphState, update: GraphState) -> GraphState:
+    """Return ``state`` with the keys of ``update`` applied on top."""
+    merged = state.copy()
+    merged.update(update)
+    return merged

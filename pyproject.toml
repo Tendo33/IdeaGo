@@ -121,6 +121,17 @@ indent-width = 4
 target-version = "py310"
 
 [tool.ruff.lint]
+extend-select = [
+    "PGH003",  # blanket `type: ignore`
+    "PGH004",  # blanket `noqa`
+    "TD005",   # TODO without a description
+    "FIX001",  # FIXME
+    "FIX003",  # XXX
+    "FIX004",  # HACK
+    "ERA001",  # commented-out code
+    "RUF100",  # unused `noqa`
+    "BLE",     # blind `except Exception`
+]
 # Enable Pyflakes (`F`) and a subset of the pycodestyle (`E`)  codes by default.
 # Unlike Flake8, Ruff doesn't enable pycodestyle warnings (`W`) or
 # McCabe complexity (`C901`) by default.
@@ -146,6 +157,38 @@ unfixable = []
 
 # Allow unused variables when underscore-prefixed.
 dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
+
+[tool.ruff.lint.per-file-ignores]
+# BLE001 ratchet: these files predate the rule. Narrow each `except Exception`
+# to the errors it handles, then delete the file from this list.
+"scripts/eval_retrieval.py" = ["BLE001"]
+"scripts/generate_release_notes.py" = ["BLE001"]
+"scripts/rename_package.py" = ["BLE001"]
+"scripts/setup_pre_commit.py" = ["BLE001"]
+"scripts/update_version.py" = ["BLE001"]
+"src/ideago/api/app.py" = ["BLE001"]
+"src/ideago/api/dependencies.py" = ["BLE001"]
+"src/ideago/api/rate_limit.py" = ["BLE001"]
+"src/ideago/api/routes/admin.py" = ["BLE001"]
+"src/ideago/api/routes/analyze.py" = ["BLE001"]
+"src/ideago/api/routes/health.py" = ["BLE001"]
+"src/ideago/auth/account_deletion.py" = ["BLE001"]
+"src/ideago/auth/dependencies.py" = ["BLE001"]
+"src/ideago/auth/session_store.py" = ["BLE001"]
+"src/ideago/auth/supabase_admin.py" = ["BLE001"]
+"src/ideago/billing/stripe_service.py" = ["BLE001"]
+"src/ideago/cache/file_cache.py" = ["BLE001"]
+"src/ideago/cache/supabase_cache.py" = ["BLE001"]
+"src/ideago/llm/chat_model.py" = ["BLE001"]
+"src/ideago/observability/audit.py" = ["BLE001"]
+"src/ideago/observability/log_config.py" = ["BLE001"]
+"src/ideago/observability/retention.py" = ["BLE001"]
+"src/ideago/pipeline/aggregator.py" = ["BLE001"]
+"src/ideago/pipeline/extractor.py" = ["BLE001"]
+"src/ideago/pipeline/nodes.py" = ["BLE001"]
+"src/ideago/utils/date_utils.py" = ["BLE001"]
+"src/ideago/utils/file_utils.py" = ["BLE001"]
+"src/ideago/utils/json_utils.py" = ["BLE001"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends"]
@@ -182,6 +225,7 @@ warn_unused_configs = true
 show_error_codes = true
 pretty = true
 disable_error_code = ["import-untyped"]
+plugins = ["pydantic.mypy"]
 
 # Pytest configuration
 [tool.pytest.ini_options]

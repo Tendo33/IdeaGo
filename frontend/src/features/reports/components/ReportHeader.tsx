@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ResearchReport } from '@/lib/types/research'
-import { buttonVariants } from '@/components/ui/Button'
+import { buttonVariants } from '@/components/ui/buttonVariants'
 import { formatAppDateTime } from '@/lib/utils/dateLocale'
 import { ReportDecisionHero } from '@/features/reports/components/ReportDecisionHero'
 import { ReportHeaderActionsMenu } from '@/features/reports/components/ReportHeaderActionsMenu'

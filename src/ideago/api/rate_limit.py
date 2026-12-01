@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from collections import defaultdict
+from typing import TYPE_CHECKING
 
 import httpx
 from fastapi import FastAPI, Request, Response
@@ -11,6 +12,12 @@ from fastapi.responses import JSONResponse
 
 from ideago.api.errors import ErrorCode
 from ideago.observability.error_catalog import log_error_event
+
+if TYPE_CHECKING:
+    from loguru import Logger
+    from starlette.middleware.base import RequestResponseEndpoint
+
+    from ideago.config.settings import Settings
 
 _rate_limit_store: dict[str, list[float]] = defaultdict(list)
 _rate_limit_http_client: httpx.AsyncClient | None = None
@@ -42,8 +49,8 @@ def clear_rate_limit_state() -> None:
 
 
 async def cleanup_pg_rate_limit_hits(
-    settings,
-    logger,  # type: ignore[no-untyped-def]
+    settings: Settings,
+    logger: Logger,
     *,
     cleanup_interval_seconds: int,
 ) -> int:
@@ -141,8 +148,8 @@ def _check_rate_limit_memory(
 
 
 async def _check_rate_limit_pg(
-    settings,
-    logger,  # type: ignore[no-untyped-def]
+    settings: Settings,
+    logger: Logger,
     key: str,
     *,
     max_requests: int,
@@ -205,8 +212,8 @@ async def _check_rate_limit_pg(
 def register_rate_limit_middleware(
     app: FastAPI,
     *,
-    settings,
-    logger,  # type: ignore[no-untyped-def]
+    settings: Settings,
+    logger: Logger,
 ) -> None:
     """Wire the API rate-limiter middleware onto the app."""
     use_pg_rate_limit = bool(
@@ -229,7 +236,9 @@ def register_rate_limit_middleware(
         )
 
     @app.middleware("http")
-    async def rate_limit_middleware(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
+    async def rate_limit_middleware(
+        request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
         path = request.url.path
         limit_max: int | None = None
         limit_window: int | None = None

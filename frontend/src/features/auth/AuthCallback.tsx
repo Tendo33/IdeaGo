@@ -6,7 +6,8 @@ import { getMe } from '@/lib/api/client'
 import { buildLoginRedirectTarget, normalizeAuthReturnTo } from '@/lib/auth/redirect'
 import { useAuth } from '@/lib/auth/useAuth'
 import { ArrowLeft, AlertTriangle, KeyRound, Loader2 } from 'lucide-react'
-import { Button, buttonVariants } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
+import { buttonVariants } from '@/components/ui/buttonVariants'
 
 type CallbackMode = 'linuxdo' | 'supabase-signin' | 'supabase-recovery'
 

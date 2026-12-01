@@ -33,6 +33,7 @@ from ideago.api.dependencies import (
     reserve_processing_report,
 )
 from ideago.api.errors import AppError, DependencyUnavailableError, ErrorCode
+from ideago.api.runtime_state import ReportRunState
 from ideago.api.schemas import AnalyzeRequest, AnalyzeResponse
 from ideago.auth.dependencies import get_current_user
 from ideago.auth.models import AuthUser
@@ -181,7 +182,7 @@ class _RunStateCallback:
         await run_state.publish(event)
 
 
-def _was_served_from_cache(run_state) -> bool:  # type: ignore[no-untyped-def]
+def _was_served_from_cache(run_state: ReportRunState) -> bool:
     """True when the report came straight from cache, doing no LLM work."""
     return any(
         event.type == EventType.REPORT_READY and bool(event.data.get("cache_hit"))

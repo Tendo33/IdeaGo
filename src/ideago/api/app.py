@@ -35,7 +35,7 @@ from ideago.api.rate_limit import (
     register_rate_limit_middleware,
 )
 from ideago.api.routes import admin, analyze, auth, billing, config, health, reports
-from ideago.config.settings import get_settings
+from ideago.config.settings import Settings, get_settings
 from ideago.observability.error_catalog import log_error_event
 from ideago.observability.log_config import get_logger
 from ideago.observability.retention import run_retention_jobs
@@ -158,7 +158,7 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 logger.warning("Failed to close source {}", source.platform.value)
 
 
-def _init_sentry(settings) -> None:  # type: ignore[no-untyped-def]
+def _init_sentry(settings: Settings) -> None:
     """Initialize Sentry SDK if a DSN is configured."""
     if not settings.sentry_dsn:
         return
@@ -174,7 +174,7 @@ def _init_sentry(settings) -> None:  # type: ignore[no-untyped-def]
     logger.info("Sentry initialized (env={})", settings.environment)
 
 
-def _configure_cors(app: FastAPI, settings) -> None:  # type: ignore[no-untyped-def]
+def _configure_cors(app: FastAPI, settings: Settings) -> None:
     origins = settings.get_cors_allow_origins()
     if origins == ["*"]:
         if settings.environment == "production":

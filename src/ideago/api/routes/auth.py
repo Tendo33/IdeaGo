@@ -14,6 +14,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 from ideago.api.errors import AppError, ErrorCode
+from ideago.auth.account_deletion import delete_user_account
 from ideago.auth.dependencies import get_current_user
 from ideago.auth.models import AuthUser
 from ideago.auth.session import (
@@ -30,7 +31,6 @@ from ideago.auth.session_store import (
     revoke_auth_session,
 )
 from ideago.auth.supabase_admin import (
-    delete_user_account,
     ensure_profile_exists,
     get_profile,
     get_quota_info,

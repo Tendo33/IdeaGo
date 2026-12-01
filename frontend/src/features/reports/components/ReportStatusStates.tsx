@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { ResearchReport } from '@/lib/types/research'
 import { normalizeSourceErrorMessage } from '@/lib/utils/sourceErrorMessage'
-import { buttonVariants } from '@/components/ui/Button'
+import { buttonVariants } from '@/components/ui/buttonVariants'
 import { broadenQuery } from './query'
 import { useCreateAnalysis } from '@/features/reports/hooks/useCreateAnalysis'
 
