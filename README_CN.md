@@ -1,122 +1,46 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg">
-  <img alt="IdeaGo" src="docs/assets/hero-light.svg" width="100%">
-</picture>
+<img src="docs/assets/hero.webp" alt="IdeaGo" width="100%" />
 
-<br/>
+<br />
 
-<p><strong>面向创业想法的决策优先型 Source Intelligence 工具，将模糊的产品构想转化为有证据支撑的结构化验证报告。</strong></p>
+<h3>面向创业想法的决策优先型 Source Intelligence 引擎，将模糊构想转化为有证据支撑的验证报告。</h3>
 
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v0.3.9-6366F1?style=flat-square&labelColor=18181B" alt="Release v0.3.9" /></a>
-  <img src="https://img.shields.io/badge/Python-3.10%2B-27272A?style=flat-square&labelColor=18181B&logo=python&logoColor=E4E4E7" alt="Python 3.10+" />
-  <img src="https://img.shields.io/badge/FastAPI-0.141%2B-27272A?style=flat-square&labelColor=18181B&logo=fastapi&logoColor=E4E4E7" alt="FastAPI 0.141+" />
-  <img src="https://img.shields.io/badge/React-19-27272A?style=flat-square&labelColor=18181B&logo=react&logoColor=E4E4E7" alt="React 19" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3F3F46?style=flat-square&labelColor=18181B" alt="License: MIT" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v0.3.9-6366F1?style=flat&labelColor=0D1117" alt="Release v0.3.9" /></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-1F2937?style=flat&labelColor=0D1117&logo=python&logoColor=E5E7EB" alt="Python 3.10+" />
+  <img src="https://img.shields.io/badge/Stack-FastAPI_%2B_React_19-1F2937?style=flat&labelColor=0D1117&logo=fastapi&logoColor=E5E7EB" alt="FastAPI + React 19" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-1F2937?style=flat&labelColor=0D1117" alt="License: MIT" /></a>
 </p>
 
 <p>
-  <a href="#核心能力">核心能力</a> &nbsp;&middot;&nbsp;
-  <a href="#产品演示">产品演示</a> &nbsp;&middot;&nbsp;
-  <a href="#快速开始">快速开始</a> &nbsp;&middot;&nbsp;
-  <a href="#架构与管线">架构与管线</a> &nbsp;&middot;&nbsp;
-  <a href="#参考手册">参考手册</a> &nbsp;&middot;&nbsp;
+  <a href="#快速开始">快速开始</a> &nbsp;·&nbsp;
+  <a href="#核心亮点">核心亮点</a> &nbsp;·&nbsp;
+  <a href="#界面预览">界面预览</a> &nbsp;·&nbsp;
+  <a href="#架构与管线">架构与管线</a> &nbsp;·&nbsp;
+  <a href="#参考手册">参考手册</a> &nbsp;·&nbsp;
   <a href="DEPLOYMENT.md">部署说明</a>
 </p>
 
-<sub><a href="README.md">English</a> &nbsp;·&nbsp; <strong>简体中文</strong></sub>
+<sub><a href="README.md">English</a> &nbsp;/&nbsp; <strong>简体中文</strong></sub>
+
+<br />
+
+<img src="docs/assets/showcase.webp" alt="IdeaGo Showcase" width="100%" />
 
 </div>
-
-<br/>
 
 > [!NOTE]
 > 本 README 描述的是 `main` 分支 —— IdeaGo 的匿名与个人部署版本。它与 `saas` 分支共用同一套 Source Intelligence V2 分析引擎，但刻意去除了登录、profile、Supabase 启动依赖、管理后台及计费/定价页面。如需托管商业化版本，请切换到 `saas` 分支。
 
-## 核心能力
+## 核心亮点
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>01 · 决策优先的报告契约</h3>
-      报告固定按 <code>recommendation</code>、<code>why-now</code>、<code>pain</code>、<code>commercial</code>、<code>whitespace</code>、<code>competitors</code>、<code>evidence</code>、<code>confidence</code> 八个章节组织，与 <code>SectionNav</code> 锚点一一对应。
-    </td>
-    <td width="50%" valign="top">
-      <h3>02 · 六源实时情报抓取</h3>
-      按明确的分析分工并行检索 Tavily、Reddit、GitHub、Hacker News、App Store 与 Product Hunt，并按应用类型配置查询预算。
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>03 · SSE 进度流与降级恢复</h3>
-      提交想法后先经过临时的 <code>/reports/new</code> 过渡态并通过 SSE 流式回报各阶段进度；重连次数耗尽时自动降级到 <code>/api/v1/reports/{id}/status</code> 轮询。
-    </td>
-    <td width="50%" valign="top">
-      <h3>04 · 无账号本地持久化</h3>
-      浏览器自动生成稳定的匿名 <code>X-Session-Id</code>，本地文件缓存保存历史报告，SQLite 保存 LangGraph checkpoint，支持一键导出 Markdown。
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>05 · 证据溯源与可信度警告</h3>
-      每条痛点信号、商业信号和竞品结论都附带来源平台链接，证据面板会明确提示仅由单一来源支撑的判断。
-    </td>
-    <td width="50%" valign="top">
-      <h3>06 · 内建运行时安全防护</h3>
-      生产日志默认关闭 <code>backtrace</code> 与 <code>diagnose</code>，响应默认附带基础 <code>Content-Security-Policy</code>，<code>/reports*</code> 限流按读、状态、流、变更四类分桶隔离。
-    </td>
-  </tr>
-</table>
-
-## 产品演示
-
-以下截图均来自运行中的真实报告，分析主题为「一款能自动总结会议记录的 AI 工具」：
-
-### Landing 与想法输入
-
-一个输入框描述产品构想，右侧实时展示本地最近的调研记录及发现的竞品数量。
-
-![IdeaGo 首页：想法输入框与最近的调研列表](docs/assets/screenshots/landing.webp)
-
-### 实时研究流水线
-
-通过 SSE 实时展示意图解析、查询规划、平台适配、多源检索、信号抽取、聚合与报告组装全流程进度。
-
-![研究流水线进度界面](docs/assets/screenshots/pipeline.webp)
-
-### 决策摘要
-
-报告开篇直接给出推荐结论、why-now 切入理由、机会分值及各维度信号计数，随后再展开明细证据。
-
-![决策摘要：推荐结论、机会评分、痛点与商业信号计数](docs/assets/screenshots/decision.webp)
-
-### 证据支撑的全景
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/assets/screenshots/pain.webp" alt="痛点信号：每条带强度和频次，并标注来源" width="100%" />
-      <p align="center"><sub><strong>痛点信号</strong> — 强度、频次与原始来源标注</sub></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/assets/screenshots/commercial.webp" alt="商业信号：每条带意向分值与含义" width="100%" />
-      <p align="center"><sub><strong>商业信号</strong> — 付费意向评分与商业含义拆解</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/assets/screenshots/competitors.webp" alt="竞品表：可按来源平台筛选，逐个列出优势与不足" width="100%" />
-      <p align="center"><sub><strong>竞品对比</strong> — 按来源平台筛选，逐项列出优势与缺口</sub></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/assets/screenshots/evidence.webp" alt="证据摘要、可信度元数据与信任警告" width="100%" />
-      <p align="center"><sub><strong>证据与可信度</strong> — 来源摘要与单一来源信任警告</sub></p>
-    </td>
-  </tr>
-</table>
+- **决策优先的报告契约** — 报告固定按 `recommendation`、`why-now`、`pain`、`commercial`、`whitespace`、`competitors`、`evidence`、`confidence` 八个章节组织，与 `SectionNav` 锚点一一对应。
+- **六源实时情报抓取** — 按固定分析分工并行检索 Tavily、Reddit、GitHub、Hacker News、App Store 与 Product Hunt，并按应用类型动态配置查询预算。
+- **SSE 进度流与轮询降级** — 提交想法后经过临时的 `/reports/new` 过渡态并通过 SSE 流式回报各阶段进度；重连次数耗尽时自动降级到 `/api/v1/reports/{id}/status` 轮询。
+- **无账号本地持久化** — 浏览器自动生成稳定的匿名 `X-Session-Id`，本地文件缓存保存历史报告，SQLite 保存 LangGraph checkpoint，支持一键导出 Markdown。
+- **证据溯源与可信度警告** — 每条痛点信号、商业信号和竞品结论都附带原始来源平台链接，证据面板会明确标出仅由单一来源支撑的判断。
+- **内建运行时安全防护** — 生产日志默认关闭 `backtrace` 与 `diagnose`，响应默认附带基础 `Content-Security-Policy`，`/reports*` 限流按读、状态、流、变更四类分桶隔离。
 
 ## 快速开始
 
@@ -170,8 +94,53 @@ docker compose pull
 docker compose up -d
 ```
 
-> [!TIP]
-> `latest` 跟随 `main`。如需固定版本或回滚，可指定 `IMAGE_TAG=0.3.9 docker compose up -d` 或 `IMAGE_TAG=sha-abc1234 docker compose up -d`。如需从源码本地构建，运行 `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`。
+`latest` 跟随 `main`。如需固定版本或回滚，可指定 `IMAGE_TAG=0.3.9 docker compose up -d` 或 `IMAGE_TAG=sha-abc1234 docker compose up -d`。如需从源码本地构建，运行 `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`。
+
+## 界面预览
+
+以下截图均来自运行中的真实报告，分析主题为「一款能自动总结会议记录的 AI 工具」：
+
+<p align="center">
+  <img src="docs/assets/screenshots/landing.webp" alt="IdeaGo 首页：想法输入框与最近的调研列表" width="100%" />
+  <br />
+  <sub><strong>首页与想法输入</strong> — 一个输入框描述产品构想，右侧实时展示本地最近的调研记录及发现的竞品数量</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/pipeline.webp" alt="研究流水线进度界面" width="100%" />
+  <br />
+  <sub><strong>实时研究流水线</strong> — 通过 SSE 实时展示意图解析、查询规划、平台适配、多源检索、信号抽取到报告组装全流程进度</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/decision.webp" alt="决策摘要：推荐结论、机会评分、痛点与商业信号计数" width="100%" />
+  <br />
+  <sub><strong>决策摘要</strong> — 开篇直接给出推荐结论、why-now 切入理由、机会分值及各维度信号计数</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/pain.webp" alt="痛点信号：每条带强度和频次，并标注来源" width="100%" />
+  <br />
+  <sub><strong>痛点信号</strong> — 逐条展示痛点强度、出现频次与原始来源标注</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/commercial.webp" alt="商业信号：每条带意向分值与含义" width="100%" />
+  <br />
+  <sub><strong>商业信号</strong> — 付费意向评分与商业含义拆解</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/competitors.webp" alt="竞品表：可按来源平台筛选，逐个列出优势与不足" width="100%" />
+  <br />
+  <sub><strong>竞品对比</strong> — 按来源平台筛选，逐项列出竞品优势与缺口</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/evidence.webp" alt="证据摘要、可信度元数据与信任警告" width="100%" />
+  <br />
+  <sub><strong>证据与可信度</strong> — 来源摘要、可信度元数据与单一来源信任警告</sub>
+</p>
 
 ## 架构与管线
 
@@ -180,7 +149,7 @@ IdeaGo 基于 LangGraph 运行一条明确的 Source Intelligence V2 管线：
 `intent_parser -> query_planning_rewriting -> platform_adaptation -> sources -> extractor -> aggregator`
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#18181B', 'primaryTextColor': '#F4F4F5', 'primaryBorderColor': '#3F3F46', 'lineColor': '#71717A', 'secondaryColor': '#27272A', 'tertiaryColor': '#09090B', 'fontFamily': 'ui-sans-serif, system-ui, sans-serif'}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#111827', 'primaryTextColor': '#F3F4F6', 'primaryBorderColor': '#374151', 'lineColor': '#6B7280', 'secondaryColor': '#1F2937', 'tertiaryColor': '#0D1117', 'fontFamily': 'ui-sans-serif, system-ui, sans-serif'}}}%%
 flowchart TD
     A["用户想法"] --> B["POST /api/v1/analyze"]
     B --> C["LangGraph 引擎"]
@@ -197,7 +166,7 @@ flowchart TD
     M --> N["历史 / 详情 / 导出"]
     C -.-> O["SSE 实时进度流"]
 
-    classDef surface fill:#18181B,stroke:#3F3F46,color:#F4F4F5,stroke-width:1.2px
+    classDef surface fill:#111827,stroke:#374151,color:#F3F4F6,stroke-width:1.2px
     classDef accent fill:#6366F1,stroke:#6366F1,color:#FFFFFF,stroke-width:1.2px
     class A,B,D,E,F,G,H,I,J,K,M,N,O surface
     class C,L accent
@@ -214,18 +183,9 @@ flowchart TD
 | **App Store** | 移动应用评论聚类痛点 |
 | **Product Hunt** | 产品发布定位与早期用户反馈 |
 
-## 参考手册
+### 路由与公开 API（`main`）
 
-<details>
-<summary><strong>公开 API、路由面与请求行为</strong></summary>
-
-### 当前路由面（`main`）
-
-- `/` — 首页与想法输入
-- `/reports` — 本地报告历史列表
-- `/reports/:id` — 报告详情与 Markdown 导出（提交想法后会先经过临时的 `/reports/new` 创建过渡态，再跳转至真实报告 id）
-
-### 公开 API 列表
+当前前端路由包括：`/`（首页与想法输入）、`/reports`（本地报告历史列表）、`/reports/:id`（报告详情与 Markdown 导出；提交想法后会先经过临时的 `/reports/new` 创建过渡态，再跳转至真实报告 id）。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -239,18 +199,10 @@ flowchart TD
 | `DELETE` | `/api/v1/reports/{id}/cancel` | 取消运行中的分析任务 |
 | `GET` | `/api/v1/health` | 后端健康检查 |
 
-### 匿名请求与校验约定
-
-- 变更型请求需要携带 `X-Requested-With`。
-- 报告读取、状态查询、SSE 流式订阅和导出请求自动附带客户端生成的稳定 `X-Session-Id`。
-- `/reports*` 限流按 read、status、stream、mutation 四类分桶隔离。
-- 查询校验会先折叠空白字符，要求至少包含 4 个有效字母/数字字符，且必须包含至少一个字母。
-- `main` 分支不暴露 auth、billing、profile、pricing、admin 相关接口。
-
-</details>
+## 参考手册
 
 <details>
-<summary><strong>环境变量与运行时配置</strong></summary>
+<summary><strong>环境变量、运行时配置与请求校验规则</strong></summary>
 
 ### 后端核心配置（`.env`）
 
@@ -284,10 +236,18 @@ flowchart TD
 - `VITE_API_BASE_URL` — 同源部署时留空，跨源部署时填写后端完整地址。
 - `VITE_SENTRY_DSN` — 可选，前端 Sentry DSN。
 
+### 匿名请求与校验约定
+
+- 变更型请求需要携带 `X-Requested-With`。
+- 报告读取、状态查询、SSE 流式订阅和导出请求自动附带客户端生成的稳定 `X-Session-Id`。
+- `/reports*` 限流按 read、status、stream、mutation 四类分桶隔离。
+- 查询校验会先折叠空白字符，要求至少包含 4 个有效字母/数字字符，且必须包含至少一个字母。
+- `main` 分支不暴露 auth、billing、profile、pricing、admin 相关接口。
+
 </details>
 
 <details>
-<summary><strong>项目结构、分支模型与文档导航</strong></summary>
+<summary><strong>项目结构、分支模型、文档导航与验证命令</strong></summary>
 
 ### 目录结构
 
@@ -324,12 +284,7 @@ frontend/src/
 - 配置与日志说明：[.trellis/spec/backend/config-logging.md](.trellis/spec/backend/config-logging.md)
 - 部署说明：[DEPLOYMENT.md](DEPLOYMENT.md)
 
-</details>
-
-<details>
-<summary><strong>验证命令</strong></summary>
-
-在完成改动前，按修改范围执行对应检查：
+### 验证命令
 
 ```bash
 # Backend
@@ -350,5 +305,5 @@ pnpm --prefix frontend build
 ---
 
 <p align="center">
-  <sub>基于 <a href="LICENSE">MIT License</a> 开源 &middot; 作者 <a href="https://github.com/Tendo33">Tendo33</a></sub>
+  <sub>基于 <a href="LICENSE">MIT License</a> 开源 · 作者 <a href="https://github.com/Tendo33">Tendo33</a></sub>
 </p>
