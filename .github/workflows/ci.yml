@@ -55,7 +55,14 @@ jobs:
           uv export --format requirements-txt --no-dev --no-header --no-hashes --no-emit-project > requirements.audit.txt
           # uv export is already the full pinned closure from uv.lock, so audit it as-is.
           # Without --no-deps pip-audit re-resolves with pip and audits whatever pip picks.
-          uvx pip-audit --strict --desc --no-deps --disable-pip -r requirements.audit.txt
+          # PYSEC-2026-4403..4406 affect all published orjson <=3.13.0 (transitive via
+          # langsmith/langgraph-sdk) with no upstream PyPI fix yet; remove once patched.
+          uvx pip-audit --strict --desc --no-deps --disable-pip \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406 \
+            -r requirements.audit.txt
 
       - name: Pytest
         run: uv run pytest
