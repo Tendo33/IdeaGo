@@ -47,10 +47,14 @@ jobs:
 
       - name: Ruff & Mypy in parallel
         run: |
+          rc=0
           uv run ruff check src tests scripts & p1=$!
           uv run ruff format --check src tests scripts & p2=$!
           uv run mypy src & p3=$!
-          wait "$p1" && wait "$p2" && wait "$p3"
+          wait "$p1" || rc=1
+          wait "$p2" || rc=1
+          wait "$p3" || rc=1
+          exit "$rc"
 
       # The lock is the same on every matrix entry; audit it once, on the
       # Python the Docker image runs (python:3.13 in Dockerfile).
@@ -102,13 +106,20 @@ jobs:
 
       - name: Lint, typecheck & audit in parallel
         run: |
+          rc=0
           pnpm lint & p1=$!
           pnpm typecheck & p2=$!
           (pnpm audit --prod || true) & p3=$!
-          wait "$p1" && wait "$p2" && wait "$p3"
+          wait "$p1" || rc=1
+          wait "$p2" || rc=1
+          wait "$p3" || rc=1
+          exit "$rc"
 
       - name: Build & test in parallel
         run: |
+          rc=0
           pnpm build & p1=$!
           pnpm test & p2=$!
-          wait "$p1" && wait "$p2"
+          wait "$p1" || rc=1
+          wait "$p2" || rc=1
+          exit "$rc"
