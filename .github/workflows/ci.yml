@@ -36,14 +36,21 @@ jobs:
           UV_DEFAULT_INDEX: https://pypi.org/simple
         run: uv sync --all-extras
 
-      - name: Ruff lint
-        run: uv run ruff check src tests scripts
+      - name: Cache mypy
+        uses: actions/cache@v4
+        with:
+          path: .mypy_cache
+          key: mypy-${{ runner.os }}-${{ matrix.python-version }}-${{ hashFiles('uv.lock') }}-${{ github.sha }}
+          restore-keys: |
+            mypy-${{ runner.os }}-${{ matrix.python-version }}-${{ hashFiles('uv.lock') }}-
+            mypy-${{ runner.os }}-${{ matrix.python-version }}-
 
-      - name: Ruff format check
-        run: uv run ruff format --check src tests scripts
-
-      - name: Mypy
-        run: uv run mypy src
+      - name: Ruff & Mypy in parallel
+        run: |
+          uv run ruff check src tests scripts & p1=$!
+          uv run ruff format --check src tests scripts & p2=$!
+          uv run mypy src & p3=$!
+          wait "$p1" && wait "$p2" && wait "$p3"
 
       # The lock is the same on every matrix entry; audit it once, on the
       # Python the Docker image runs (python:3.13 in Dockerfile).
@@ -93,18 +100,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint
-        run: pnpm lint
+      - name: Lint, typecheck & audit in parallel
+        run: |
+          pnpm lint & p1=$!
+          pnpm typecheck & p2=$!
+          (pnpm audit --prod || true) & p3=$!
+          wait "$p1" && wait "$p2" && wait "$p3"
 
-      - name: Type check
-        run: pnpm typecheck
-
-      - name: Security audit (pnpm audit)
-        run: pnpm audit --prod
-        continue-on-error: true
-
-      - name: Build
-        run: pnpm build
-
-      - name: Test
-        run: pnpm test
+      - name: Build & test in parallel
+        run: |
+          pnpm build & p1=$!
+          pnpm test & p2=$!
+          wait "$p1" && wait "$p2"
