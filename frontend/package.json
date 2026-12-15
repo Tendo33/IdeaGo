@@ -16,13 +16,13 @@
     "@sentry/react": "^10.45.0",
     "@supabase/supabase-js": "^2.99.2",
     "framer-motion": "^12.34.3",
-    "i18next": "^25.8.13",
+    "i18next": "^26.3.4",
     "i18next-browser-languagedetector": "^8.2.1",
     "lucide-react": "^0.575.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-i18next": "^16.5.4",
-    "react-router-dom": "^7.13.0",
+    "react-router-dom": "^7.18.5",
     "recharts": "^3.7.0",
     "sonner": "^2.0.7"
   },
@@ -44,7 +44,28 @@
     "tailwindcss": "^4.2.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.48.0",
-    "vite": "^7.3.1",
-    "vitest": "^4.0.18"
+    "vite": "^7.3.7",
+    "vitest": "^4.1.12"
+  },
+  "pnpm": {
+    "overrides": {
+      "@babel/core@<=7.29.0": "^7.29.6",
+      "@humanfs/node@<0.16.8": "^0.16.8",
+      "@vitest/mocker@<4.1.12": "^4.1.12",
+      "baseline-browser-mapping@>=2.0.0 <2.11.0": "^2.11.0",
+      "brace-expansion@>=1.0.0 <1.1.21": "^1.1.21",
+      "browserslist@>=4.0.0 <4.28.7": "^4.28.7",
+      "cross-spawn@>=7.0.0 <7.1.1": "^7.1.1",
+      "esbuild@>=0.27.3 <0.28.1": "^0.28.1",
+      "js-yaml@>=4.0.0 <4.3.2": "^4.3.2",
+      "minimatch@>=7.0.0 <11.0.12": "^11.0.12",
+      "nanoid@>=3.0.0 <3.3.18": "^3.3.18",
+      "picomatch@>=4.0.0 <4.0.4": "^4.0.4",
+      "postcss@>=8.0.0 <=8.5.22": "^8.5.23",
+      "source-map-js@>=1.0.0 <1.2.2": "^1.2.2",
+      "undici@>=7.0.0 <7.30.1": "^7.30.1",
+      "ws@>=8.0.0 <8.23.0": "^8.23.0",
+      "zod@>=4.0.0 <4.6.6": "^4.6.6"
+    }
   }
 }

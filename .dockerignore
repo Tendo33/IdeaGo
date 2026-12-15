@@ -1,5 +1,10 @@
 .git
+.github
 .gitignore
+.history
+.trellis
+.agents
+.impeccable
 .env
 .env.*
 !.env.example
