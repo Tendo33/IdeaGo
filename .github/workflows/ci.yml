@@ -65,10 +65,14 @@ jobs:
           test -f src/ideago/api/routes/config.py || { echo "::error::Missing src/ideago/api/routes/config.py"; exit 1; }
           grep -q 'config\.router' src/ideago/api/app.py || { echo "::error::config router is not mounted in api/app.py"; exit 1; }
           grep -q 'loadRuntimeConfig' frontend/src/app/main.tsx || { echo "::error::frontend bootstrap does not load runtime config"; exit 1; }
+          rc=0
           uv run ruff check src tests scripts & p1=$!
           uv run ruff format --check src tests scripts & p2=$!
           uv run mypy src & p3=$!
-          wait "$p1" && wait "$p2" && wait "$p3"
+          wait "$p1" || rc=1
+          wait "$p2" || rc=1
+          wait "$p3" || rc=1
+          exit "$rc"
 
       # The lock is the same on every matrix entry; audit it once, on the
       # Python the Docker image runs (python:3.13 in Dockerfile).
@@ -123,13 +127,20 @@ jobs:
 
       - name: Lint, typecheck & audit in parallel
         run: |
+          rc=0
           pnpm lint & p1=$!
           pnpm typecheck & p2=$!
           (pnpm audit --prod || true) & p3=$!
-          wait "$p1" && wait "$p2" && wait "$p3"
+          wait "$p1" || rc=1
+          wait "$p2" || rc=1
+          wait "$p3" || rc=1
+          exit "$rc"
 
       - name: Build & test in parallel
         run: |
+          rc=0
           pnpm build & p1=$!
           pnpm test & p2=$!
-          wait "$p1" && wait "$p2"
+          wait "$p1" || rc=1
+          wait "$p2" || rc=1
+          exit "$rc"
