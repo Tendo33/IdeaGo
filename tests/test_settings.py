@@ -40,8 +40,6 @@ def test_reload_settings_supports_custom_env_file(
     assert settings.environment == "production"
     assert settings.openai_base_url == "https://openrouter.ai/api/v1"
 
-    get_settings.cache_clear()
-
 
 def test_settings_no_longer_include_app_name_or_version_or_debug() -> None:
     """Template settings should only keep environment among runtime mode fields."""

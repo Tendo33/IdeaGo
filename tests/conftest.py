@@ -8,7 +8,7 @@ from collections.abc import Generator
 
 import pytest
 
-from ideago.config.settings import get_settings
+from ideago.config import settings as settings_module
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -29,11 +29,12 @@ def _force_dev_environment():
 
 
 @pytest.fixture(autouse=True)
-def _fresh_settings_cache() -> Generator[None, None, None]:
-    """Drop the cached Settings after each test.
+def _fresh_settings() -> Generator[None, None, None]:
+    """Give every test the environment's Settings, whatever the last one did.
 
-    Autouse fixtures tear down after ``monkeypatch``, so any
-    ``_settings_override`` a test installed is already undone here.
+    Autouse fixtures tear down after ``monkeypatch``. Resetting the override
+    here also covers ``reload_settings(env_file=...)``, which sets it directly.
     """
     yield
-    get_settings.cache_clear()
+    settings_module._settings_override = None
+    settings_module.get_settings.cache_clear()

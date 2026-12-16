@@ -6,23 +6,24 @@ Baseline at the cut: backend 920 passed / 1 failed (`test_settings` asserted
 the checkout directory is named `IdeaGo`); ruff, mypy, frontend lint,
 249 frontend tests and the build all green.
 
-## Status: converged (28 batches)
+## Status: converged (37 batches)
 
 - One commit per batch on top of `e53fab2`.
 - Every concern listed under "Canonical implementations" in the
   [README](README.md) has one owner and a guard (AST rules in
   `tests/test_architecture.py`, ESLint restrictions, the i18n key test,
-  contract tests). The package graph has no known upward imports.
-- After batch 16 three independent audits covered the areas not yet read in
-  depth (API contracts, error handling and retries, auth; frontend state and
-  UI reuse; config, caching, observability and toolchain). Their confirmed
-  findings became batches 17–28 or task-pool entries; see
-  "Convergence audit" below.
-- Final check (batch 28): backend ruff/format/mypy clean, 778 passed,
-  coverage 86.3%; frontend lint/typecheck green, 258 tests passed, build
+  contract tests). The README also carries the actual backend package graph
+  and frontend unit graph; both match the enforced layer rules.
+- Two rounds of independent whole-codebase audits followed the first 16
+  batches: three area audits (batches 17–28) and one full sweep (batches
+  29–36). Every confirmed finding is either done or recorded in the task
+  pool. Each range had an independent regression review (17–18, 19–24,
+  25–28, 29–36); the last one found a test-isolation leak, fixed in batch 37.
+- Final check (batch 37): backend ruff/format/mypy clean, 787 passed,
+  coverage 86.5%; frontend lint/typecheck green, 258 tests passed, build
   green. The Docker image was not built locally (no Docker on this machine).
 - What remains is in [task-pool.md](task-pool.md): T13b/T24 need per-screen
-  visual review; D01–D07 need product, contract or deployment decisions.
+  visual review; D01–D08 need product, contract or deployment decisions.
   None of them blocks the others.
 
 ## Batch 1 — Supabase gateway (ADR-001)
@@ -599,3 +600,18 @@ the following batches work through them.
   divergence (with D01, billing routes are disabled).
 - Result: frontend lint/typecheck/build green, 258 tests passed; `uv lock
   --check` clean.
+
+## Review of batches 29–36, batch 37
+
+An independent reviewer found no production regressions; the coercion edge
+changes are the intended ADR-006 tightening (bool ignored, `"12.7"`
+truncates, `inf`/`NaN` fall back; an `Infinity` int cap in env JSON used to
+crash Settings construction). Admin stats only differ for non-integer
+payloads, which Supabase counts never are.
+
+One test-only leak: `test_settings` calls `reload_settings(env_file=...)`,
+which sets `_settings_override` to production settings directly. The old
+per-file restore fixtures happened to clear it; the batch 33 conftest
+fixture did not. Batch 37: the conftest autouse fixture now resets the
+override as well as the cache, checked by a probe test run after
+`test_settings`.
