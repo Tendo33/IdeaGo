@@ -6,6 +6,20 @@ import tseslint from 'typescript-eslint'
 import comments from '@eslint-community/eslint-plugin-eslint-comments'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
+const TESTS = ['src/**/*.test.{ts,tsx}', 'src/**/__tests__/**']
+
+// ADR-004: lib/ and components/ sit below features/ and app/.
+const LAYERING = {
+  regex: '^(@/|(\\.\\./)+)(features|app)(/|$)',
+  message: 'lib/ and components/ are below features/ and app/; invert the dependency (e.g. lib/auth/token onSessionEnd).',
+}
+// One analysis launcher owns quota state: ReportPage -> useCreateAnalysis.
+const SINGLE_LAUNCHER = {
+  regex: '(^@/lib/api/|^(\\.\\.?/)+(lib/api/)?)(client|reportsClient)$',
+  importNames: ['startAnalysis'],
+  message: 'Start analyses through the createAnalysis passed down from ReportPage (useCreateAnalysis).',
+}
+
 export default defineConfig([
   globalIgnores(['dist']),
   {
@@ -66,36 +80,33 @@ export default defineConfig([
         name: 'fetch',
         message: 'Call the backend through request()/requestJson() in src/lib/api/core.ts.',
       }],
+      'no-restricted-properties': ['error', ...['window', 'globalThis', 'self'].map(object => ({
+        object,
+        property: 'fetch',
+        message: 'Call the backend through request()/requestJson() in src/lib/api/core.ts.',
+      }))],
     },
   },
   {
-    // One analysis launcher owns quota state: ReportPage -> useCreateAnalysis.
-    files: ['src/features/**/*.{ts,tsx}', 'src/app/**/*.{ts,tsx}'],
-    ignores: [
-      'src/features/reports/hooks/useCreateAnalysis.ts',
-      'src/**/*.test.{ts,tsx}',
-      'src/**/__tests__/**',
-    ],
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/**', 'src/components/**', 'src/features/reports/hooks/useCreateAnalysis.ts', ...TESTS],
     rules: {
-      'no-restricted-imports': ['error', {
-        paths: [{
-          name: '@/lib/api/client',
-          importNames: ['startAnalysis'],
-          message: 'Start analyses through the createAnalysis passed down from ReportPage (useCreateAnalysis).',
-        }],
-      }],
+      'no-restricted-imports': ['error', { patterns: [SINGLE_LAUNCHER] }],
     },
   },
   {
     files: ['src/lib/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
-    ignores: ['src/**/*.test.{ts,tsx}', 'src/**/__tests__/**'],
+    ignores: TESTS,
     rules: {
-      'no-restricted-imports': ['error', {
-        patterns: [{
-          regex: '^(@/|(\\.\\./)+)(features|app)(/|$)',
-          message: 'lib/ and components/ are below features/ and app/; invert the dependency (e.g. lib/auth/token onSessionEnd).',
-        }],
-      }],
+      'no-restricted-imports': ['error', { patterns: [LAYERING] }],
+    },
+  },
+  {
+    // Same as above plus the launcher rule; lib/api defines and re-exports startAnalysis.
+    files: ['src/lib/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
+    ignores: ['src/lib/api/**', ...TESTS],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [LAYERING, SINGLE_LAUNCHER] }],
     },
   },
 ])

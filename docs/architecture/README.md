@@ -72,8 +72,10 @@ no known violations.
 Inside a feature: `components/` for React components, `hooks/` for hooks,
 `model/` for pure data logic (see `features/reports`). `lib/` and
 `components/` never import `features/` or `app/` (ESLint, ADR-004).
-Backend calls go through `lib/api/core.request`; analyses start only through
-`features/reports/hooks/useCreateAnalysis`, owned by `ReportPage`.
+Backend calls go through `lib/api/core.request` (raw `fetch` is lint-blocked
+elsewhere); `startAnalysis` may only be imported by
+`features/reports/hooks/useCreateAnalysis`, owned by `ReportPage` (dynamic
+`import()` is not covered by the lint rule).
 
 ## Verification
 

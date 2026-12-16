@@ -65,7 +65,7 @@
     "recoveryPasswordMismatch": "两次输入的密码不一致。",
     "recoveryPasswordRequired": "请输入新密码。",
     "recoveryPasswordTooShort": "密码至少需要 6 个字符。",
-    "recoverySubtitle": "设置新密码以完成账号找回。",
+    "recoverySubtitle": "设置新密码以完成账户找回。",
     "updatePassword": "更新密码",
     "updatingPassword": "正在更新密码..."
   },
@@ -105,9 +105,9 @@
     "deleteErrorAuthIdentity": "您的账户数据已删除，但登录身份尚未成功吊销。",
     "confirmDelete": "确认，删除全部数据",
     "cancelDelete": "取消",
-    "deleteErrorDeletionStuck": "账号删除只完成了一部分，账号仍处于待删除状态。请联系客服。",
-    "deleteErrorFinalize": "账号数据已清理，但最后一步删除资料未完成。请稍后重试。",
-    "deleteErrorRestoredAccessOnly": "账号访问已恢复，但部分数据可能已被删除。请仔细检查你的工作区。"
+    "deleteErrorDeletionStuck": "账户删除只完成了一部分，您的账户仍处于待删除状态。请联系支持人员。",
+    "deleteErrorFinalize": "账户数据已清理，但最后一步删除资料未完成。请稍后重试。",
+    "deleteErrorRestoredAccessOnly": "账户访问已恢复，但部分数据可能已被删除。请仔细检查您的工作区。"
   },
   "common": {
     "cancel": "取消",

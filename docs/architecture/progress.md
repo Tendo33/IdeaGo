@@ -224,3 +224,13 @@ risks were fixed:
   output changes.
 - Guard: architecture rule against private converters outside `utils/coerce`.
 - Result: backend 770 passed, coverage 85.9%.
+
+## Review of batches 11–13 (T09–T11)
+
+- No behaviour regressions: every endpoint keeps its method, headers, query,
+  timeout and message text; quota info now renders for the broaden action.
+- Fixed: lint gaps — `window.fetch`/`globalThis.fetch`, importing
+  `startAnalysis` from `reportsClient` or by relative path, and the
+  `lib/`/`components/` scope are now covered (probed); README states the
+  dynamic-`import()` limit.
+- Fixed: new Chinese strings use the file's 您/账户/支持人员 wording.
