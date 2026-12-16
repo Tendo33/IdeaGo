@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, Monitor, Moon, Sun } from 'lucide-react'
 
 import { useTheme, type ThemeMode } from '@/components/theme/themeContext'
+import { useMenu } from '@/components/ui/useMenu'
 
 const THEME_OPTIONS: Array<{
   mode: ThemeMode
@@ -17,119 +17,18 @@ const THEME_OPTIONS: Array<{
 
 export function ThemeModeMenu() {
   const { t } = useTranslation()
-  const { themeMode, setThemeMode: onSelectThemeMode } = useTheme()
-  const [open, setOpen] = useState(false)
-  const [activeIndex, setActiveIndex] = useState(0)
-  const containerRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const { themeMode, setThemeMode } = useTheme()
   const activeTheme = THEME_OPTIONS.find(option => option.mode === themeMode) ?? THEME_OPTIONS[0]
   const ActiveIcon = activeTheme.Icon
   const selectedIndex = Math.max(0, THEME_OPTIONS.findIndex(option => option.mode === themeMode))
-
-  const focusOption = (index: number) => {
-    const next = (index + THEME_OPTIONS.length) % THEME_OPTIONS.length
-    setActiveIndex(next)
-    optionRefs.current[next]?.focus()
-  }
-
-  useEffect(() => {
-    if (!open) return
-
-    const onPointerDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setOpen(false)
-      }
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false)
-      }
-    }
-
-    document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
-
-  useEffect(() => {
-    if (!open) return
-    requestAnimationFrame(() => {
-      optionRefs.current[activeIndex]?.focus()
-    })
-  }, [activeIndex, open])
-
-  const openFromTrigger = (index: number) => {
-    const normalizedIndex = (index + THEME_OPTIONS.length) % THEME_OPTIONS.length
-    setActiveIndex(normalizedIndex)
-    setOpen(true)
-  }
-
-  const onTriggerClick = () => {
-    if (!open) {
-      setActiveIndex(selectedIndex)
-    }
-    setOpen(previous => !previous)
-  }
-
-  const onTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      openFromTrigger(selectedIndex)
-      return
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      openFromTrigger(THEME_OPTIONS.length - 1)
-      return
-    }
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      openFromTrigger(selectedIndex)
-    }
-  }
-
-  const onMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      focusOption(activeIndex + 1)
-      return
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      focusOption(activeIndex - 1)
-      return
-    }
-    if (event.key === 'Home') {
-      event.preventDefault()
-      focusOption(0)
-      return
-    }
-    if (event.key === 'End') {
-      event.preventDefault()
-      focusOption(THEME_OPTIONS.length - 1)
-      return
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      setOpen(false)
-      triggerRef.current?.focus()
-      return
-    }
-    if (event.key === 'Tab') {
-      setOpen(false)
-    }
-  }
+  const { open, close, toggle, containerRef, triggerRef, menuRef, onTriggerKeyDown, onMenuKeyDown } = useMenu({ defaultFocus: selectedIndex })
 
   return (
     <div className="relative" ref={containerRef}>
       <button
         ref={triggerRef}
         type="button"
-        onClick={onTriggerClick}
+        onClick={toggle}
         onKeyDown={onTriggerKeyDown}
         className="topbar-action focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
         aria-label={t('theme.toggle')}
@@ -141,6 +40,7 @@ export function ThemeModeMenu() {
       </button>
       {open && (
         <div
+          ref={menuRef}
           role="menu"
           aria-label={t('theme.options')}
           onKeyDown={onMenuKeyDown}
@@ -149,20 +49,16 @@ export function ThemeModeMenu() {
           {THEME_OPTIONS.map(option => {
             const OptionIcon = option.Icon
             const selected = option.mode === themeMode
-            const index = THEME_OPTIONS.findIndex(themeOption => themeOption.mode === option.mode)
             return (
               <button
                 key={option.mode}
-                ref={node => {
-                  optionRefs.current[index] = node
-                }}
                 type="button"
                 role="menuitemradio"
                 aria-checked={selected}
-                tabIndex={activeIndex === index ? 0 : -1}
+                tabIndex={-1}
                 onClick={() => {
-                  onSelectThemeMode(option.mode)
-                  setOpen(false)
+                  setThemeMode(option.mode)
+                  close()
                 }}
                 className={`w-full inline-flex items-center justify-between px-3 py-2 text-sm font-bold uppercase tracking-wider transition-all cursor-pointer border-2 border-transparent ${
                   selected

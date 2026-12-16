@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId } from 'react'
 import {
   Check,
   ChevronDown,
@@ -10,6 +10,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { exportReport } from '@/lib/api/client'
 import { buttonVariants } from '@/components/ui/buttonVariants'
+import { useMenu } from '@/components/ui/useMenu'
 
 interface DropdownProps {
   trigger: React.ReactNode
@@ -17,118 +18,14 @@ interface DropdownProps {
 }
 
 function Dropdown({ trigger, children }: DropdownProps) {
-  const [open, setOpen] = useState(false)
   const menuId = useId()
-  const ref = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const initialFocusRef = useRef<'first' | 'last'>('first')
-
-  const getMenuItems = () => {
-    const menu = menuRef.current
-    if (!menu) return []
-    return Array.from(
-      menu.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])'),
-    )
-  }
-
-  const focusMenuItem = (index: number) => {
-    const items = getMenuItems()
-    if (items.length === 0) return
-    const next = (index + items.length) % items.length
-    items[next]?.focus()
-  }
-
-  useEffect(() => {
-    if (!open) return
-
-    function handleClick(event: MouseEvent) {
-      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false)
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setOpen(false)
-        triggerRef.current?.focus()
-      }
-    }
-
-    document.addEventListener('mousedown', handleClick)
-    document.addEventListener('keydown', handleKeyDown)
-
-    const menuItems = getMenuItems()
-    if (menuItems.length > 0) {
-      const initialIndex = initialFocusRef.current === 'last' ? menuItems.length - 1 : 0
-      menuItems[initialIndex]?.focus()
-    }
-
-    return () => {
-      document.removeEventListener('mousedown', handleClick)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [open])
-
-  const onTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      initialFocusRef.current = 'first'
-      setOpen(true)
-      return
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      initialFocusRef.current = 'last'
-      setOpen(true)
-      return
-    }
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      initialFocusRef.current = 'first'
-      setOpen(true)
-    }
-  }
-
-  const onMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const menuItems = getMenuItems()
-    if (menuItems.length === 0) return
-    const focusedIndex = menuItems.findIndex(item => item === document.activeElement)
-    const currentIndex = focusedIndex >= 0 ? focusedIndex : 0
-
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      focusMenuItem(currentIndex + 1)
-      return
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      focusMenuItem(currentIndex - 1)
-      return
-    }
-    if (event.key === 'Home') {
-      event.preventDefault()
-      focusMenuItem(0)
-      return
-    }
-    if (event.key === 'End') {
-      event.preventDefault()
-      focusMenuItem(menuItems.length - 1)
-      return
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      setOpen(false)
-      triggerRef.current?.focus()
-      return
-    }
-    if (event.key === 'Tab') {
-      setOpen(false)
-    }
-  }
+  const { open, close, toggle, containerRef, triggerRef, menuRef, onTriggerKeyDown, onMenuKeyDown } = useMenu()
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative" ref={containerRef}>
       <button
         ref={triggerRef}
-        onClick={() => setOpen(current => !current)}
+        onClick={toggle}
         onKeyDown={onTriggerKeyDown}
         className={buttonVariants({
           variant: 'secondary',
@@ -154,7 +51,7 @@ function Dropdown({ trigger, children }: DropdownProps) {
           onKeyDown={onMenuKeyDown}
           onClick={event => {
             if ((event.target as HTMLElement).closest('[role="menuitem"]')) {
-              setOpen(false)
+              close()
             }
           }}
           tabIndex={-1}

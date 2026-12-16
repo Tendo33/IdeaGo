@@ -7,11 +7,6 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T23 Menus share no keyboard logic (needs keyboard tests first)
-`ThemeModeMenu`, `UserMenu`, `ReportHeaderActionsMenu` each hand-roll ~80
-lines of focus/escape/arrow handling; `UserMenu` hand-counts items. Extract
-`useMenuNavigation` after adding keyboard tests.
-
 ### T24 One pager (visible)
 Admin and History each implement debounce + page reset + prev/next, with two
 sets of locale keys (`prevPage/nextPage` vs `history.previous/next`).

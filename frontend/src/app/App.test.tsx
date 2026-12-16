@@ -229,6 +229,22 @@ describe('App user menu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(menuButton).toHaveFocus()
   })
+
+  it('opens the user menu on its last item with ArrowUp and closes on an outside click', async () => {
+    render(<App />)
+    expect(await screen.findByText('HOME PAGE')).toBeInTheDocument()
+
+    const menuButton = screen.getByRole('button', { name: /user menu/i })
+    fireEvent.keyDown(menuButton, { key: 'ArrowUp' })
+
+    const menuItems = screen.getAllByRole('menuitem')
+    await waitFor(() => {
+      expect(menuItems[menuItems.length - 1]).toHaveFocus()
+    })
+
+    fireEvent.mouseDown(document.body)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
 })
 
 describe('Identity presentation', () => {
@@ -395,6 +411,20 @@ describe('App theme mode', () => {
     fireEvent.keyDown(options[2], { key: 'Escape' })
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(themeButton).toHaveFocus()
+  })
+
+  it('opens the theme menu on the selected option', async () => {
+    localStorage.setItem('ideago-theme-mode', 'light')
+    mockMatchMedia(false)
+    render(<App />)
+    expect(await screen.findByText('HOME PAGE')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByLabelText('Toggle theme mode'))
+
+    const selected = screen.getByRole('menuitemradio', { checked: true })
+    await waitFor(() => {
+      expect(selected).toHaveFocus()
+    })
   })
 })
 

@@ -396,3 +396,17 @@ in the batches below.
 - No visible change: storage key, `system` following the OS, and the `<html>`
   class/color-scheme are as before.
 - Result: frontend lint/typecheck/build green, 256 tests passed.
+
+## Batch 24 — One menu-button implementation (T23)
+
+- Baseline first: added tests for opening on the last item with ArrowUp,
+  closing on an outside click, and the theme menu opening on the selected
+  option; they passed on the old code.
+- `components/ui/useMenu` (from the report actions `Dropdown`, the most
+  robust copy) replaces three ~80-line hand-rolled implementations in
+  `ThemeModeMenu`, `UserMenu` and `ReportHeaderActionsMenu`. Items are found by
+  role in the DOM, so `UserMenu`'s hand-counted `menuItemCount` and per-item
+  refs are gone. Escape now returns focus to the trigger in every menu.
+- Callers destructure the hook result (the React Compiler lint treats
+  property reads on an object holding refs as render-time ref access).
+- Result: frontend lint/typecheck/build green, 258 tests passed.

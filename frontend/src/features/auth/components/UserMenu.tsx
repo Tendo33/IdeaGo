@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
 import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAuth } from '@/lib/auth/useAuth'
+import { useMenu } from '@/components/ui/useMenu'
 import { getUserDisplayName, getUserInitial, truncateMiddle } from '@/lib/auth/AuthContext'
 import { isPricingEnabled } from '@/lib/featureFlags'
 import { LogIn, LogOut, UserCog, ShieldCheck, Crown } from 'lucide-react'
@@ -12,96 +12,7 @@ export function UserMenu() {
   const { user, role, signOut } = useAuth()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const [open, setOpen] = useState(false)
-  const [activeIndex, setActiveIndex] = useState(0)
-  const containerRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const menuItemRefs = useRef<Array<HTMLElement | null>>([])
-
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false)
-      }
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
-
-  const menuItemCount = 1 + (isPricingEnabled() ? 1 : 0) + (role === 'admin' ? 1 : 0) + 1
-
-  const onTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      setActiveIndex(0)
-      setOpen(true)
-      return
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      setActiveIndex(menuItemCount - 1)
-      setOpen(true)
-      return
-    }
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      setActiveIndex(0)
-      setOpen(true)
-    }
-  }
-
-  const focusMenuItem = (index: number) => {
-    const next = (index + menuItemCount) % menuItemCount
-    setActiveIndex(next)
-    menuItemRefs.current[next]?.focus()
-  }
-
-  const onMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      focusMenuItem(activeIndex + 1)
-      return
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      focusMenuItem(activeIndex - 1)
-      return
-    }
-    if (event.key === 'Home') {
-      event.preventDefault()
-      focusMenuItem(0)
-      return
-    }
-    if (event.key === 'End') {
-      event.preventDefault()
-      focusMenuItem(menuItemCount - 1)
-      return
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      setOpen(false)
-      triggerRef.current?.focus()
-      return
-    }
-    if (event.key === 'Tab') {
-      setOpen(false)
-    }
-  }
-
-  useEffect(() => {
-    if (!open) return
-    requestAnimationFrame(() => {
-      menuItemRefs.current[activeIndex]?.focus()
-    })
-  }, [activeIndex, open])
+  const { open, close, toggle, containerRef, triggerRef, menuRef, onTriggerKeyDown, onMenuKeyDown } = useMenu()
 
   if (!user) {
     if (pathname === '/login') {
@@ -128,7 +39,7 @@ export function UserMenu() {
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => setOpen(prev => !prev)}
+        onClick={toggle}
         onKeyDown={onTriggerKeyDown}
         className="topbar-action min-w-[44px] px-2 sm:px-4 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
         aria-label={t('nav.userMenu')}
@@ -145,6 +56,7 @@ export function UserMenu() {
 
       {open && (
         <div
+          ref={menuRef}
           role="menu"
           aria-label={t('nav.userOptions')}
           onKeyDown={onMenuKeyDown}
@@ -161,11 +73,8 @@ export function UserMenu() {
           <Link
             to="/profile"
             role="menuitem"
-            ref={node => {
-              menuItemRefs.current[0] = node
-            }}
-            tabIndex={activeIndex === 0 ? 0 : -1}
-            onClick={() => setOpen(false)}
+            tabIndex={-1}
+            onClick={close}
             className="w-full inline-flex items-center gap-3 px-3 py-2 text-sm font-bold uppercase tracking-wider text-foreground border-2 border-transparent transition-all cursor-pointer hover:bg-muted hover:border-border"
           >
             <UserCog className="w-4 h-4" />
@@ -176,11 +85,8 @@ export function UserMenu() {
             <Link
               to="/pricing"
               role="menuitem"
-              ref={node => {
-                menuItemRefs.current[1] = node
-              }}
-              tabIndex={activeIndex === 1 ? 0 : -1}
-              onClick={() => setOpen(false)}
+              tabIndex={-1}
+              onClick={close}
               className="w-full inline-flex items-center gap-3 px-3 py-2 text-sm font-bold uppercase tracking-wider text-primary border-2 border-transparent transition-all cursor-pointer hover:bg-primary/10 hover:border-primary"
             >
               <Crown className="w-4 h-4" />
@@ -192,11 +98,8 @@ export function UserMenu() {
             <Link
               to="/admin"
               role="menuitem"
-              ref={node => {
-                menuItemRefs.current[isPricingEnabled() ? 2 : 1] = node
-              }}
-              tabIndex={activeIndex === (isPricingEnabled() ? 2 : 1) ? 0 : -1}
-              onClick={() => setOpen(false)}
+              tabIndex={-1}
+              onClick={close}
               className="w-full inline-flex items-center gap-3 px-3 py-2 text-sm font-bold uppercase tracking-wider text-foreground border-2 border-transparent transition-all cursor-pointer hover:bg-muted hover:border-border"
             >
               <ShieldCheck className="w-4 h-4" />
@@ -207,12 +110,9 @@ export function UserMenu() {
           <button
             type="button"
             role="menuitem"
-            ref={node => {
-              menuItemRefs.current[menuItemCount - 1] = node
-            }}
-            tabIndex={activeIndex === menuItemCount - 1 ? 0 : -1}
+            tabIndex={-1}
             onClick={async () => {
-              setOpen(false)
+              close()
               try {
                 await signOut()
                 navigate('/')
