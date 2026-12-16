@@ -8,16 +8,17 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Hashable
 from datetime import datetime, timezone
-from typing import NamedTuple
+from typing import Any
 
 import httpx
 
 from ideago.models.research import Platform, RawResult
 from ideago.observability.log_config import get_logger
-from ideago.pipeline.query_builder import infer_query_family
+from ideago.sources.base import QuerySource
 from ideago.sources.errors import SourceSearchError
-from ideago.sources.isolation import isolate_query
+from ideago.sources.query import ResolvedQuery, resolve_queries
 from ideago.utils.text_utils import decode_entities_and_strip_html
 
 logger = get_logger(__name__)
@@ -29,11 +30,6 @@ _INTER_REQUEST_DELAY = 1.0
 _PUBLIC_INTER_REQUEST_DELAY = 1.5
 _PUBLIC_SEARCH_LIMIT_CAP = 10
 _PUBLIC_SEARCH_URL = "https://www.reddit.com/search.json"
-
-
-class _ResolvedQuery(NamedTuple):
-    text: str
-    family: str
 
 
 def _to_int(value: object) -> int:
@@ -85,7 +81,7 @@ def _max_age_days_to_reddit_t(max_age_days: int) -> str:
     return "all"
 
 
-class RedditSource:
+class RedditSource(QuerySource):
     """Searches Reddit posts using the OAuth2 Application-Only flow."""
 
     _BASE_URL = "https://oauth.reddit.com"
@@ -128,18 +124,10 @@ class RedditSource:
             timeout=15,
             headers={"User-Agent": _APP_USER_AGENT},
         )
-        self._max_concurrent_queries = max(1, max_concurrent_queries)
-        self._runtime_max_concurrent_queries: int | None = None
+        super().__init__(max_concurrent_queries=max_concurrent_queries)
         self._access_token: str | None = None
         self._token_expires_at: float = 0.0
         self._token_lock = asyncio.Lock()
-        self._last_search_diagnostics: dict[str, object] = {
-            "partial_failure": False,
-            "failed_queries": [],
-            "timed_out_queries": [],
-            "used_public_fallback": False,
-            "fallback_reason": "none",
-        }
 
     @property
     def platform(self) -> Platform:
@@ -158,32 +146,11 @@ class RedditSource:
             )
         )
 
-    def set_runtime_max_concurrent_queries(self, value: int | None) -> None:
-        self._runtime_max_concurrent_queries = max(1, int(value)) if value else None
-
-    def consume_last_search_diagnostics(self) -> dict[str, object]:
-        payload = self._last_search_diagnostics
-        self._last_search_diagnostics = {
-            "partial_failure": False,
-            "failed_queries": [],
-            "timed_out_queries": [],
+    def _new_diagnostics(self) -> dict[str, Any]:
+        return {
+            **super()._new_diagnostics(),
             "used_public_fallback": False,
             "fallback_reason": "none",
-        }
-        return payload
-
-    def _reset_search_diagnostics(
-        self,
-        *,
-        used_public_fallback: bool = False,
-        fallback_reason: str = "none",
-    ) -> None:
-        self._last_search_diagnostics = {
-            "partial_failure": False,
-            "failed_queries": [],
-            "timed_out_queries": [],
-            "used_public_fallback": used_public_fallback,
-            "fallback_reason": fallback_reason,
         }
 
     def _should_use_public_fallback(self) -> tuple[bool, str]:
@@ -199,7 +166,7 @@ class RedditSource:
         self,
         post: dict[str, object],
         *,
-        resolved_query: _ResolvedQuery,
+        resolved_query: ResolvedQuery,
         auth_mode: str,
     ) -> RawResult | None:
         post_id = str(post.get("id", "") or "")
@@ -275,7 +242,7 @@ class RedditSource:
 
     async def _search_single_query_oauth(
         self,
-        resolved_query: _ResolvedQuery,
+        resolved_query: ResolvedQuery,
         limit: int,
     ) -> list[RawResult]:
         query = resolved_query.text
@@ -352,7 +319,7 @@ class RedditSource:
 
     async def _search_single_query_public(
         self,
-        resolved_query: _ResolvedQuery,
+        resolved_query: ResolvedQuery,
         limit: int,
     ) -> list[RawResult]:
         query = resolved_query.text
@@ -423,19 +390,13 @@ class RedditSource:
 
     async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
         """Search Reddit posts for each query and return combined, deduplicated results."""
-        if not queries:
-            return []
-        resolved_queries = [
-            resolved_query
-            for query in queries
-            if (resolved_query := _resolve_query(query)).text
-        ]
+        resolved_queries = resolve_queries(queries)
         if not resolved_queries:
             return []
 
         use_public_fallback, fallback_reason = self._should_use_public_fallback()
         if not self.is_available() and not use_public_fallback:
-            self._reset_search_diagnostics(fallback_reason=fallback_reason)
+            self._reset_diagnostics(fallback_reason=fallback_reason)
             if fallback_reason == "disabled_by_config":
                 logger.info(
                     "Reddit search skipped because OAuth credentials are missing "
@@ -447,17 +408,10 @@ class RedditSource:
                 )
             return []
 
-        self._reset_search_diagnostics(
+        self._reset_diagnostics(
             used_public_fallback=use_public_fallback,
             fallback_reason=fallback_reason,
         )
-        seen_ids: set[str] = set()
-        max_concurrency = (
-            1
-            if use_public_fallback
-            else (self._runtime_max_concurrent_queries or self._max_concurrent_queries)
-        )
-        semaphore = asyncio.Semaphore(max_concurrency)
         request_lock = asyncio.Lock()
         inter_request_delay = (
             self._public_fallback_delay_seconds
@@ -465,7 +419,7 @@ class RedditSource:
             else _INTER_REQUEST_DELAY
         )
 
-        async def search_one(resolved_query: _ResolvedQuery) -> list[RawResult]:
+        async def search_one(resolved_query: ResolvedQuery) -> list[RawResult]:
             async with request_lock:
                 if use_public_fallback:
                     if self._public_fallback_forbidden:
@@ -487,90 +441,16 @@ class RedditSource:
                 await asyncio.sleep(inter_request_delay)
             return result
 
-        async def run_query(
-            resolved_query: _ResolvedQuery,
-        ) -> tuple[str, list[RawResult] | Exception]:
-            async with semaphore:
-                return await isolate_query(
-                    resolved_query.text, search_one(resolved_query)
-                )
-
-        grouped_results = await asyncio.gather(
-            *(run_query(query) for query in resolved_queries),
-            return_exceptions=False,
+        return await self._search_all(
+            resolved_queries,
+            search_one,
+            1 if use_public_fallback else self._concurrency(),
         )
-        results: list[RawResult] = []
-        failed_queries: list[str] = []
-        timed_out_queries: list[str] = []
-        first_error: Exception | None = None
-        for query, query_result in grouped_results:
-            if isinstance(query_result, Exception):
-                failed_queries.append(query)
-                if first_error is None:
-                    first_error = query_result
-                error_cause = query_result.__cause__
-                if isinstance(error_cause, httpx.TimeoutException):
-                    timed_out_queries.append(query)
-                logger.warning(
-                    "Source query failure: platform={}, query={}, error_type={}",
-                    self.platform.value,
-                    query,
-                    type(query_result).__name__,
-                )
-                continue
-            query_results = query_result
-            for result in query_results:
-                post_id = str(result.raw_data.get("post_id", ""))
-                if not post_id or post_id in seen_ids:
-                    continue
-                seen_ids.add(post_id)
-                results.append(result)
-        if failed_queries and results:
-            self._last_search_diagnostics = {
-                "partial_failure": True,
-                "failed_queries": failed_queries,
-                "timed_out_queries": timed_out_queries,
-                "used_public_fallback": use_public_fallback,
-                "fallback_reason": fallback_reason,
-            }
-            return results
-        if failed_queries and first_error is not None:
-            raise first_error
-        return results
+
+    def _dedup_key(self, result: RawResult) -> Hashable | None:
+        return str(result.raw_data.get("post_id", "")) or None
 
     async def close(self) -> None:
         await self._client.aclose()
         await self._public_client.aclose()
         await self._auth_client.aclose()
-
-
-def _resolve_query(query: object) -> _ResolvedQuery:
-    text = _extract_query_text(query)
-    if not text:
-        return _ResolvedQuery("", "competitor_discovery")
-    family = _extract_query_family(query)
-    return _ResolvedQuery(text, family or infer_query_family(text))
-
-
-def _extract_query_text(query: object) -> str:
-    if isinstance(query, str):
-        return query.strip()
-    if isinstance(query, dict):
-        for key in ("query", "text", "value"):
-            value = query.get(key)
-            if isinstance(value, str) and value.strip():
-                return value.strip()
-        return ""
-    for attr in ("query", "text", "value"):
-        value = getattr(query, attr, None)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
-    return ""
-
-
-def _extract_query_family(query: object) -> str:
-    if isinstance(query, dict):
-        value = query.get("query_family") or query.get("family")
-        return value.strip() if isinstance(value, str) and value.strip() else ""
-    value = getattr(query, "query_family", None) or getattr(query, "family", None)
-    return value.strip() if isinstance(value, str) and value.strip() else ""

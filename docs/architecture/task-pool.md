@@ -7,15 +7,6 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T05 Source adapters: one base, honest protocol
-Six byte-identical copies of `_resolve_query`, `_extract_query_*`,
-`set_runtime_max_concurrent_queries`, `consume_last_search_diagnostics`;
-`DataSource` omits these so `nodes_extraction.py` duck-types with `getattr` and
-reads `source._max_concurrent_queries`. All sources import
-`pipeline.query_builder.infer_query_family` (sources -> pipeline inversion).
-End state: `sources/base.py` with the shared behaviour, widened protocol,
-`infer_query_family` moved below both layers. Guard: import-direction test.
-
 ### T06 Pipeline helper duplicates
 `_localized_text` x5, `_dedupe_evidence_items` x2, `_clean_keywords` x2,
 `_dedupe_preserve_order`/`_dedupe_terms`, per-task LLM-metrics plumbing x4.

@@ -2396,7 +2396,7 @@ async def test_lifespan_shutdown_closes_runtime_state_and_sources() -> None:
     fake_orchestrator = type(
         "Orchestrator",
         (),
-        {"get_all_sources": lambda self: [ok_source, bad_source, object()]},
+        {"get_all_sources": lambda self: [ok_source, bad_source]},
     )()
 
     async def fake_periodic_cleanup() -> None:

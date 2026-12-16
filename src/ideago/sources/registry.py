@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from ideago.models.research import Platform
 
 if TYPE_CHECKING:
-    from ideago.contracts.protocols import DataSource
+    from ideago.sources.base import DataSource
 
 
 class SourceRegistry:

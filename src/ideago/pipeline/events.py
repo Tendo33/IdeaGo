@@ -5,7 +5,7 @@
 
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 from pydantic import Field
 
@@ -45,3 +45,10 @@ class PipelineEvent(BaseModel):
     def to_sse(self) -> str:
         """Serialize to SSE-compatible JSON string."""
         return self.model_dump_json()
+
+
+@runtime_checkable
+class ProgressCallback(Protocol):
+    """Receives pipeline progress events (the SSE stream implements it)."""
+
+    async def on_event(self, event: PipelineEvent) -> None: ...

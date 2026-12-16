@@ -19,13 +19,13 @@ from ideago.pipeline.query_builder import (
     _slugify,
     build_queries,
     build_query_families,
-    infer_query_family,
 )
 from ideago.pipeline.query_planning import (
     QueryPlanner,
     adapt_query_plan_for_platform,
     build_query_plan,
 )
+from ideago.sources.query import infer_query_family
 
 
 def _make_intent(

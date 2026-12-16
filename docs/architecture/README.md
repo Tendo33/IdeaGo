@@ -31,8 +31,9 @@ any row below it, never above.
 | Data | `cache/*`, `models/*` | `ReportRepository` (Supabase or dev FileCache), Pydantic report model |
 | Infrastructure | `http/*`, `config/*`, `observability/*` | Outbound HTTP pools, **the Supabase gateway**, settings, logging, metrics, audit, retention |
 
-Known violations of this direction are tracked in the task pool
-(sources -> pipeline, auth/cache -> api.errors).
+The package-level ranks are spelled out in ADR-005 and enforced by
+`tests/test_architecture.py::test_packages_only_import_lower_layers`; there are
+no known violations.
 
 ### Canonical implementations
 
@@ -43,6 +44,10 @@ Known violations of this direction are tracked in the task pool
 | Retention / cleanup RPCs | `observability/retention.py` | `tests/test_retention.py` |
 | Settings / env vars | `config/settings.py` | none yet (no `os.getenv` elsewhere today) |
 | API error codes | `api/errors.py` `ErrorCode` | frontend contract test |
+| Upstream-unavailable error | `http/errors.py` `DependencyUnavailableError` | layering test |
+| Source contract and query fan-out | `sources/base.py` (`DataSource`, `QuerySource`) | mypy at registration |
+| Query text/family resolution | `sources/query.py` (`resolve_query`, `infer_query_family`) | layering test |
+| Pipeline progress callback | `pipeline/events.py` `ProgressCallback` | mypy |
 
 ### State ownership
 

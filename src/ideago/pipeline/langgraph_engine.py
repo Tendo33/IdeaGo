@@ -16,15 +16,16 @@ from uuid import uuid4
 from langgraph.graph import END, StateGraph
 
 from ideago.cache.base import ReportRepository
-from ideago.contracts.protocols import DataSource, ProgressCallback
 from ideago.models.research import ResearchReport
 from ideago.observability.log_config import get_logger
 from ideago.pipeline.aggregator import Aggregator
+from ideago.pipeline.events import ProgressCallback
 from ideago.pipeline.extractor import Extractor
 from ideago.pipeline.graph_state import GraphState
 from ideago.pipeline.intent_parser import IntentParser
 from ideago.pipeline.nodes import PipelineNodes
 from ideago.pipeline.query_planning import QueryPlanner
+from ideago.sources.base import DataSource
 from ideago.sources.registry import SourceRegistry
 
 logger = get_logger(__name__)

@@ -11,7 +11,6 @@ from typing import Any, cast
 
 from ideago.cache.base import ReportRepository
 from ideago.config.settings import get_settings
-from ideago.contracts.protocols import DataSource, ProgressCallback
 from ideago.models.research import (
     CommercialSignal,
     Competitor,
@@ -27,7 +26,7 @@ from ideago.pipeline.aggregator import (
     Aggregator,
     build_failed_aggregation_result,
 )
-from ideago.pipeline.events import EventType, PipelineEvent
+from ideago.pipeline.events import EventType, PipelineEvent, ProgressCallback
 from ideago.pipeline.exceptions import (
     AggregationError,
     ExtractionError,
@@ -45,9 +44,6 @@ from ideago.pipeline.nodes_confidence import (
 from ideago.pipeline.nodes_extraction import (
     degrade_raw_to_competitors,
     extraction_degraded_message,
-    safe_consume_source_diagnostics,
-    safe_get_source_query_concurrency,
-    safe_set_source_query_concurrency,
 )
 from ideago.pipeline.nodes_orchestration import (
     build_orchestrated_queries,
@@ -65,6 +61,7 @@ from ideago.pipeline.query_planning import (
     build_plan_anchor_coverage,
     build_plan_family_coverage,
 )
+from ideago.sources.base import DataSource
 from ideago.sources.registry import SourceRegistry
 
 logger = get_logger(__name__)
@@ -393,7 +390,7 @@ class PipelineNodes:
                 family_default_weights=self._family_default_weights,
                 orchestration_profiles=self._orchestration_profiles,
             )
-            default_query_concurrency = safe_get_source_query_concurrency(source)
+            default_query_concurrency = source.max_concurrent_queries
             queries, runtime_query_concurrency = self._adaptive.get_budget(
                 platform_name=platform_name,
                 queries=base_queries,
@@ -416,7 +413,7 @@ class PipelineNodes:
                 "default_query_concurrency": default_query_concurrency,
                 "runtime_query_concurrency": runtime_query_concurrency,
             }
-            safe_set_source_query_concurrency(source, runtime_query_concurrency)
+            source.set_runtime_max_concurrent_queries(runtime_query_concurrency)
 
             try:
                 async with self._source_semaphore:
@@ -426,7 +423,7 @@ class PipelineNodes:
                     )
                 duration_ms = int((time.monotonic() - start) * 1000)
                 raw_by_source[platform_name] = results
-                diagnostics = safe_consume_source_diagnostics(source)
+                diagnostics = source.consume_last_search_diagnostics()
                 has_partial_failure = bool(diagnostics.get("partial_failure", False))
                 used_public_fallback = bool(
                     diagnostics.get("used_public_fallback", False)

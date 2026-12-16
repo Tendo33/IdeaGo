@@ -42,8 +42,8 @@ from ideago.pipeline.graph_state import GraphState
 from ideago.pipeline.intent_parser import IntentParser
 from ideago.pipeline.langgraph_engine import LangGraphEngine
 from ideago.pipeline.nodes_confidence import build_confidence_metrics
-from ideago.pipeline.query_builder import infer_query_family
 from ideago.pipeline.query_planning import QueryPlanner
+from ideago.sources.query import infer_query_family
 from ideago.sources.registry import SourceRegistry
 
 MOCK_INTENT = Intent(
@@ -783,7 +783,24 @@ async def test_langgraph_engine_extraction_boundary_drops_signals_without_verifi
     assert structured.evidence_items == []
 
 
-class MockSource:
+class StubSource:
+    """Test double with the DataSource members fakes do not care about."""
+
+    @property
+    def max_concurrent_queries(self) -> int:
+        return 2
+
+    def set_runtime_max_concurrent_queries(self, value: int | None) -> None:
+        return None
+
+    def consume_last_search_diagnostics(self) -> dict[str, Any]:
+        return {}
+
+    async def close(self) -> None:
+        return None
+
+
+class MockSource(StubSource):
     def __init__(self, platform: Platform):
         self._platform = platform
 
@@ -810,7 +827,7 @@ class CapturingSource(MockSource):
         return MOCK_RAW_RESULTS
 
 
-class HtmlSource:
+class HtmlSource(StubSource):
     @property
     def platform(self) -> Platform:
         return Platform.HACKERNEWS
@@ -832,7 +849,7 @@ class HtmlSource:
         ]
 
 
-class FailingSource:
+class FailingSource(StubSource):
     @property
     def platform(self) -> Platform:
         return Platform.TAVILY
@@ -844,7 +861,7 @@ class FailingSource:
         raise ConnectionError("API down")
 
 
-class RecordingSource:
+class RecordingSource(StubSource):
     shared_in_flight = 0
     shared_max_in_flight = 0
 
@@ -914,7 +931,7 @@ class PublicFallbackSource(MockSource):
         }
 
 
-class EmptySource:
+class EmptySource(StubSource):
     @property
     def platform(self) -> Platform:
         return Platform.TAVILY
@@ -1657,7 +1674,7 @@ async def test_langgraph_engine_confidence_reflects_trust_factors(
     fresh_iso = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
     stale_iso = (datetime.now(timezone.utc) - timedelta(days=540)).isoformat()
 
-    class PlatformSpecificSource:
+    class PlatformSpecificSource(StubSource):
         def __init__(self, platform: Platform) -> None:
             self._platform = platform
 
@@ -1867,7 +1884,7 @@ async def test_langgraph_engine_confidence_reflects_trust_factors(
 async def test_langgraph_engine_complementary_cross_platform_signals_do_not_count_as_contradiction(
     tmp_path,
 ) -> None:
-    class PlatformSpecificSource:
+    class PlatformSpecificSource(StubSource):
         def __init__(self, platform: Platform) -> None:
             self._platform = platform
 
@@ -2011,7 +2028,7 @@ async def test_langgraph_engine_evidence_summary_surfaces_trust_fields(
 ) -> None:
     recent_iso = (datetime.now(timezone.utc) - timedelta(days=4)).isoformat()
 
-    class GitHubOnlySource:
+    class GitHubOnlySource(StubSource):
         @property
         def platform(self) -> Platform:
             return Platform.GITHUB

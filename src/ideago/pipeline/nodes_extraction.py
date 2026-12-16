@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
-from ideago.contracts.protocols import DataSource
 from ideago.models.research import Competitor, Platform, RawResult
 from ideago.utils.text_utils import decode_entities_and_strip_html
 
@@ -97,28 +94,6 @@ def degrade_raw_to_competitors(
             )
         )
     return result
-
-
-def safe_get_source_query_concurrency(source: DataSource) -> int:
-    value = getattr(source, "_max_concurrent_queries", 2)
-    try:
-        return max(1, int(value))
-    except (TypeError, ValueError):
-        return 2
-
-
-def safe_set_source_query_concurrency(source: DataSource, value: int) -> None:
-    setter = getattr(source, "set_runtime_max_concurrent_queries", None)
-    if callable(setter):
-        setter(max(1, value))
-
-
-def safe_consume_source_diagnostics(source: DataSource) -> dict[str, Any]:
-    consumer = getattr(source, "consume_last_search_diagnostics", None)
-    if not callable(consumer):
-        return {}
-    payload = consumer()
-    return payload if isinstance(payload, dict) else {}
 
 
 def _localized_text(output_language: str, zh: str, en: str) -> str:

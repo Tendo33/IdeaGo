@@ -9,12 +9,12 @@ import httpx
 import pytest
 
 from ideago.models.research import Platform, RawResult
-from ideago.pipeline.query_builder import infer_query_family
 from ideago.sources.appstore_source import AppStoreSource
 from ideago.sources.errors import SourceSearchError
 from ideago.sources.github_source import GitHubSource
 from ideago.sources.hackernews_source import HackerNewsSource
 from ideago.sources.producthunt_source import ProductHuntSource
+from ideago.sources.query import infer_query_family
 from ideago.sources.reddit_source import RedditSource
 from ideago.sources.registry import SourceRegistry
 from ideago.sources.tavily_source import TavilySource

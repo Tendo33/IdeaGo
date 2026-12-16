@@ -122,11 +122,10 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     if _orchestrator is None:
         return
     for source in _orchestrator.get_all_sources():
-        if hasattr(source, "close"):
-            try:
-                await source.close()
-            except Exception:
-                logger.warning("Failed to close source {}", source.platform.value)
+        try:
+            await source.close()
+        except Exception:
+            logger.warning("Failed to close source {}", source.platform.value)
 
 
 def _init_sentry(settings: Settings) -> None:

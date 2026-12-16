@@ -5,28 +5,23 @@
 
 from __future__ import annotations
 
-import asyncio
+from collections.abc import Hashable
 from datetime import datetime, timezone
-from typing import Any, NamedTuple
+from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
 from ideago.models.research import Platform, RawResult
 from ideago.observability.log_config import get_logger
-from ideago.pipeline.query_builder import infer_query_family
+from ideago.sources.base import QuerySource
 from ideago.sources.errors import SourceSearchError
-from ideago.sources.isolation import isolate_query
+from ideago.sources.query import ResolvedQuery
 
 logger = get_logger(__name__)
 
 
-class _ResolvedQuery(NamedTuple):
-    text: str
-    family: str
-
-
-class AppStoreSource:
+class AppStoreSource(QuerySource):
     """Searches iOS apps using the public iTunes Search API."""
 
     _BASE_URL = "https://itunes.apple.com"
@@ -42,36 +37,15 @@ class AppStoreSource:
             base_url=self._BASE_URL,
             timeout=timeout,
         )
-        self._max_concurrent_queries = max(1, max_concurrent_queries)
-        self._runtime_max_concurrent_queries: int | None = None
-        self._last_search_diagnostics: dict[str, object] = {
-            "partial_failure": False,
-            "failed_queries": [],
-            "timed_out_queries": [],
-        }
+        super().__init__(max_concurrent_queries=max_concurrent_queries)
 
     @property
     def platform(self) -> Platform:
         return Platform.APPSTORE
 
-    def is_available(self) -> bool:
-        return True
-
-    def set_runtime_max_concurrent_queries(self, value: int | None) -> None:
-        self._runtime_max_concurrent_queries = max(1, int(value)) if value else None
-
-    def consume_last_search_diagnostics(self) -> dict[str, object]:
-        payload = self._last_search_diagnostics
-        self._last_search_diagnostics = {
-            "partial_failure": False,
-            "failed_queries": [],
-            "timed_out_queries": [],
-        }
-        return payload
-
     async def _search_single_query(
         self,
-        resolved_query: _ResolvedQuery,
+        resolved_query: ResolvedQuery,
         limit: int,
     ) -> list[RawResult]:
         query = resolved_query.text
@@ -148,86 +122,9 @@ class AppStoreSource:
             )
             raise SourceSearchError(self.platform.value, str(exc)) from exc
 
-    async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
-        """Search iOS apps for each query and return deduplicated results."""
-        if not queries:
-            return []
-        resolved_queries = [
-            resolved_query
-            for query in queries
-            if (resolved_query := _resolve_query(query)).text
-        ]
-        if not resolved_queries:
-            return []
-
-        self._last_search_diagnostics = {
-            "partial_failure": False,
-            "failed_queries": [],
-            "timed_out_queries": [],
-        }
-        seen_track_ids: set[int] = set()
-        seen_urls: set[str] = set()
-        max_concurrency = (
-            self._runtime_max_concurrent_queries or self._max_concurrent_queries
-        )
-        semaphore = asyncio.Semaphore(max_concurrency)
-
-        async def run_query(
-            resolved_query: _ResolvedQuery,
-        ) -> tuple[str, list[RawResult] | Exception]:
-            async with semaphore:
-                return await isolate_query(
-                    resolved_query.text,
-                    self._search_single_query(
-                        resolved_query,
-                        limit,
-                    ),
-                )
-
-        grouped_results = await asyncio.gather(
-            *(run_query(query) for query in resolved_queries),
-            return_exceptions=False,
-        )
-        deduped_results: list[RawResult] = []
-        failed_queries: list[str] = []
-        timed_out_queries: list[str] = []
-        first_error: Exception | None = None
-        for query, query_result in grouped_results:
-            if isinstance(query_result, Exception):
-                failed_queries.append(query)
-                if first_error is None:
-                    first_error = query_result
-                error_cause = query_result.__cause__
-                if isinstance(error_cause, httpx.TimeoutException):
-                    timed_out_queries.append(query)
-                logger.warning(
-                    "Source query failure: platform={}, query={}, error_type={}",
-                    self.platform.value,
-                    query,
-                    type(query_result).__name__,
-                )
-                continue
-            query_results = query_result
-            for result in query_results:
-                track_id = result.raw_data.get("track_id")
-                if isinstance(track_id, int):
-                    if track_id in seen_track_ids:
-                        continue
-                    seen_track_ids.add(track_id)
-                elif result.url in seen_urls:
-                    continue
-                seen_urls.add(result.url)
-                deduped_results.append(result)
-        if failed_queries and deduped_results:
-            self._last_search_diagnostics = {
-                "partial_failure": True,
-                "failed_queries": failed_queries,
-                "timed_out_queries": timed_out_queries,
-            }
-            return deduped_results
-        if failed_queries and first_error is not None:
-            raise first_error
-        return deduped_results
+    def _dedup_key(self, result: RawResult) -> Hashable | None:
+        track_id = result.raw_data.get("track_id")
+        return track_id if isinstance(track_id, int) else result.url
 
     async def close(self) -> None:
         await self._client.aclose()
@@ -317,35 +214,3 @@ def _to_iso_datetime(value: object) -> str | None:
     else:
         parsed = parsed.astimezone(timezone.utc)
     return parsed.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def _resolve_query(query: object) -> _ResolvedQuery:
-    text = _extract_query_text(query)
-    if not text:
-        return _ResolvedQuery("", "competitor_discovery")
-    family = _extract_query_family(query)
-    return _ResolvedQuery(text, family or infer_query_family(text))
-
-
-def _extract_query_text(query: object) -> str:
-    if isinstance(query, str):
-        return query.strip()
-    if isinstance(query, dict):
-        for key in ("query", "text", "value"):
-            value = query.get(key)
-            if isinstance(value, str) and value.strip():
-                return value.strip()
-        return ""
-    for attr in ("query", "text", "value"):
-        value = getattr(query, attr, None)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
-    return ""
-
-
-def _extract_query_family(query: object) -> str:
-    if isinstance(query, dict):
-        value = query.get("query_family") or query.get("family")
-        return value.strip() if isinstance(value, str) and value.strip() else ""
-    value = getattr(query, "query_family", None) or getattr(query, "family", None)
-    return value.strip() if isinstance(value, str) and value.strip() else ""

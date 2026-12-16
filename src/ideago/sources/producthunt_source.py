@@ -5,15 +5,16 @@ from __future__ import annotations
 import asyncio
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Any, NamedTuple
+from typing import Any
 
 import httpx
 
 from ideago.models.research import Platform, RawResult
 from ideago.observability.log_config import get_logger
-from ideago.pipeline.query_builder import infer_query_family
+from ideago.sources.base import QuerySource
 from ideago.sources.errors import SourceSearchError
 from ideago.sources.isolation import isolate_query
+from ideago.sources.query import ResolvedQuery, infer_query_family, resolve_queries
 
 logger = get_logger(__name__)
 # Product Hunt rate-limits aggressively, and every non-200 was treated alike:
@@ -30,11 +31,6 @@ _TOPIC_FALLBACK_SLUGS = [
     "artificial-intelligence",
     "saas",
 ]
-
-
-class _ResolvedQuery(NamedTuple):
-    text: str
-    family: str
 
 
 _TOPICS_QUERY = """
@@ -63,7 +59,7 @@ query Posts($topic: String!, $first: Int!, $after: String, $postedAfter: DateTim
 """
 
 
-class ProductHuntSource:
+class ProductHuntSource(QuerySource):
     """Searches Product Hunt posts with a developer token."""
 
     _BASE_URL = "https://api.producthunt.com"
@@ -89,13 +85,7 @@ class ProductHuntSource:
             headers=headers,
             timeout=timeout,
         )
-        self._max_concurrent_queries = max(1, max_concurrent_queries)
-        self._runtime_max_concurrent_queries: int | None = None
-        self._last_search_diagnostics: dict[str, object] = {
-            "partial_failure": False,
-            "failed_queries": [],
-            "timed_out_queries": [],
-        }
+        super().__init__(max_concurrent_queries=max_concurrent_queries)
 
     @property
     def platform(self) -> Platform:
@@ -103,18 +93,6 @@ class ProductHuntSource:
 
     def is_available(self) -> bool:
         return bool(self._dev_token)
-
-    def set_runtime_max_concurrent_queries(self, value: int | None) -> None:
-        self._runtime_max_concurrent_queries = max(1, int(value)) if value else None
-
-    def consume_last_search_diagnostics(self) -> dict[str, object]:
-        payload = self._last_search_diagnostics
-        self._last_search_diagnostics = {
-            "partial_failure": False,
-            "failed_queries": [],
-            "timed_out_queries": [],
-        }
-        return payload
 
     @staticmethod
     def _rate_limit_backoff(resp: httpx.Response) -> float | None:
@@ -262,35 +240,25 @@ class ProductHuntSource:
         """Search Product Hunt and return deduplicated raw posts."""
         if not self.is_available() or not queries:
             return []
-        self._last_search_diagnostics = {
-            "partial_failure": False,
-            "failed_queries": [],
-            "timed_out_queries": [],
-        }
+        self._reset_diagnostics()
 
-        resolved_queries = [
-            resolved_query
-            for query in queries
-            if (resolved_query := _resolve_query(query)).text
-        ]
+        resolved_queries = resolve_queries(queries)
         if not resolved_queries:
             return []
         normalized_queries = [
             resolved_query.text for resolved_query in resolved_queries
         ]
 
-        max_concurrency = (
-            self._runtime_max_concurrent_queries or self._max_concurrent_queries
-        )
+        max_concurrency = self._concurrency()
         query_semaphore = asyncio.Semaphore(max_concurrency)
         unique_slugs: list[str] = []
         seen_slugs: set[str] = set()
-        slug_origin_queries: dict[str, list[_ResolvedQuery]] = {}
+        slug_origin_queries: dict[str, list[ResolvedQuery]] = {}
         failed_queries: list[str] = []
         first_error: Exception | None = None
 
         async def discover_slugs(
-            resolved_query: _ResolvedQuery,
+            resolved_query: ResolvedQuery,
         ) -> tuple[str, list[str] | Exception]:
             async with query_semaphore:
                 return await isolate_query(
@@ -324,7 +292,7 @@ class ProductHuntSource:
                         for resolved_query in resolved_queries
                         if resolved_query.text == query
                     ),
-                    _ResolvedQuery(query, infer_query_family(query)),
+                    ResolvedQuery(query, infer_query_family(query)),
                 )
                 slug_origin_queries.setdefault(slug, [])
                 if matched_query not in slug_origin_queries[slug]:
@@ -437,11 +405,10 @@ class ProductHuntSource:
         upper_bound = max(1, limit) * max(1, len(normalized_queries))
         final_results = [item[0] for item in sorted_candidates[:upper_bound]]
         if (failed_queries or failed_slugs) and final_results:
-            self._last_search_diagnostics = {
-                "partial_failure": True,
-                "failed_queries": [*failed_queries, *failed_slugs],
-                "timed_out_queries": [],
-            }
+            self._last_search_diagnostics.update(
+                partial_failure=True,
+                failed_queries=[*failed_queries, *failed_slugs],
+            )
             return final_results
         if (failed_queries or failed_slugs) and first_error is not None:
             raise first_error
@@ -468,38 +435,6 @@ def _extract_query_tokens(queries: list[str]) -> set[str]:
     return tokens
 
 
-def _resolve_query(query: object) -> _ResolvedQuery:
-    text = _extract_query_text(query)
-    if not text:
-        return _ResolvedQuery("", "competitor_discovery")
-    family = _extract_query_family(query)
-    return _ResolvedQuery(text, family or infer_query_family(text))
-
-
-def _extract_query_text(query: object) -> str:
-    if isinstance(query, str):
-        return query.strip()
-    if isinstance(query, dict):
-        for key in ("query", "text", "value"):
-            value = query.get(key)
-            if isinstance(value, str) and value.strip():
-                return value.strip()
-        return ""
-    for attr in ("query", "text", "value"):
-        value = getattr(query, attr, None)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
-    return ""
-
-
-def _extract_query_family(query: object) -> str:
-    if isinstance(query, dict):
-        value = query.get("query_family") or query.get("family")
-        return value.strip() if isinstance(value, str) and value.strip() else ""
-    value = getattr(query, "query_family", None) or getattr(query, "family", None)
-    return value.strip() if isinstance(value, str) and value.strip() else ""
-
-
 def _normalize_iso8601(value: object) -> str | None:
     if not isinstance(value, str) or not value.strip():
         return None
@@ -520,10 +455,10 @@ def _fallback_topic_slugs() -> list[str]:
 
 def _select_best_query_provenance(
     post: dict[str, Any],
-    candidate_queries: list[_ResolvedQuery],
-) -> _ResolvedQuery:
+    candidate_queries: list[ResolvedQuery],
+) -> ResolvedQuery:
     if not candidate_queries:
-        return _ResolvedQuery("", "competitor_discovery")
+        return ResolvedQuery("", "competitor_discovery")
     if len(candidate_queries) == 1:
         return candidate_queries[0]
 
@@ -549,7 +484,7 @@ def _build_post_text_blob(post: dict[str, Any]) -> str:
 
 
 def _score_query_against_post(
-    candidate_query: _ResolvedQuery,
+    candidate_query: ResolvedQuery,
     text_blob: str,
 ) -> tuple[int, int, int]:
     normalized_query = _strip_search_qualifiers(candidate_query.text.lower()).strip()

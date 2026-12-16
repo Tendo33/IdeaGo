@@ -167,7 +167,6 @@ _LAYER_RANK = {
     "observability": 2,
     "billing": 3,
     "cache": 3,
-    "contracts": 3,
     "llm": 3,
     "notifications": 3,
     "auth": 4,
@@ -176,9 +175,9 @@ _LAYER_RANK = {
     "api": 6,
     "__main__": 7,
 }
-# Upward imports still to remove (docs/architecture/task-pool.md T05). The test
-# fails once one disappears so the list only shrinks.
-_KNOWN_UPWARD_IMPORTS = {("sources", "pipeline"), ("contracts", "pipeline")}
+# Upward imports still to remove. The test fails once one disappears so the
+# list only shrinks.
+_KNOWN_UPWARD_IMPORTS: set[tuple[str, str]] = set()
 
 
 def _top_package(module: str) -> str:

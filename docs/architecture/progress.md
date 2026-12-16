@@ -126,3 +126,25 @@ risks were fixed:
   snapshot; both deleted — `extract_structured` already returns the output.
 - Fixed: the log-file fallback notice is printed to stderr so `LOG_LEVEL=ERROR`
   cannot hide degraded logging.
+
+## Batch 9 — One source base, honest protocol (T05)
+
+- `sources/base.py`: `DataSource` now states everything the pipeline calls
+  (`max_concurrent_queries`, runtime concurrency, diagnostics, `close`), and
+  `QuerySource` owns the shared state and the concurrent fan-out with
+  isolation, de-duplication (`_dedup_key` hook) and partial-failure
+  diagnostics. GitHub/App Store/HN/Tavily shrink to `platform` +
+  `_search_single_query`; Reddit and Product Hunt keep their own `search` but
+  reuse the base. Six copies of query resolution and diagnostics code deleted
+  (about 650 lines).
+- `sources/query.py` owns `ResolvedQuery`, `resolve_query` and
+  `infer_query_family` (moved down from `pipeline/query_builder.py`), so
+  `sources -> pipeline` is gone. `contracts/` deleted: `ProgressCallback` lives
+  with `PipelineEvent`.
+- Pipeline drops its `getattr` probes (`safe_*_source_*`) and the app lifespan
+  its `hasattr(source, "close")`.
+- Behaviour note: a query counts as timed out when the error or its cause is
+  an httpx or asyncio timeout for every source (previously HTTP sources only
+  checked the cause and Tavily only the error itself).
+- Guard: the layering test now has no known upward imports.
+- Result: backend 749 passed, coverage 84.8%.

@@ -15,6 +15,7 @@ from ideago.models.research import Intent, Platform, QueryPlan
 from ideago.pipeline.query_planning import (
     adapt_query_plan_for_platform,
 )
+from ideago.sources.query import DEFAULT_LAUNCH_TOPICS
 
 _MAX_QUERIES_PER_PLATFORM = 5
 _MAX_JOINED_KEYWORDS = 4
@@ -73,7 +74,7 @@ _APP_TYPE_HINTS: dict[str, dict[str, Any]] = {
 _DEFAULT_HINTS: dict[str, Any] = {
     "github_extra": [],
     "appstore_genre": ["productivity"],
-    "ph_topics": ["productivity", "developer-tools"],
+    "ph_topics": list(DEFAULT_LAUNCH_TOPICS),
     "hn_extra": [],
     "tavily_phrasing": "tool",
     "reddit_extra": [],
@@ -90,40 +91,6 @@ class QueryString(str):
         obj = super().__new__(cls, value)
         obj.query_family = query_family
         return obj
-
-
-def infer_query_family(query: str) -> str:
-    """Infer the research-intent family for a flat query string."""
-    preserved_family = getattr(query, "query_family", None)
-    if isinstance(preserved_family, str) and preserved_family:
-        return preserved_family
-
-    normalized = query.strip().lower()
-    if not normalized:
-        return "competitor_discovery"
-    if "switch from" in normalized or "migration" in normalized:
-        return "migration_discovery"
-    if "pricing" in normalized or "price" in normalized or "paid" in normalized:
-        return "commercial_discovery"
-    if "pain" in normalized or "frustrat" in normalized or "complaint" in normalized:
-        return "pain_discovery"
-    if "alternative" in normalized:
-        return "alternative_discovery"
-    if "workflow" in normalized or "recommend" in normalized:
-        return "workflow_discovery"
-    if "show hn" in normalized or "ask hn" in normalized:
-        return "discussion_discovery"
-    if "topic:" in normalized:
-        return "ecosystem_discovery"
-    if normalized in set(_DEFAULT_HINTS["ph_topics"]) or "-apps" in normalized:
-        return "launch_discovery"
-    if (
-        "competitor" in normalized
-        or "竞品" in normalized
-        or normalized.startswith("best ")
-    ):
-        return "competitor_discovery"
-    return "competitor_discovery"
 
 
 def build_query_families(

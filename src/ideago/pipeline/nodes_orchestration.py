@@ -9,8 +9,8 @@ from ideago.observability.log_config import get_logger
 from ideago.pipeline.query_builder import (
     QueryString,
     build_query_families,
-    infer_query_family,
 )
+from ideago.sources.query import infer_query_family
 
 logger = get_logger(__name__)
 
