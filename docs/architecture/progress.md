@@ -486,3 +486,18 @@ container now lands on the first item.
   `getattr` with a second default; the defaults live only in `Settings`.
 - Result: backend 778 passed, mypy clean; frontend lint/typecheck green,
   258 tests passed.
+
+
+## Batch 30 — Real dependency map, `lib` below `components`
+
+- Generated the actual backend package graph and frontend unit graph into
+  [README](README.md). The backend graph matches the ADR-005 ranks.
+- The frontend graph showed a cycle: `lib/auth/ProtectedRoute.tsx` imported
+  `components/` while `components/` imports `lib/`. The route guards are used
+  only by `app/App.tsx`, so they moved to `app/ProtectedRoute.tsx` (with
+  their test). A new ESLint pattern (`LIB_BELOW_COMPONENTS`) rejects any
+  `lib/` import of `components/`; checked by adding such an import and
+  seeing lint fail.
+- `features/home -> features/history` is the one cross-feature edge (home
+  shows the recent-reports list); it is documented, not removed.
+- Result: frontend lint/typecheck green, 258 tests passed.

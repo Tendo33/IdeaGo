@@ -35,6 +35,23 @@ The package-level ranks are spelled out in ADR-005 and enforced by
 `tests/test_architecture.py::test_packages_only_import_lower_layers`; there are
 no known violations.
 
+Actual package imports (absolute `ideago.*` imports, generated at batch 30;
+`config`, `models` and `utils` import no other package):
+
+```text
+api           -> auth, billing, cache, config, http, llm, models, notifications,
+                 observability, pipeline, sources
+auth          -> billing, config, http, models, observability
+billing       -> config, http, observability
+cache         -> config, http, models, observability
+pipeline      -> cache, config, llm, models, observability, sources, utils
+sources       -> models, observability, utils
+llm           -> config, observability
+notifications -> observability
+observability -> config, http
+http          -> config
+```
+
 ### Canonical implementations
 
 | Concern | The one place | Enforced by |
@@ -74,7 +91,19 @@ no known violations.
 
 Inside a feature: `components/` for React components, `hooks/` for hooks,
 `model/` for pure data logic (see `features/reports`). `lib/` and
-`components/` never import `features/` or `app/` (ESLint, ADR-004).
+`components/` never import `features/` or `app/`, and `lib/` never imports
+`components/` (ESLint, ADR-004). Route guards (`ProtectedRoute`,
+`AdminRoute`) live in `app/`.
+
+Actual imports between units (generated at batch 30, tests excluded):
+
+```text
+app              -> components, lib, every feature
+features/*       -> components, lib
+features/home    -> features/history (useReportsList, the recent-reports list)
+components       -> lib
+lib              -> (nothing above it)
+```
 Backend calls go through `lib/api/core.request` (raw `fetch` is lint-blocked
 elsewhere); `startAnalysis` may only be imported by
 `features/reports/hooks/useCreateAnalysis`, owned by `ReportPage` (dynamic

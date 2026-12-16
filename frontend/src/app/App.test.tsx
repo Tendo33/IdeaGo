@@ -49,7 +49,7 @@ vi.mock('@/lib/auth/AuthProvider', () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
 
-vi.mock('@/lib/auth/ProtectedRoute', () => ({
+vi.mock('./ProtectedRoute', () => ({
   ProtectedRoute: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   AdminRoute: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))

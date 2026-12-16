@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AdminRoute } from '../ProtectedRoute'
+import { AdminRoute } from './ProtectedRoute'
 
 const authState = vi.hoisted(() => ({
   user: { id: 'admin-1', email: 'admin@example.com' },
@@ -10,7 +10,7 @@ const authState = vi.hoisted(() => ({
   roleLoading: false,
 }))
 
-vi.mock('../useAuth', () => ({
+vi.mock('@/lib/auth/useAuth', () => ({
   useAuth: () => ({
     session: authState.user ? { user: authState.user, provider: 'supabase' } : null,
     user: authState.user,

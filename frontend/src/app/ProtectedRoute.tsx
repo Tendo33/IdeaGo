@@ -1,7 +1,7 @@
 import { Navigate, useLocation, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ShieldOff, ArrowLeft } from 'lucide-react'
-import { useAuth } from './useAuth'
+import { useAuth } from '@/lib/auth/useAuth'
 import { buttonVariants } from '@/components/ui/buttonVariants'
 import { RouteLoading } from '@/components/RouteLoading'
 

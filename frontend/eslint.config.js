@@ -14,6 +14,11 @@ const LAYERING = {
   message: 'lib/ and components/ are below features/ and app/; invert the dependency (e.g. lib/auth/token onSessionEnd).',
 }
 // features/ sit below app/ (the shell composes features, never the reverse).
+// lib/ is the platform layer; UI pieces that need components/ belong in components/ or app/.
+const LIB_BELOW_COMPONENTS = {
+  regex: '^(@/|(\\.\\./)+)components(/|$)',
+  message: 'lib/ must not import components/; move the UI piece to components/ or app/.',
+}
 const FEATURES_BELOW_APP = {
   regex: '^(@/|(\\.\\./)+)app(/|$)',
   message: 'features/ must not import app/; move shared shell pieces to components/.',
@@ -119,6 +124,21 @@ export default defineConfig([
     ignores: ['src/lib/api/**', ...TESTS],
     rules: {
       'no-restricted-imports': ['error', { patterns: [LAYERING, SINGLE_LAUNCHER] }],
+    },
+  },
+  {
+    // lib/ additionally sits below components/ (flat config replaces, not merges, the rule).
+    files: ['src/lib/**/*.{ts,tsx}'],
+    ignores: ['src/lib/api/**', ...TESTS],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [LAYERING, SINGLE_LAUNCHER, LIB_BELOW_COMPONENTS] }],
+    },
+  },
+  {
+    files: ['src/lib/api/**/*.{ts,tsx}'],
+    ignores: TESTS,
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [LAYERING, LIB_BELOW_COMPONENTS] }],
     },
   },
 ])

@@ -6,7 +6,7 @@ import { useTranslation, withTranslation, type WithTranslation } from 'react-i18
 import { History, ArrowLeft, AlertTriangle } from 'lucide-react'
 import { Toaster } from 'sonner'
 import { AuthProvider } from '@/lib/auth/AuthProvider'
-import { ProtectedRoute, AdminRoute } from '@/lib/auth/ProtectedRoute'
+import { ProtectedRoute, AdminRoute } from './ProtectedRoute'
 import { useAuth } from '@/lib/auth/useAuth'
 import { isPricingEnabled } from '@/lib/featureFlags'
 import { onSessionEnd } from '@/lib/auth/token'
