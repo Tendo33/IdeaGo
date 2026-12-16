@@ -101,6 +101,63 @@ def test_service_role_key_is_only_read_by_the_gateway() -> None:
     )
 
 
+# ADR-002: every module is reachable from a production entrypoint.
+_ENTRYPOINTS = ("ideago.__main__", "ideago.api.app")
+
+
+def _module_name(path: Path) -> str:
+    parts = list(path.relative_to(PACKAGE.parent).with_suffix("").parts)
+    if parts[-1] == "__init__":
+        parts.pop()
+    return ".".join(parts)
+
+
+def _imported_modules(path: Path, known: set[str]) -> set[str]:
+    """Modules a file imports, including lazy imports inside functions."""
+    name = _module_name(path)
+    package = name if path.name == "__init__.py" else name.rpartition(".")[0]
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            found.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                anchor = package.split(".")
+                anchor = anchor[: len(anchor) - (node.level - 1)]
+                base = ".".join([*anchor, base] if base else anchor)
+            found.add(base)
+            # ``from pkg import submodule`` imports the submodule too.
+            found.update(f"{base}.{alias.name}" for alias in node.names)
+    resolved: set[str] = set()
+    for module in found:
+        # Importing a.b.c also executes a and a.b.
+        parts = module.split(".")
+        for i in range(1, len(parts) + 1):
+            candidate = ".".join(parts[:i])
+            if candidate in known:
+                resolved.add(candidate)
+    return resolved
+
+
+def test_every_module_is_reachable_from_an_entrypoint() -> None:
+    paths = {_module_name(p): p for p in _modules()}
+    known = set(paths)
+    reached: set[str] = set()
+    frontier = [m for m in _ENTRYPOINTS if m in known]
+    while frontier:
+        module = frontier.pop()
+        if module in reached:
+            continue
+        reached.add(module)
+        frontier.extend(_imported_modules(paths[module], known) - reached)
+    unreachable = sorted(known - reached)
+    assert not unreachable, (
+        "Modules no production code imports (delete them, or wire them in): "
+        f"{unreachable}"
+    )
+
+
 @pytest.mark.parametrize("path", _modules(), ids=_rel)
 def test_modules_parse(path: Path) -> None:
     """Guard the scans above against silently skipping unparsable files."""

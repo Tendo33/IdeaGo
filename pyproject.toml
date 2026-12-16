@@ -30,7 +30,6 @@ dependencies = [
     "loguru>=0.7.0",
     "pydantic>=2.10.6",
     "pydantic-settings>=2.14.2",
-    "aiofiles>=23.0.0",
     "fastapi>=0.141.1",
     "uvicorn[standard]>=0.34.0",
     "httpx>=0.28.0",
@@ -44,7 +43,6 @@ dependencies = [
     "langgraph-checkpoint-sqlite>=3.1.1",
     "tavily-python>=0.5.0",
     "sse-starlette>=2.0.0",
-    "jinja2>=3.1.0",
     "cryptography>=50.0.0",
     "PyJWT[crypto]>=2.13.0",
     "langgraph-checkpoint-postgres>=3.1.2",
@@ -163,8 +161,6 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 # to the errors it handles, then delete the file from this list.
 "scripts/eval_retrieval.py" = ["BLE001"]
 "scripts/generate_release_notes.py" = ["BLE001"]
-"scripts/rename_package.py" = ["BLE001"]
-"scripts/setup_pre_commit.py" = ["BLE001"]
 "scripts/update_version.py" = ["BLE001"]
 "src/ideago/api/app.py" = ["BLE001"]
 "src/ideago/api/dependencies.py" = ["BLE001"]
@@ -186,9 +182,6 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 "src/ideago/pipeline/aggregator.py" = ["BLE001"]
 "src/ideago/pipeline/extractor.py" = ["BLE001"]
 "src/ideago/pipeline/nodes.py" = ["BLE001"]
-"src/ideago/utils/date_utils.py" = ["BLE001"]
-"src/ideago/utils/file_utils.py" = ["BLE001"]
-"src/ideago/utils/json_utils.py" = ["BLE001"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends"]

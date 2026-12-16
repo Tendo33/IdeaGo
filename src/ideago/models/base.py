@@ -5,7 +5,6 @@ Provides common configurations and reusable mixins for all Pydantic models.
 """
 
 from datetime import datetime, timezone
-from typing import Any
 
 from pydantic import BaseModel as PydanticBaseModel
 from pydantic import ConfigDict, Field
@@ -37,16 +36,6 @@ class BaseModel(PydanticBaseModel):
         # Allow extra fields (can be set to 'forbid' for stricter validation)
         extra="ignore",
     )
-
-    def model_dump_json_safe(self) -> dict[str, Any]:
-        """Dump model to JSON-safe dictionary.
-
-        转储模型为JSON安全的字典。
-
-        Returns:
-            Dictionary with JSON-serializable values
-        """
-        return self.model_dump(mode="json")
 
 
 class TimestampMixin(BaseModel):

@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-import ideago.models as exported_models
 from ideago.models.research import (
     CommercialSignal,
     Competitor,
@@ -510,14 +509,6 @@ def test_legacy_nested_evidence_items_payload_compatibility() -> None:
     assert restored.evidence_summary.freshness_distribution == {}
     assert restored.evidence_summary.degraded_sources == []
     assert restored.evidence_summary.uncertainty_notes == []
-
-
-def test_new_models_exported_from_models_package() -> None:
-    assert exported_models.PainSignal is PainSignal
-    assert exported_models.CommercialSignal is CommercialSignal
-    assert exported_models.WhitespaceOpportunity is WhitespaceOpportunity
-    assert exported_models.OpportunityScoreBreakdown is OpportunityScoreBreakdown
-    assert exported_models.EvidenceCategory is EvidenceCategory
 
 
 def test_report_with_explicit_recommendation_type() -> None:

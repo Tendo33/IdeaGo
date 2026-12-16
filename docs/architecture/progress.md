@@ -19,3 +19,13 @@ the checkout directory is named `IdeaGo`); ruff, mypy, frontend lint,
 - Tests: one interception seam; added `test_supabase_gateway.py` and
   `test_architecture.py` (3 rules). Fixed the directory-name test.
 - Result: backend 1019 passed, coverage 84.9%.
+
+## Batch 2 — Delete the template scaffold (ADR-002)
+
+- Removed `utils/{common,date,file,json,decorator}_utils.py`, `core/`,
+  8 unused protocols, `models/examples.py`, `BaseModel.model_dump_json_safe`,
+  template scripts `rename_package.py`/`setup_pre_commit.py`, and 11 test
+  modules that only covered them. Package barrels reduced to docstrings.
+- Dropped runtime deps `aiofiles`, `jinja2` (and transitive `markupsafe`).
+- Added the entrypoint-reachability rule.
+- Result: 84 source files (was 92), backend 747 passed, coverage 84.2%.

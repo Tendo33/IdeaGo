@@ -35,3 +35,21 @@ logged. A new table or RPC is one call to `supabase.rest`/`supabase.rpc`.
 no `AsyncClient(` outside `http/clients.py` and `sources/`; no `rest/v1` or
 `auth/v1/admin` string outside the gateway; no read of
 `supabase_service_role_key` outside the gateway and settings.
+
+## ADR-002 Every module is reachable from a production entrypoint
+
+Status: accepted (batch 2)
+
+**Context.** The package still carried a "Python Template" scaffold: generic
+file/JSON/date/decorator utilities, a context-variable framework, eight file
+I/O protocols and example models (~2,600 LOC) that no production code
+imported. Tests and a "public API" test froze that scaffold in place, and two
+runtime dependencies (`aiofiles`, `jinja2`) existed only for it.
+
+**Decision.** Production code is what `ideago.__main__` and `ideago.api.app`
+can reach through imports. Anything else is deleted together with the tests
+that only exercised it. Package `__init__` files hold a docstring, not
+forwarding re-exports nobody uses.
+
+**Enforced by** `tests/test_architecture.py::test_every_module_is_reachable_from_an_entrypoint`
+(import graph walk, lazy imports included).

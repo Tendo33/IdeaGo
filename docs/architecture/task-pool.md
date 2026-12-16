@@ -7,13 +7,6 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T02 Delete template leftovers with no production callers
-`utils/{common,date,file,json,decorator}_utils.py` (~2,100 LOC), `core/context.py`,
-the unused protocols in `contracts/protocols.py`, `models/examples.py`,
-`models/base.py:model_dump_json_safe`, and their tests. Only `utils/text_utils.py`
-is live (3 callers). End state: no module without a production caller.
-Guard: `scripts/run_vulture.py` in CI or an import-reachability test.
-
 ### T03 Logging configuration is never applied
 `observability/log_config.setup_logging` runs only through wrapper functions
 nobody calls, so `settings.log_level`/`log_file` have no effect. Three separate
