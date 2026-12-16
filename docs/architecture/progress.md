@@ -578,3 +578,24 @@ the following batches work through them.
 - Settings and the orchestration node still validate the same profiles
   twice; recorded under D03 because the fix is a typed profile model.
 - Result: backend 787 passed, mypy clean.
+
+## Batch 36 — Toolchain notes, frontend leftovers (sweep findings 8–10)
+
+- `langsmith`, `cryptography` and `pygments` are declared but never
+  imported; they are security floors for transitive packages. Each now says
+  so in `pyproject.toml` instead of looking like a stray dependency.
+- `actions/checkout` was `@v4` in CI and release and `@v7` in the image
+  workflow; all use `@v7`.
+- Frontend: `getPlatformShortLabel` and `getPlatformLabel` read the same
+  i18n key with different fallbacks; one remains (the keys exist for every
+  platform, so the fallback never shows). Four functions exported but used
+  only in their own file are now module-private.
+- New ESLint rule: a feature may not import another feature (patterns are
+  generated per `src/features/*` directory); the one allowed edge is
+  `history/useReportsList`, which home uses for recent reports. Checked by
+  adding an admin → reports import and seeing lint fail.
+- Recorded, not done: the phantom `Platform.GOOGLE_TRENDS` enum value (D08,
+  changes the report contract) and the billing/auth redirect check
+  divergence (with D01, billing routes are disabled).
+- Result: frontend lint/typecheck/build green, 258 tests passed; `uv lock
+  --check` clean.

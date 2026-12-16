@@ -62,7 +62,7 @@ function getDefaultSourceShortLabel(platform: string): string {
   }
 }
 
-export function getSourcePlatformFromEvent(event: PipelineEvent): string | null {
+function getSourcePlatformFromEvent(event: PipelineEvent): string | null {
   const dataPlatform = event.data?.platform
   if (typeof dataPlatform === 'string' && dataPlatform.trim()) {
     return dataPlatform.trim().toLowerCase()
@@ -81,15 +81,9 @@ export function getSourcePlatformFromEvent(event: PipelineEvent): string | null 
   return knownPlatform ?? null
 }
 
-function getPlatformShortLabel(t: TFunction, platform: string): string {
+function getPlatformLabel(t: TFunction, platform: string): string {
   return t(`report.stepper.steps.${platform}.short`, {
     defaultValue: getDefaultSourceShortLabel(platform),
-  })
-}
-
-export function getPlatformLabel(t: TFunction, platform: string): string {
-  return t(`report.stepper.steps.${platform}.short`, {
-    defaultValue: platform,
   })
 }
 
@@ -118,7 +112,7 @@ function deriveSteps(events: PipelineEvent[], t: TFunction): ProgressStep[] {
     ...orderedPlatforms.map(platform => ({
       id: platform,
       label: t(`report.stepper.steps.${platform}.label`, { defaultValue: platform }),
-      shortLabel: getPlatformShortLabel(t, platform),
+      shortLabel: getPlatformLabel(t, platform),
       status: 'pending' as const,
     })),
     {

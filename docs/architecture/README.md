@@ -92,8 +92,9 @@ http          -> config
 
 Inside a feature: `components/` for React components, `hooks/` for hooks,
 `model/` for pure data logic (see `features/reports`). `lib/` and
-`components/` never import `features/` or `app/`, and `lib/` never imports
-`components/` (ESLint, ADR-004). Route guards (`ProtectedRoute`,
+`components/` never import `features/` or `app/`, `lib/` never imports
+`components/`, and features do not import each other except
+`history/useReportsList` (ESLint, ADR-004). Route guards (`ProtectedRoute`,
 `AdminRoute`) live in `app/`.
 
 Actual imports between units (generated at batch 30, tests excluded):

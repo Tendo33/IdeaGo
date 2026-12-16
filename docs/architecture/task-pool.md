@@ -26,7 +26,10 @@ is a design call. Arbitrary `text-[10px]` sizes belong to the same pass.
 `featureFlags.pricing_enabled` can be turned on, but frontend billing calls
 always throw "Billing is temporarily disabled" while the backend Stripe routes
 exist. Either wire the frontend to the real endpoints or remove the pricing
-route until billing launches. Needs a product call.
+route until billing launches. Needs a product call. When billing is wired,
+also merge `billing._validate_redirect_url` into the auth same-origin check
+(`auth._is_safe_redirect`): billing lets a malformed URL through, auth
+rejects it. Billing routes return 404 today, so nothing is exposed.
 
 ### D02 One query-family vocabulary (major refactor)
 `QueryFamily` enum (6) vs. string platform buckets (10) bridged by two alias
@@ -60,3 +63,9 @@ parts of 013–018 and lacks 017/019. Each changes operator-facing behaviour.
 ### D07 Stale `.cursor/` and `.agents/` rules
 20 tracked files describe template modules that no longer exist; `main`
 removed them, but saas `AGENTS.md` says not to delete them casually.
+
+### D08 Phantom `Platform.GOOGLE_TRENDS` (API enum)
+`models/research.py` defines it and `pre_filter`, two tests, the frontend
+icon map and `lib/types/research.ts` handle it, but no source has ever
+produced it. Deleting it changes the public `Platform` enum in the report
+contract; decide whether stored reports or clients can carry it first.

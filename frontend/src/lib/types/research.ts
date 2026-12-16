@@ -132,7 +132,7 @@ export function parseExtractionCompletedProgressData(raw: unknown): ProgressExtr
   }
 }
 
-export function normalizePipelineEventData(type: EventType, raw: unknown): PipelineEventData {
+function normalizePipelineEventData(type: EventType, raw: unknown): PipelineEventData {
   if (type === 'intent_parsed') {
     const parsed = parseIntentProgressData(raw)
     return {

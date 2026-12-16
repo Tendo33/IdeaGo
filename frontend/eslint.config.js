@@ -5,6 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import comments from '@eslint-community/eslint-plugin-eslint-comments'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import { readdirSync } from 'node:fs'
 
 const TESTS = ['src/**/*.test.{ts,tsx}', 'src/**/__tests__/**']
 
@@ -23,6 +24,15 @@ const FEATURES_BELOW_APP = {
   regex: '^(@/|(\\.\\./)+)app(/|$)',
   message: 'features/ must not import app/; move shared shell pieces to components/.',
 }
+// Features do not import each other; the one shared piece is history's report list,
+// which home shows as "recent reports".
+const FEATURES = readdirSync(new URL('./src/features', import.meta.url), { withFileTypes: true })
+  .filter(entry => entry.isDirectory())
+  .map(entry => entry.name)
+const otherFeatures = feature => ({
+  regex: `^@/features/(?!${feature}/)(?!history/useReportsList$)`,
+  message: 'Features must not import other features; move the shared piece to components/ or lib/.',
+})
 // One analysis launcher owns quota state: ReportPage -> useCreateAnalysis.
 const SINGLE_LAUNCHER = {
   regex: '(^@/lib/api/|^(\\.\\.?/)+(lib/api/)?)(client|reportsClient)$',
@@ -104,11 +114,20 @@ export default defineConfig([
       'no-restricted-imports': ['error', { patterns: [SINGLE_LAUNCHER] }],
     },
   },
-  {
-    files: ['src/features/**/*.{ts,tsx}'],
+  ...FEATURES.map(feature => ({
+    files: [`src/features/${feature}/**/*.{ts,tsx}`],
     ignores: ['src/features/reports/hooks/useCreateAnalysis.ts', ...TESTS],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [SINGLE_LAUNCHER, FEATURES_BELOW_APP] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [SINGLE_LAUNCHER, FEATURES_BELOW_APP, otherFeatures(feature)] },
+      ],
+    },
+  })),
+  {
+    files: ['src/features/reports/hooks/useCreateAnalysis.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [FEATURES_BELOW_APP, otherFeatures('reports')] }],
     },
   },
   {
