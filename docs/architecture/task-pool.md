@@ -31,6 +31,13 @@ positive-int coercion x4. Behaviour-sensitive: add characterization tests first.
 38 raw `<button>` vs 25 `<Button>`; missing `link`/`chip` variants; duplicated
 nav bar and route spinner; arbitrary `text-[10px]` sizes.
 
+### T14 Per-run source diagnostics
+Search diagnostics are stored on the shared source instance and read back via
+`consume_last_search_diagnostics()`, so concurrent analyses can swap
+partial-failure diagnostics. End state: `search()` returns results plus
+diagnostics (or diagnostics keyed per task). Touches every source and the
+pipeline fetch node; do with characterization tests.
+
 ## Pending decision
 
 ### D01 Pricing flag vs. billing stubs (product)

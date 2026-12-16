@@ -107,11 +107,12 @@ package graph had no stated direction, so nothing stopped new ones.
 
 **Decision.** Top-level packages have a rank and import only lower ranks:
 `config`/`models`/`utils` (0) < `http` (1) < `observability` (2) <
-`billing`/`cache`/`contracts`/`llm`/`notifications` (3) < `auth`/`sources` (4)
+`billing`/`cache`/`llm`/`notifications` (3) < `auth`/`sources` (4)
 < `pipeline` (5) < `api` (6) < `__main__` (7). Errors raised by upstream-calling
 modules live in `ideago.http.errors`; `api/errors.py` keeps only HTTP-facing
-`ErrorCode`/`AppError`. Remaining inversions (`sources -> pipeline`,
-`contracts -> pipeline`) are listed as debt in the guard and removed by T05.
+`ErrorCode`/`AppError`. The last inversions (`sources -> pipeline`, `contracts -> pipeline`) were
+removed with T05: sources own `DataSource`/`QuerySource` and query
+resolution; `contracts/` is gone.
 
 **Enforced by** `tests/test_architecture.py::test_packages_only_import_lower_layers`
 (new packages must be ranked; fixed debts must be deleted from the list).

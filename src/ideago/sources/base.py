@@ -45,11 +45,12 @@ class DataSource(Protocol):
     async def close(self) -> None: ...
 
 
+# asyncio.TimeoutError is only an alias of TimeoutError from Python 3.11 on.
+_TIMEOUT_ERRORS = (httpx.TimeoutException, TimeoutError, asyncio.TimeoutError)
+
+
 def _is_timeout(exc: Exception) -> bool:
-    return any(
-        isinstance(error, (httpx.TimeoutException, TimeoutError))
-        for error in (exc, exc.__cause__)
-    )
+    return any(isinstance(error, _TIMEOUT_ERRORS) for error in (exc, exc.__cause__))
 
 
 class QuerySource(ABC):

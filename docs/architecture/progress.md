@@ -160,3 +160,16 @@ risks were fixed:
   planner family slugs behave differently) and the two one-line evidence
   category counters.
 - Result: backend 751 passed, coverage 84.9%.
+
+## Review of batch 9 (T05)
+
+- No regressions above low severity. Fixed: `asyncio.TimeoutError` added to
+  the timeout check (not a `TimeoutError` subclass on Python 3.10, which
+  `requires-python` still allows); ADR-005 text updated.
+- Accepted: App Store de-duplication keys on `trackId` when present, else URL;
+  the old code also skipped a later id-less result whose URL matched an
+  earlier tracked one. iTunes always returns `trackId`, so this is not
+  observable in practice.
+- Pre-existing, unchanged: diagnostics live on the shared source instance, so
+  two concurrent runs can read each other's partial-failure diagnostics.
+  Recorded as T14 in the task pool.
