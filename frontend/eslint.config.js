@@ -40,6 +40,16 @@ const SINGLE_LAUNCHER = {
   message: 'Start analyses through the createAnalysis passed down from ReportPage (useCreateAnalysis).',
 }
 
+const ENV_ONLY_IN_RUNTIME = {
+  selector: "MemberExpression[object.type='MetaProperty'][property.name='env']",
+  message: 'Read build-time env only in src/lib/config/runtime.ts.',
+}
+// A <button> styled with buttonVariants is <Button>; buttonVariants alone is for links.
+const BUTTON_COMPONENT = {
+  selector: "JSXOpeningElement[name.name='button'] CallExpression[callee.name='buttonVariants']",
+  message: 'Use <Button variant size> from components/ui/Button instead of <button className={buttonVariants(...)}>.',
+}
+
 export default defineConfig([
   globalIgnores(['dist']),
   {
@@ -80,10 +90,14 @@ export default defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/lib/config/runtime.ts', 'src/**/*.test.{ts,tsx}', 'src/**/__tests__/**'],
     rules: {
-      'no-restricted-syntax': ['error', {
-        selector: "MemberExpression[object.type='MetaProperty'][property.name='env']",
-        message: 'Read build-time env only in src/lib/config/runtime.ts.',
-      }],
+      'no-restricted-syntax': ['error', ENV_ONLY_IN_RUNTIME, BUTTON_COMPONENT],
+    },
+  },
+  {
+    // The one place that renders a <button> with buttonVariants.
+    files: ['src/components/ui/Button.tsx'],
+    rules: {
+      'no-restricted-syntax': ['error', ENV_ONLY_IN_RUNTIME],
     },
   },
   {

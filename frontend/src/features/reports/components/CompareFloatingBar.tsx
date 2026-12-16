@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { buttonVariants } from '@/components/ui/buttonVariants'
+import { Button } from '@/components/ui/Button'
 
 export interface CompareFloatingBarProps {
   count: number
@@ -16,20 +16,24 @@ export function CompareFloatingBar({ count, onCompare, onClear }: CompareFloatin
       <span className="text-center text-sm text-foreground sm:text-left">
         <span className="font-semibold text-cta">{count}</span> {t('report.compare.selected')}
       </span>
-      <button
+      <Button
         type="button"
         onClick={onCompare}
-        className={buttonVariants({ variant: 'primary', size: 'sm', className: 'w-full px-5 sm:w-auto' })}
+        variant="primary"
+        size="sm"
+        className="w-full px-5 sm:w-auto"
       >
         {t('report.compare.compareBtn')}
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
         onClick={onClear}
-        className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'px-1 text-xs normal-case tracking-normal' })}
+        variant="ghost"
+        size="sm"
+        className="px-1 text-xs normal-case tracking-normal"
       >
         {t('report.compare.clear')}
-      </button>
+      </Button>
     </div>
   )
 }

@@ -628,3 +628,17 @@ override as well as the cache, checked by a probe test run after
   copy), so merging them stays in T24/T13b as a visual decision.
 - Result: frontend lint/typecheck green, 260 tests passed (two new hook
   tests: settle + reset, unchanged query keeps the page).
+
+## Batch 39 — `<Button>` for every variant-styled button (T13b, non-visual part)
+
+- Eight raw `<button className={buttonVariants(...)}>` (compare bar, report
+  header menu trigger, content pane retry, two status states, landscape chart
+  chips) reimplemented `<Button>` by hand. They now use `<Button variant size
+  className>`, which calls the same `buttonVariants` with the same arguments,
+  so the rendered class strings and elements are identical; no browser pass
+  was needed for this part.
+- ESLint `no-restricted-syntax` rejects `buttonVariants(...)` inside a
+  `<button>` outside `components/ui/Button.tsx` (links may still use it). The
+  rule found the eighth instance the first sweep missed.
+- The remaining raw buttons have their own looks; they stay in T13b.
+- Result: frontend lint/typecheck/build green, 260 tests passed.

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { exportReport } from '@/lib/api/client'
+import { Button } from '@/components/ui/Button'
 import { buttonVariants } from '@/components/ui/buttonVariants'
 import { useMenu } from '@/components/ui/useMenu'
 
@@ -23,15 +24,13 @@ function Dropdown({ trigger, children }: DropdownProps) {
 
   return (
     <div className="relative" ref={containerRef}>
-      <button
+      <Button
         ref={triggerRef}
         onClick={toggle}
         onKeyDown={onTriggerKeyDown}
-        className={buttonVariants({
-          variant: 'secondary',
-          size: 'sm',
-          className: 'justify-between gap-1 px-3',
-        })}
+        variant="secondary"
+        size="sm"
+        className="justify-between gap-1 px-3"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
@@ -41,7 +40,7 @@ function Dropdown({ trigger, children }: DropdownProps) {
           className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-out ${open ? 'rotate-180' : ''}`}
           aria-hidden="true"
         />
-      </button>
+      </Button>
       {open ? (
         <div
           id={menuId}

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { getCompetitorDomId } from '@/features/reports/model/competitor'
 import type { Competitor } from '@/lib/types/research'
-import { buttonVariants } from '@/components/ui/buttonVariants'
+import { Button } from '@/components/ui/Button'
 
 interface LandscapeChartProps {
   competitors: Competitor[]
@@ -203,19 +203,17 @@ export function LandscapeChart({ competitors }: LandscapeChartProps) {
 
       <div className="mt-3 flex flex-wrap justify-center gap-2">
         {data.map(point => (
-          <button
+          <Button
             key={point.domId}
             type="button"
             onClick={() => handleClick(point)}
-            className={buttonVariants({
-              variant: 'ghost',
-              size: 'sm',
-              className: 'px-2.5 text-xs normal-case tracking-normal',
-            })}
+            variant="ghost"
+            size="sm"
+            className="px-2.5 text-xs normal-case tracking-normal"
             aria-label={t('report.accessibility.jumpToCompetitor', { name: point.name })}
           >
             {point.name}
-          </button>
+          </Button>
         ))}
       </div>
     </div>

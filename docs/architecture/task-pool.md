@@ -16,8 +16,10 @@ different spacing. One `Pager` means choosing one look and one copy, so it
 belongs with the T13b visual pass.
 
 ### T13b Design system adoption (needs visual review)
-38 raw `<button>` vs `<Button>`: most are menu items, chips and toggles with no
-matching variant; adding `link`/`chip`/`menuItem` variants and migrating
+Batch 39 moved the eight raw `<button>`s that already used `buttonVariants`
+to `<Button>` (same markup) and added a lint rule against the pattern. The
+~30 left are menu items, chips, toggles, auth-provider buttons, the search
+submit and top-bar actions with no matching variant; adding `link`/`chip`/`menuItem` variants and migrating
 changes visuals, so it needs a browser pass per screen. The app and landing
 top bars differ on purpose (blur, hover motion, pricing colour); unifying them
 is a design call. Arbitrary `text-[10px]` sizes belong to the same pass.

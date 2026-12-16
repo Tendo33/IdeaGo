@@ -13,7 +13,7 @@ import { AllFailedState, BlueOceanState } from '@/features/reports/components/Re
 import { getCompetitorId } from '@/features/reports/model/competitor'
 import type { Platform, ResearchReport } from '@/lib/types/research'
 import type { SortKey, ViewMode } from '@/features/reports/hooks/useCompetitorFilters'
-import { buttonVariants } from '@/components/ui/buttonVariants'
+import { Button } from '@/components/ui/Button'
 
 const LandscapeChart = lazy(async () => {
   const chartModule = await import('@/features/reports/components/LandscapeChart')
@@ -191,14 +191,15 @@ export function ReportContentPane({
             <Info className="w-5 h-5 text-muted-foreground shrink-0" />
             <p className="text-sm text-muted-foreground">{cancelledMessage}</p>
           </div>
-          <button
+          <Button
             onClick={onRetryAnalysis}
             disabled={isRetryingAnalysis}
             aria-busy={isRetryingAnalysis}
-            className={buttonVariants({ variant: 'primary', size: 'sm' })}
+            variant="primary"
+            size="sm"
           >
             {t('report.failed.startAgain')}
-          </button>
+          </Button>
         </div>
       )}
 

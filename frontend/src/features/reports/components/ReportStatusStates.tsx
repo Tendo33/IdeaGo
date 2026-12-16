@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { ResearchReport } from '@/lib/types/research'
 import { normalizeSourceErrorMessage } from '@/lib/utils/sourceErrorMessage'
-import { buttonVariants } from '@/components/ui/buttonVariants'
+import { Button } from '@/components/ui/Button'
 import { broadenQuery } from '@/features/reports/model/query'
 
 export function BlueOceanState({
@@ -48,15 +48,16 @@ export function BlueOceanState({
         {t('report.blueOcean.description')}
       </p>
       <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-        <button
+        <Button
           onClick={handleBroaden}
           disabled={isSubmitting}
-          className={buttonVariants({ variant: 'primary', size: 'md' })}
+          variant="primary"
+          size="md"
           aria-busy={isSubmitting}
         >
           <RefreshCw className={`w-4 h-4 ${isSubmitting ? 'animate-spin' : ''}`} />
           {isSubmitting ? t('report.blueOcean.tryingBroader') : t('report.blueOcean.tryBroader')}
-        </button>
+        </Button>
       </div>
       <div className="mt-6 text-left max-w-sm mx-auto">
         <p className="text-xs font-medium text-muted-foreground mb-2">{t('report.blueOcean.suggestedSteps')}</p>
@@ -101,15 +102,16 @@ export function AllFailedState({ sources, onRetry, isRetrying = false }: AllFail
         ))}
       </div>
       <p className="text-xs text-muted-foreground mb-4 break-words">{t('report.failed.description')}</p>
-      <button
+      <Button
         onClick={onRetry}
         disabled={isRetrying}
         aria-busy={isRetrying}
-        className={buttonVariants({ variant: 'warning', size: 'md' })}
+        variant="warning"
+        size="md"
       >
         <RefreshCw className="w-4 h-4" />
         {t('report.failed.retry')}
-      </button>
+      </Button>
     </motion.div>
   )
 }
