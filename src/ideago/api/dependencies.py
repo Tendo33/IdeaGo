@@ -160,6 +160,17 @@ def get_orchestrator() -> LangGraphEngine:
     return _orchestrator
 
 
+async def close_sources() -> None:
+    """Close every source the orchestrator created (no-op if never built)."""
+    if _orchestrator is None:
+        return
+    for source in _orchestrator.get_all_sources():
+        try:
+            await source.close()
+        except Exception:
+            logger.warning("Failed to close source {}", source.platform.value)
+
+
 def cleanup_report_runs() -> None:
     """Drop finished report run states after TTL to avoid memory growth."""
     _report_run_registry.cleanup_stale()

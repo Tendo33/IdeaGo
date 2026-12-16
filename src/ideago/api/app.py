@@ -106,7 +106,7 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         with contextlib.suppress(asyncio.CancelledError):
             await _cleanup_task
 
-    from ideago.api.dependencies import _orchestrator, shutdown_runtime_state
+    from ideago.api.dependencies import close_sources, shutdown_runtime_state
     from ideago.auth import session_cache
     from ideago.auth.dependencies import reset_auth_state
     from ideago.auth.session_store import clear_memory_sessions
@@ -118,14 +118,7 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     clear_memory_sessions()
     session_cache.clear()
     clear_rate_limit_state()
-
-    if _orchestrator is None:
-        return
-    for source in _orchestrator.get_all_sources():
-        try:
-            await source.close()
-        except Exception:
-            logger.warning("Failed to close source {}", source.platform.value)
+    await close_sources()
 
 
 def _init_sentry(settings: Settings) -> None:

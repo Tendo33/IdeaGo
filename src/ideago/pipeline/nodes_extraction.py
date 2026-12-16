@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ideago.models.research import Competitor, Platform, RawResult
+from ideago.pipeline.pre_filter import quality_score
 from ideago.pipeline.text import localized_text
 from ideago.utils.coerce import to_int
 from ideago.utils.text_utils import decode_entities_and_strip_html
@@ -21,8 +22,6 @@ def degrade_raw_to_competitors(
     output_language: str = "en",
 ) -> list[Competitor]:
     """Convert raw results to minimal Competitor objects when LLM extraction fails."""
-    from ideago.pipeline.pre_filter import _quality_score
-
     result: list[Competitor] = []
     for raw in raw_results:
         if not raw.url:
@@ -37,7 +36,7 @@ def degrade_raw_to_competitors(
                 "No description available",
             )
         )
-        relevance = max(0.1, round(_quality_score(raw) * 0.6, 2))
+        relevance = max(0.1, round(quality_score(raw) * 0.6, 2))
 
         features: list[str] = []
         rd = raw.raw_data

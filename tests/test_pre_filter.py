@@ -9,9 +9,9 @@ import pytest
 from ideago.models.research import OpportunityScoreBreakdown, Platform, RawResult
 from ideago.pipeline.pre_filter import (
     _freshness_signal,
-    _quality_score,
     build_opportunity_score_breakdown,
     filter_raw_results,
+    quality_score,
 )
 from ideago.utils.coerce import parse_utc_datetime
 
@@ -152,39 +152,39 @@ class TestFilterRawResults:
 class TestQualityScore:
     def test_github_high_stars(self) -> None:
         r = _raw(Platform.GITHUB, stargazers_count=1000, forks_count=50)
-        score = _quality_score(r)
+        score = quality_score(r)
         assert score > 0.15
 
     def test_github_zero_stars(self) -> None:
         r = _raw(Platform.GITHUB, stargazers_count=0, forks_count=0, description="")
-        score = _quality_score(r)
+        score = quality_score(r)
         # Not exactly zero: an undated result now carries the neutral freshness
         # prior (0.3) rather than being scored as ancient.
         assert score == pytest.approx(0.027, abs=0.005)
 
     def test_hackernews_high_points(self) -> None:
         r = _raw(Platform.HACKERNEWS, points=300, num_comments=60)
-        score = _quality_score(r)
+        score = quality_score(r)
         assert score > 0.2
 
     def test_appstore_rating(self) -> None:
         r = _raw(Platform.APPSTORE, user_rating_count=10000, average_user_rating=4.5)
-        score = _quality_score(r)
+        score = quality_score(r)
         assert score > 0.15
 
     def test_producthunt_votes(self) -> None:
         r = _raw(Platform.PRODUCT_HUNT, votes_count=500)
-        score = _quality_score(r)
+        score = quality_score(r)
         assert score > 0.15
 
     def test_tavily_score(self) -> None:
         r = _raw(Platform.TAVILY, score=0.8)
-        score = _quality_score(r)
+        score = quality_score(r)
         assert score > 0.15
 
     def test_unknown_platform_with_description(self) -> None:
         r = _raw(Platform.GOOGLE_TRENDS, description="something")
-        score = _quality_score(r)
+        score = quality_score(r)
         assert score == pytest.approx(0.5, abs=0.01)
 
     def test_quality_score_populates_breakdown_in_raw_data(self) -> None:
@@ -199,7 +199,7 @@ class TestQualityScore:
             freshness_timestamp=_RECENT_TIMESTAMP,
         )
 
-        score = _quality_score(result)
+        score = quality_score(result)
 
         assert score > 0.0
         breakdown = OpportunityScoreBreakdown.model_validate(

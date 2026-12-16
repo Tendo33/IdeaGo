@@ -134,7 +134,7 @@ def filter_raw_results(
         candidates = (
             [r for r in results if not _is_too_old(r, cutoff)] if cutoff else results
         )
-        scored = sorted(candidates, key=_quality_score, reverse=True)
+        scored = sorted(candidates, key=quality_score, reverse=True)
         filtered[platform_name] = scored[:cap]
     return filtered
 
@@ -147,7 +147,7 @@ def _is_too_old(result: RawResult, cutoff: datetime) -> bool:
     return ts < cutoff
 
 
-def _quality_score(result: RawResult) -> float:
+def quality_score(result: RawResult) -> float:
     """Compute deterministic opportunity score from result metadata."""
     breakdown = build_opportunity_score_breakdown(result)
     result.raw_data["opportunity_score_breakdown"] = breakdown.model_dump(mode="json")

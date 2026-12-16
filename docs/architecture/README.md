@@ -60,7 +60,8 @@ http          -> config
 | Outbound HTTP pools | `http/clients.py` (`supabase`, `external`); sources own scraping clients | `tests/test_architecture.py` |
 | Retention / cleanup RPCs | `observability/retention.py` | `tests/test_retention.py` |
 | Settings / env vars | `config/settings.py` | `tests/test_architecture.py` |
-| API error codes | `api/errors.py` `ErrorCode` | frontend contract test |
+| API error codes | `api/errors.py` `ErrorCode`; every member is raised somewhere | `test_every_error_code_is_raised` |
+| Module privacy | names starting with `_` are not imported across `src` modules | `test_modules_do_not_import_private_names_from_other_modules` |
 | Report ownership | `api/report_access.py` (`owns_report`, `assert_report_owner`) | route tests |
 | Session tokens (issue, decode, read from request) | `auth/session.py`; admin only from `profiles.role` | `test_session_tokens_have_one_owner` |
 | Upstream-unavailable error | `http/errors.py` `DependencyUnavailableError`, mapped to 503 `DEPENDENCY_UNAVAILABLE` only in `api/exception_handlers.py` (ADR-007) | layering test; `test_routes_do_not_remap_dependency_errors` |

@@ -335,3 +335,40 @@ def test_session_tokens_have_one_owner() -> None:
             if isinstance(node, ast.Name) and node.id == "AUTH_SESSION_COOKIE_NAME"
         ]
     assert not offenders, f"Use ideago.auth.session helpers: {offenders}"
+
+
+def test_modules_do_not_import_private_names_from_other_modules() -> None:
+    """A leading underscore means module-private; export a public name instead."""
+    violations: list[str] = []
+    for path in _modules():
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.ImportFrom) and node.module):
+                continue
+            if not node.module.startswith("ideago"):
+                continue
+            for alias in node.names:
+                if alias.name.startswith("_") and not alias.name.startswith("__"):
+                    violations.append(
+                        f"{_rel(path)}:{node.lineno} imports {node.module}.{alias.name}"
+                    )
+    assert not violations, "\n".join(violations)
+
+
+def test_every_error_code_is_raised() -> None:
+    """``ErrorCode`` is the API contract; a member nothing raises is a false promise."""
+    from ideago.api.errors import ErrorCode
+
+    used: set[str] = set()
+    for path in _modules():
+        if _rel(path) == "api/errors.py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if (
+                isinstance(node, ast.Attribute)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "ErrorCode"
+            ):
+                used.add(node.attr)
+    unused = sorted(member.name for member in ErrorCode if member.name not in used)
+    assert not unused, f"ErrorCode members never raised: {unused}"

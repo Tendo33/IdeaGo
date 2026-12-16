@@ -542,3 +542,19 @@ the following batches work through them.
   autouse fixture in `conftest.py` clears the settings cache after every
   test (it tears down after `monkeypatch`, so the override is already gone).
 - Result: backend 778 passed.
+
+## Batch 34 — Error-code contract, module privacy, vulture (sweep findings 5–7)
+
+- `ErrorCode.AUTH_NOT_CONFIGURED` and `AUTH_FAILED` were never raised and
+  no client reads them; deleted. The README claimed a "frontend contract
+  test" guarded the codes; none existed. The guard is now
+  `test_every_error_code_is_raised`.
+- `src` imported two private names across modules:
+  `pre_filter._quality_score` (now public `quality_score`, imported at module
+  top) and `dependencies._orchestrator` (the lifespan now calls
+  `dependencies.close_sources()`). `test_modules_do_not_import_private_names_from_other_modules`
+  keeps it at zero.
+- `scripts/run_vulture.py` was template scaffolding nobody ran (no CI or doc
+  reference, and at useful confidence it reports mostly FastAPI handler
+  false positives); deleted with the `vulture` dev dependency.
+- Result: backend 780 passed, mypy clean.
