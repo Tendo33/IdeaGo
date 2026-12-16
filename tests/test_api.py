@@ -3175,12 +3175,15 @@ async def test_admin_role_resolution_and_require_admin() -> None:
         elevated = await auth_deps._resolve_admin_role(user)
     assert elevated.role == "admin"
 
-    with patch(
-        "ideago.auth.supabase_admin.get_profile",
-        new=AsyncMock(return_value={"error": "network_error"}),
+    # An outage is a 503 (ADR-007), not a silent demotion to 403.
+    with (
+        patch(
+            "ideago.auth.supabase_admin.get_profile",
+            new=AsyncMock(return_value={"error": "network_error"}),
+        ),
+        pytest.raises(DependencyUnavailableError),
     ):
-        unchanged = await auth_deps._resolve_admin_role(user)
-    assert unchanged.role == "user"
+        await auth_deps._resolve_admin_role(user)
 
     with pytest.raises(HTTPException) as exc:
         await auth_deps.require_admin(user)
@@ -4635,13 +4638,13 @@ async def test_auth_route_remaining_error_branches() -> None:
             "ideago.api.routes.auth.update_profile",
             new=AsyncMock(return_value={"error": "profile_update_failed"}),
         ),
-        pytest.raises(HTTPException) as profile_update_error,
+        pytest.raises(AppError) as profile_update_error,
     ):
         await auth_route.update_my_profile(
             auth_route.ProfileUpdatePayload(display_name="n", bio="b"),
             user,
         )
-    assert profile_update_error.value.status_code == 400
+    assert profile_update_error.value.status_code == 503
 
 
 @pytest.mark.asyncio

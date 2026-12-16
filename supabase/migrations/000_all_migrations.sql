@@ -1,24 +1,13 @@
--- BOOTSTRAP SNAPSHOT — covers migrations 001 through 012 ONLY.
---
--- For a brand-new project, either:
---   (a) run this file, then run 013 onwards individually, or
---   (b) skip this file and run 001 onwards individually
--- Do NOT do both: running this file and then 001-012 again is redundant.
---
--- This file is not updated as new migrations land. Migrations 013+ live in
--- their own numbered files and must be applied separately either way.
--- Execute in Supabase Dashboard > SQL Editor.
--- Current baseline:
--- - Billing UI is disabled in the app
--- - Signed-in users are limited to 5 analyses per day
+-- BOOTSTRAP SNAPSHOT: 001_create_profiles.sql through 019_cleanup_auth_sessions.sql, in order.
+-- Run EITHER this file OR the numbered files on a new project, not both.
+-- Generated; do not edit. Regenerate after adding a migration:
+--   uv run python scripts/build_migration_snapshot.py
 
 -- ============================================================================
 -- 001_create_profiles.sql
 -- ============================================================================
 
 -- Profiles table: extends auth.users with app-specific data.
--- Legacy billing columns/plan metadata are preserved for compatibility,
--- but the active quota model is now a flat daily limit for signed-in users.
 -- Run this in Supabase Dashboard > SQL Editor.
 
 create table if not exists public.profiles (
@@ -59,137 +48,6 @@ begin
   );
   return new;
 end;
-$$;
-
--- ============================================================================
--- 015_admin_quota_override.sql
--- ============================================================================
-
-ALTER TABLE public.profiles
-  ADD COLUMN IF NOT EXISTS plan_limit_override int
-  CHECK (plan_limit_override IS NULL OR plan_limit_override >= 0);
-
-CREATE OR REPLACE FUNCTION public.check_and_increment_quota(p_user_id uuid)
-returns jsonb
-language plpgsql
-security definer set search_path = ''
-as $$
-declare
-  v_usage int;
-  v_reset_at timestamptz;
-  v_limit int;
-  v_limit_override int;
-  v_now timestamptz := now();
-begin
-  select usage_count, usage_reset_at, plan_limit_override
-    into v_usage, v_reset_at, v_limit_override
-    from public.profiles
-    where id = p_user_id
-    for update;
-
-  if not found then
-    return jsonb_build_object(
-      'allowed', false,
-      'usage_count', 0,
-      'plan_limit', 0,
-      'plan', 'unknown',
-      'error', 'profile_not_found'
-    );
-  end if;
-
-  if v_now >= v_reset_at then
-    v_usage := 0;
-    v_reset_at := date_trunc('day', v_now at time zone 'utc') + interval '1 day';
-    update public.profiles
-      set usage_count = 0, usage_reset_at = v_reset_at
-      where id = p_user_id;
-  end if;
-
-  v_limit := coalesce(v_limit_override, public.get_plan_limit('daily'));
-
-  if v_usage >= v_limit then
-    return jsonb_build_object(
-      'allowed', false,
-      'usage_count', v_usage,
-      'plan_limit', v_limit,
-      'plan', 'daily'
-    );
-  end if;
-
-  update public.profiles
-    set usage_count = v_usage + 1
-    where id = p_user_id;
-
-  return jsonb_build_object(
-    'allowed', true,
-    'usage_count', v_usage + 1,
-    'plan_limit', v_limit,
-    'plan', 'daily'
-  );
-end;
-$$;
-
-CREATE OR REPLACE FUNCTION public.get_quota_info(p_user_id uuid)
-returns jsonb
-language plpgsql
-stable
-security definer set search_path = ''
-as $$
-declare
-  v_usage int;
-  v_reset_at timestamptz;
-  v_limit int;
-  v_limit_override int;
-  v_now timestamptz := now();
-begin
-  select usage_count, usage_reset_at, plan_limit_override
-    into v_usage, v_reset_at, v_limit_override
-    from public.profiles
-    where id = p_user_id;
-
-  if not found then
-    return jsonb_build_object('error', 'profile_not_found');
-  end if;
-
-  if v_now >= v_reset_at then
-    v_usage := 0;
-  end if;
-
-  v_limit := coalesce(v_limit_override, public.get_plan_limit('daily'));
-
-  return jsonb_build_object(
-    'usage_count', v_usage,
-    'plan_limit', v_limit,
-    'plan', 'daily',
-    'reset_at', v_reset_at
-  );
-end;
-$$;
-
--- ============================================================================
--- 016_admin_profile_indexes.sql
--- ============================================================================
-
-CREATE INDEX IF NOT EXISTS idx_profiles_created_at_desc
-  ON public.profiles (created_at DESC);
-
--- ============================================================================
--- 013_plan_breakdown_rpc.sql
--- ============================================================================
-
--- Aggregate plan breakdown for admin dashboard without full-table scans via REST.
-CREATE OR REPLACE FUNCTION public.get_plan_breakdown()
-RETURNS TABLE(plan text, count int)
-LANGUAGE sql
-STABLE
-SECURITY DEFINER SET search_path = ''
-AS $$
-  SELECT
-    COALESCE(NULLIF(p.plan, ''), 'free') AS plan,
-    COUNT(*)::int AS count
-  FROM public.profiles p
-  GROUP BY COALESCE(NULLIF(p.plan, ''), 'free')
-  ORDER BY count DESC;
 $$;
 
 create or replace trigger on_auth_user_created
@@ -351,19 +209,6 @@ create index if not exists idx_reports_user_id on public.reports (user_id);
 create index if not exists idx_reports_cache_key on public.reports (cache_key);
 create index if not exists idx_reports_created_at on public.reports (created_at desc);
 
--- ============================================================================
--- 014_reports_search_indexes.sql
--- ============================================================================
-
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-
-CREATE INDEX IF NOT EXISTS idx_reports_user_created_at
-  ON public.reports (user_id, created_at DESC);
-
-CREATE INDEX IF NOT EXISTS idx_reports_query_trgm
-  ON public.reports
-  USING gin (query gin_trgm_ops);
-
 -- Row Level Security
 alter table public.reports enable row level security;
 
@@ -440,7 +285,7 @@ $$;
 -- profiles/reports without proper ownership. Removing the FK while keeping
 -- the uuid column lets any auth provider store its canonical user ID.
 --
--- RLS policies are unchanged - they still reference auth.uid() for
+-- RLS policies are unchanged — they still reference auth.uid() for
 -- Supabase-native sessions. The backend uses service_role (bypasses RLS)
 -- for all data access, so LinuxDo sessions work without RLS changes.
 
@@ -471,8 +316,8 @@ CREATE INDEX IF NOT EXISTS idx_report_status_user_id_report_id
 -- Migration 005: Persistent processing_reports table for distributed dedup.
 --
 -- Replaces the in-memory _processing_reports dict so that multiple workers /
--- containers share the same dedup state. Each row represents a pipeline
--- slot currently being processed. Rows are removed when the pipeline
+-- containers share the same dedup state.  Each row represents a pipeline
+-- slot currently being processed.  Rows are removed when the pipeline
 -- completes, fails, or is cancelled.
 --
 -- A stale-row safety net is provided: rows older than 30 minutes are
@@ -529,10 +374,10 @@ BEGIN
     WHERE key = p_key;
 
   IF v_existing = p_report_id THEN
-    RETURN NULL;
+    RETURN NULL;  -- successfully reserved
   END IF;
 
-  RETURN v_existing;
+  RETURN v_existing;  -- someone else got there first
 END;
 $$;
 
@@ -648,7 +493,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_stripe_customer_id
 -- 008_harden_cleanup_and_rls.sql
 -- ============================================================================
 
--- Migration 008: Security hardening - cleanup guard + processing_reports RLS.
+-- Migration 008: Security hardening — cleanup guard + processing_reports RLS.
 --
 -- 1. Harden cleanup_expired_reports to never delete user-owned reports.
 --    The previous function relied solely on expires_at. If a bug leaves
@@ -658,6 +503,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_stripe_customer_id
 -- 2. Enable RLS on processing_reports. This table was created in migration 005
 --    without RLS, meaning anyone with the anon key could query/mutate it.
 --    Only service_role (backend) should access this table.
+
+-- ── Part 1: Harden cleanup function ──────────────────────────
 
 CREATE OR REPLACE FUNCTION public.cleanup_expired_reports(p_ttl_hours int default 24)
 RETURNS int
@@ -680,6 +527,8 @@ BEGIN
   RETURN v_count;
 END;
 $$;
+
+-- ── Part 2: Lock down processing_reports ─────────────────────
 
 ALTER TABLE public.processing_reports ENABLE ROW LEVEL SECURITY;
 
@@ -869,8 +718,203 @@ END;
 $$;
 
 -- ============================================================================
+-- 013_plan_breakdown_rpc.sql
+-- ============================================================================
+
+-- Migration 013: Aggregate plan breakdown RPC for admin stats dashboard.
+
+CREATE OR REPLACE FUNCTION public.get_plan_breakdown()
+RETURNS TABLE(plan text, count int)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER SET search_path = ''
+AS $$
+  SELECT
+    COALESCE(NULLIF(p.plan, ''), 'free') AS plan,
+    COUNT(*)::int AS count
+  FROM public.profiles p
+  GROUP BY COALESCE(NULLIF(p.plan, ''), 'free')
+  ORDER BY count DESC;
+$$;
+
+-- ============================================================================
+-- 014_reports_search_indexes.sql
+-- ============================================================================
+
+-- Migration 014: Improve report history pagination and fuzzy search performance.
+
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+CREATE INDEX IF NOT EXISTS idx_reports_user_created_at
+  ON public.reports (user_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_reports_query_trgm
+  ON public.reports
+  USING gin (query gin_trgm_ops);
+
+-- ============================================================================
+-- 015_admin_quota_override.sql
+-- ============================================================================
+
+-- Migration 015: add admin-manageable quota override while keeping plan_limit as a display contract.
+
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS plan_limit_override int
+  CHECK (plan_limit_override IS NULL OR plan_limit_override >= 0);
+
+CREATE OR REPLACE FUNCTION public.check_and_increment_quota(p_user_id uuid)
+returns jsonb
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  v_usage int;
+  v_reset_at timestamptz;
+  v_limit int;
+  v_limit_override int;
+  v_now timestamptz := now();
+begin
+  select usage_count, usage_reset_at, plan_limit_override
+    into v_usage, v_reset_at, v_limit_override
+    from public.profiles
+    where id = p_user_id
+    for update;
+
+  if not found then
+    return jsonb_build_object(
+      'allowed', false,
+      'usage_count', 0,
+      'plan_limit', 0,
+      'plan', 'unknown',
+      'error', 'profile_not_found'
+    );
+  end if;
+
+  if v_now >= v_reset_at then
+    v_usage := 0;
+    v_reset_at := date_trunc('day', v_now at time zone 'utc') + interval '1 day';
+    update public.profiles
+      set usage_count = 0, usage_reset_at = v_reset_at
+      where id = p_user_id;
+  end if;
+
+  v_limit := coalesce(v_limit_override, public.get_plan_limit('daily'));
+
+  if v_usage >= v_limit then
+    return jsonb_build_object(
+      'allowed', false,
+      'usage_count', v_usage,
+      'plan_limit', v_limit,
+      'plan', 'daily'
+    );
+  end if;
+
+  update public.profiles
+    set usage_count = v_usage + 1
+    where id = p_user_id;
+
+  return jsonb_build_object(
+    'allowed', true,
+    'usage_count', v_usage + 1,
+    'plan_limit', v_limit,
+    'plan', 'daily'
+  );
+end;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_quota_info(p_user_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer set search_path = ''
+as $$
+declare
+  v_usage int;
+  v_reset_at timestamptz;
+  v_limit int;
+  v_limit_override int;
+  v_now timestamptz := now();
+begin
+  select usage_count, usage_reset_at, plan_limit_override
+    into v_usage, v_reset_at, v_limit_override
+    from public.profiles
+    where id = p_user_id;
+
+  if not found then
+    return jsonb_build_object('error', 'profile_not_found');
+  end if;
+
+  if v_now >= v_reset_at then
+    v_usage := 0;
+  end if;
+
+  v_limit := coalesce(v_limit_override, public.get_plan_limit('daily'));
+
+  return jsonb_build_object(
+    'usage_count', v_usage,
+    'plan_limit', v_limit,
+    'plan', 'daily',
+    'reset_at', v_reset_at
+  );
+end;
+$$;
+
+-- ============================================================================
+-- 016_admin_profile_indexes.sql
+-- ============================================================================
+
+-- Migration 016: support admin sorting and profile inspection paths.
+
+CREATE INDEX IF NOT EXISTS idx_profiles_created_at_desc
+  ON public.profiles (created_at DESC);
+
+-- ============================================================================
+-- 017_auth_sessions_and_profile_tombstones.sql
+-- ============================================================================
+
+-- Migration 017: revocable custom auth sessions, profile tombstones, and report indexes.
+
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS deletion_pending boolean NOT NULL DEFAULT false;
+
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+
+CREATE INDEX IF NOT EXISTS idx_profiles_active_created_at_desc
+  ON public.profiles (created_at DESC)
+  WHERE deletion_pending = false AND deleted_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_reports_user_created_at_desc
+  ON public.reports (user_id, created_at DESC);
+
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+CREATE INDEX IF NOT EXISTS idx_reports_query_trgm
+  ON public.reports
+  USING gin (query gin_trgm_ops);
+
+CREATE TABLE IF NOT EXISTS public.auth_sessions (
+  session_id text PRIMARY KEY,
+  user_id uuid NOT NULL,
+  provider text NOT NULL DEFAULT 'linuxdo',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  revoked_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_user_created_at
+  ON public.auth_sessions (user_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_active
+  ON public.auth_sessions (user_id, revoked_at)
+  WHERE revoked_at IS NULL;
+
+ALTER TABLE public.auth_sessions ENABLE ROW LEVEL SECURITY;
+
+-- ============================================================================
 -- 018_admin_stats_summary_rpc.sql
 -- ============================================================================
+
+-- Migration 018: Aggregate admin stats summary RPC.
 
 CREATE OR REPLACE FUNCTION public.get_admin_stats_summary()
 RETURNS jsonb
@@ -896,3 +940,51 @@ AS $$
     'plan_breakdown', (SELECT payload FROM plan_breakdown)
   );
 $$;
+
+-- ============================================================================
+-- 019_cleanup_auth_sessions.sql
+-- ============================================================================
+
+-- Migration 019: schedulable cleanup for revocable auth sessions.
+--
+-- `auth_sessions` had no retention story at all: every LinuxDo login inserted a
+-- row and nothing ever removed one, so the table grew for the life of the
+-- deployment. Migrations 010/011/012 shipped cleanup functions for
+-- processed_webhook_events, rate_limit_hits and audit_log, but nothing in the
+-- application ever called them either — see the periodic maintenance task in
+-- src/ideago/api/app.py, which now invokes all of them.
+
+CREATE OR REPLACE FUNCTION public.cleanup_auth_sessions(
+  p_max_age_hours int DEFAULT 720,
+  p_revoked_grace_hours int DEFAULT 24
+)
+RETURNS int
+LANGUAGE plpgsql
+SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  v_count int;
+  v_total int := 0;
+BEGIN
+  -- Revoked sessions are kept briefly so an in-flight request still sees the
+  -- revocation rather than a missing row (a missing row is also treated as
+  -- inactive, but keeping it makes the intent auditable for a short window).
+  DELETE FROM public.auth_sessions
+    WHERE revoked_at IS NOT NULL
+      AND revoked_at < now() - make_interval(hours => p_revoked_grace_hours);
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  v_total := v_total + v_count;
+
+  -- Sessions older than the maximum token lifetime can never authenticate
+  -- again, so the row has no purpose.
+  DELETE FROM public.auth_sessions
+    WHERE created_at < now() - make_interval(hours => p_max_age_hours);
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  v_total := v_total + v_count;
+
+  RETURN v_total;
+END;
+$$;
+
+COMMENT ON FUNCTION public.cleanup_auth_sessions IS
+  'Removes revoked and expired custom auth sessions. Called from the backend periodic maintenance task.';

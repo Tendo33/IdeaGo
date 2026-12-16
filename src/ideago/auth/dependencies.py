@@ -23,6 +23,7 @@ from ideago.auth.session_store import is_auth_session_active
 from ideago.config.settings import get_settings
 from ideago.http import supabase
 from ideago.http.clients import get_supabase_client
+from ideago.http.errors import DependencyUnavailableError
 from ideago.observability.log_config import get_logger
 
 logger = get_logger(__name__)
@@ -265,6 +266,10 @@ def _extract_user_from_ideago_payload(payload: dict[str, Any]) -> AuthUser | Non
     )
 
 
+# Profile lookups that failed upstream, as opposed to a missing profile.
+_TRANSIENT_PROFILE_ERRORS = frozenset({"profile_fetch_failed", "network_error"})
+
+
 def _profile_blocks_custom_session(profile: dict[str, Any]) -> bool:
     return bool(profile.get("deletion_pending") or profile.get("deleted_at"))
 
@@ -285,7 +290,7 @@ async def _is_custom_session_user_active(user_id: str) -> bool:
         return False
     error_code = str(profile.get("error") or "")
     if error_code:
-        if error_code in {"profile_fetch_failed", "network_error"}:
+        if error_code in _TRANSIENT_PROFILE_ERRORS:
             logger.debug(
                 "Could not verify custom-session user activity due to transient profile error: {}",
                 error_code,
@@ -399,6 +404,10 @@ async def _resolve_admin_role(user: AuthUser) -> AuthUser:
     and backend tokens carry none, so the profile row is the one authority.
     """
     profile = await supabase_admin.get_profile(user.id)
+    if isinstance(profile, dict) and profile.get("error") in _TRANSIENT_PROFILE_ERRORS:
+        raise DependencyUnavailableError(
+            "Profile service temporarily unavailable", dependency="supabase_profiles"
+        )
     if isinstance(profile, dict) and profile.get("role") == "admin":
         return user.model_copy(update={"role": "admin"})
     return user.model_copy(update={"role": "user"})

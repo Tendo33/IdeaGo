@@ -29,8 +29,11 @@ RUN --mount=type=cache,id=uv-ideago,target=/root/.cache/uv \
 FROM python:3.13-slim
 WORKDIR /app
 
+# LOG_FILE is empty: in a container stderr is the log; a file under /app would
+# be an unmounted second copy that dies with the container.
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    LOG_FILE="" \
     PATH="/app/.venv/bin:$PATH"
 
 RUN groupadd -r appuser && useradd -r -g appuser -d /app appuser

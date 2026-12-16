@@ -16,6 +16,7 @@ different spacing. One `Pager` means choosing one look and one copy, so it
 belongs with the T13b visual pass.
 
 ### T13b Design system adoption (needs visual review)
+Decided 2026-12-16: next round, as one visual pass with T24.
 Batch 39 moved the eight raw `<button>`s that already used `buttonVariants`
 to `<Button>` (same markup) and added a lint rule against the pattern. The
 ~30 left are menu items, chips, toggles, auth-provider buttons, the search
@@ -27,6 +28,8 @@ is a design call. Arbitrary `text-[10px]` sizes belong to the same pass.
 ## Pending decision
 
 ### D01 Pricing flag vs. billing stubs (product)
+Decided 2026-12-16: keep as is until billing launches; do the wiring and the
+redirect-check merge then.
 `featureFlags.pricing_enabled` can be turned on, but frontend billing calls
 always throw "Billing is temporarily disabled" while the backend Stripe routes
 exist. Either wire the frontend to the real endpoints or remove the pricing
@@ -36,26 +39,16 @@ also merge `billing._validate_redirect_url` into the auth same-origin check
 rejects it. Billing routes return 404 today, so nothing is exposed.
 
 ### D02 One query-family vocabulary (major refactor)
+Decided 2026-12-16: next round, together with D03.
 `QueryFamily` enum (6) vs. string platform buckets (10) bridged by two alias
 tables; `query_builder.py` and `query_planning.py` are two generations of the
 same layer. Unifying changes planner output and settings defaults.
 
 ### D03 Settings restructuring (env contract)
+Decided 2026-12-16: next round, together with D02.
 `config/settings.py` is 914 lines / ~78 fields. Nesting into sub-models changes
 how operators set env vars unless aliases are kept. Needs a deployment call.
 Same area: orchestration profiles are validated twice (settings
 `get_orchestration_profiles` and again in `pipeline/nodes_orchestration`)
 because settings hands out `dict[str, Any]`. A typed profile model removes
 the second pass; do it with D02/D03 since it reshapes the planner input.
-
-### D04 Auth profile failure convention (contract)
-`get_profile`/`update_profile` return `{"error": "..."}` strings that three
-callers interpret differently, so one outage becomes 503, 400 or 403 depending
-on the route. Normalising to `None`/raise changes those status codes on the
-auth hot path; do it with a decision on the intended codes.
-
-### D06 Container defaults and release flow (deployment)
-`LOG_FILE` defaults to `logs/app.log`, which in the container is an unmounted
-second copy of stderr; a `v*` tag runs CI verify twice (image + release
-workflows); the `000_all_migrations.sql` snapshot claims 001–012 but contains
-parts of 013–018 and lacks 017/019. Each changes operator-facing behaviour.

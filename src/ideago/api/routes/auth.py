@@ -598,7 +598,7 @@ async def update_my_profile(
         bio=payload.bio.strip(),
     )
     if data.get("error"):
-        raise HTTPException(status_code=400, detail=data["error"])
+        _raise_profile_error(str(data["error"]))
     return data
 
 
