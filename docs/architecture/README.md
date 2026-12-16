@@ -67,6 +67,7 @@ no known violations.
 | Shell | `app/` | Bootstrap (runtime config first), routing, nav, theme |
 | Features | `features/{home,reports,history,auth,profile,admin,pricing,landing,legal}` | Pages and feature hooks |
 | Shared UI | `components/ui/` | Design-system primitives (`Button`, `Dialog`, `Badge`, ...) |
+| Shared shell pieces | `components/` | `ThemeModeMenu`, `LanguageToggle`, `RouteLoading` used by `app/` and features |
 | Platform | `lib/api`, `lib/auth`, `lib/config`, `lib/i18n`, `lib/types`, `lib/utils`, `lib/supabase` | API client, session, runtime config, i18n, shared types |
 
 Inside a feature: `components/` for React components, `hooks/` for hooks,

@@ -234,3 +234,13 @@ risks were fixed:
   `lib/`/`components/` scope are now covered (probed); README states the
   dynamic-`import()` limit.
 - Fixed: new Chinese strings use the file's 您/账户/支持人员 wording.
+
+## Batch 15 — Shared shell pieces, features below app (T13 part)
+
+- `features/landing` imported `ThemeModeMenu` from `app/`; it moved to
+  `components/`, and ESLint now forbids features -> app imports.
+- One `LanguageToggle` (was copied in the app and landing top bars, with two
+  copies of the display-name helper) and one `RouteLoading` (was copied in
+  `App.tsx` and `ProtectedRoute.tsx`). Markup is unchanged.
+- Remaining design-system work needs visual review: T13b.
+- Result: frontend lint/typecheck/build green, 255 tests passed.

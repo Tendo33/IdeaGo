@@ -13,6 +13,11 @@ const LAYERING = {
   regex: '^(@/|(\\.\\./)+)(features|app)(/|$)',
   message: 'lib/ and components/ are below features/ and app/; invert the dependency (e.g. lib/auth/token onSessionEnd).',
 }
+// features/ sit below app/ (the shell composes features, never the reverse).
+const FEATURES_BELOW_APP = {
+  regex: '^(@/|(\\.\\./)+)app(/|$)',
+  message: 'features/ must not import app/; move shared shell pieces to components/.',
+}
 // One analysis launcher owns quota state: ReportPage -> useCreateAnalysis.
 const SINGLE_LAUNCHER = {
   regex: '(^@/lib/api/|^(\\.\\.?/)+(lib/api/)?)(client|reportsClient)$',
@@ -92,6 +97,13 @@ export default defineConfig([
     ignores: ['src/lib/**', 'src/components/**', 'src/features/reports/hooks/useCreateAnalysis.ts', ...TESTS],
     rules: {
       'no-restricted-imports': ['error', { patterns: [SINGLE_LAUNCHER] }],
+    },
+  },
+  {
+    files: ['src/features/**/*.{ts,tsx}'],
+    ignores: ['src/features/reports/hooks/useCreateAnalysis.ts', ...TESTS],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [SINGLE_LAUNCHER, FEATURES_BELOW_APP] }],
     },
   },
   {

@@ -3,26 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { ShieldOff, ArrowLeft } from 'lucide-react'
 import { useAuth } from './useAuth'
 import { buttonVariants } from '@/components/ui/buttonVariants'
-
-function RouteLoadingSpinner() {
-  const { t } = useTranslation()
-  return (
-    <div className="app-shell px-4 min-h-[50vh] flex items-center justify-center">
-      <div className="border-4 border-border bg-card px-12 py-8 text-center shadow-lg">
-        <div className="w-8 h-8 bg-primary border-2 border-border mx-auto mb-4 animate-spin" />
-        <p className="text-sm font-black uppercase tracking-widest text-muted-foreground">
-          {t('loading.page')}
-        </p>
-      </div>
-    </div>
-  )
-}
+import { RouteLoading } from '@/components/RouteLoading'
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
   const location = useLocation()
 
-  if (loading) return <RouteLoadingSpinner />
+  if (loading) return <RouteLoading />
   if (!user) return <Navigate to="/login" state={{ from: location }} replace />
   return <>{children}</>
 }
@@ -32,7 +19,7 @@ export function AdminRoute({ children }: { children: React.ReactNode }) {
   const { user, role, loading, roleLoading, roleError } = useAuth()
   const location = useLocation()
 
-  if (loading || (user !== null && roleLoading)) return <RouteLoadingSpinner />
+  if (loading || (user !== null && roleLoading)) return <RouteLoading />
   if (!user) return <Navigate to="/login" state={{ from: location }} replace />
   if (!role) {
     return (

@@ -12,7 +12,9 @@ import { isPricingEnabled } from '@/lib/featureFlags'
 import { onSessionEnd } from '@/lib/auth/token'
 import { UserMenu } from '@/features/auth/components/UserMenu'
 import { clearHistoryCache } from '@/features/history/historyCache'
-import { ThemeModeMenu, type ThemeMode } from './ThemeModeMenu'
+import { ThemeModeMenu, type ThemeMode } from '@/components/ThemeModeMenu'
+import { LanguageToggle } from '@/components/LanguageToggle'
+import { RouteLoading } from '@/components/RouteLoading'
 
 // User-scoped feature state is wiped whenever the session ends. Registered in
 // the shell (not the feature) so it applies even if the feature's chunk was
@@ -116,18 +118,6 @@ function resolveDocumentLanguage(language: string | undefined): string {
   if (!language) return 'en'
   const [normalized] = language.split('-')
   return normalized || 'en'
-}
-
-function getLanguageDisplayName(language: string, uiLanguage: string): string {
-  const normalizedLanguage = resolveDocumentLanguage(language)
-  const normalizedUiLanguage = resolveDocumentLanguage(uiLanguage)
-
-  try {
-    const displayNames = new Intl.DisplayNames([normalizedUiLanguage], { type: 'language' })
-    return displayNames.of(normalizedLanguage) ?? normalizedLanguage.toUpperCase()
-  } catch {
-    return normalizedLanguage.toUpperCase()
-  }
 }
 
 function useDocumentLanguageSync() {
@@ -248,17 +238,8 @@ function NavBar({
   themeMode: ThemeMode
   onSelectThemeMode: (mode: ThemeMode) => void
 }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { user } = useAuth()
-  const currentLanguage = i18n.resolvedLanguage ?? i18n.language ?? 'en'
-  const isChinese = currentLanguage.startsWith('zh')
-  const nextLanguage = isChinese ? 'en' : 'zh'
-  const languageToggleLabel = getLanguageDisplayName(nextLanguage, currentLanguage)
-
-  const toggleLanguage = () => {
-    i18n.changeLanguage(nextLanguage)
-  }
-
   return (
     <nav className="fixed left-0 right-0 top-0 z-50 border-b-4 border-border bg-background px-4 py-4 md:px-8 flex items-center justify-between shadow-sm no-print min-w-0">
       <Link
@@ -269,13 +250,7 @@ function NavBar({
       </Link>
       <div className="flex items-center gap-2 sm:gap-3 md:gap-4 shrink-0">
         <ThemeModeMenu themeMode={themeMode} onSelectThemeMode={onSelectThemeMode} />
-        <button
-          onClick={toggleLanguage}
-          className="topbar-action min-w-[44px] px-2 sm:px-4 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-          aria-label={t('app.switchToLanguage', { language: languageToggleLabel })}
-        >
-          {isChinese ? 'EN' : 'ZH'}
-        </button>
+        <LanguageToggle />
         {isPricingEnabled() && (
           <Link
             to="/pricing"
@@ -297,18 +272,6 @@ function NavBar({
         <UserMenu />
       </div>
     </nav>
-  )
-}
-
-function RouteLoading() {
-  const { t } = useTranslation()
-  return (
-    <div className="app-shell px-4 min-h-[50vh] flex items-center justify-center">
-      <div data-testid="route-loading" className="border-4 border-border bg-card px-12 py-8 text-center shadow-lg">
-        <div className="w-8 h-8 bg-primary border-2 border-border mx-auto mb-4 animate-spin"></div>
-        <p className="text-sm font-black uppercase tracking-widest text-muted-foreground">{t('loading.page')}</p>
-      </div>
-    </div>
   )
 }
 

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { buttonVariants } from '@/components/ui/buttonVariants'
-import { ThemeModeMenu, type ThemeMode } from '@/app/ThemeModeMenu'
+import { ThemeModeMenu, type ThemeMode } from '@/components/ThemeModeMenu'
+import { LanguageToggle } from '@/components/LanguageToggle'
 import { isPricingEnabled } from '@/lib/featureFlags'
 import {
   ArrowRight,
@@ -147,24 +148,6 @@ const DATA_SOURCES = [
 
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 
-function resolveLanguageCode(language: string | undefined): string {
-  if (!language) return 'en'
-  const [normalized] = language.split('-')
-  return normalized || 'en'
-}
-
-function getLanguageDisplayName(language: string, uiLanguage: string): string {
-  const normalizedLanguage = resolveLanguageCode(language)
-  const normalizedUiLanguage = resolveLanguageCode(uiLanguage)
-
-  try {
-    const displayNames = new Intl.DisplayNames([normalizedUiLanguage], { type: 'language' })
-    return displayNames.of(normalizedLanguage) ?? normalizedLanguage.toUpperCase()
-  } catch {
-    return normalizedLanguage.toUpperCase()
-  }
-}
-
 export function LandingPage({
   themeMode,
   onSelectThemeMode,
@@ -172,13 +155,9 @@ export function LandingPage({
   themeMode: ThemeMode
   onSelectThemeMode: (mode: ThemeMode) => void
 }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   useDocumentTitle(`${t('app.title')} — ${t('app.titleHighlight')}`)
 
-  const currentLang = i18n.resolvedLanguage ?? i18n.language ?? 'en'
-  const isChinese = currentLang.startsWith('zh')
-  const nextLanguage = isChinese ? 'en' : 'zh'
-  const languageToggleLabel = getLanguageDisplayName(nextLanguage, currentLang)
   const motionMode = useLandingMotionMode()
 
   return (
@@ -190,13 +169,7 @@ export function LandingPage({
         </Link>
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           <ThemeModeMenu themeMode={themeMode} onSelectThemeMode={onSelectThemeMode} />
-          <button
-            onClick={() => i18n.changeLanguage(nextLanguage)}
-            className="topbar-action min-w-[44px] px-2 sm:px-4 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-            aria-label={t('app.switchToLanguage', { language: languageToggleLabel })}
-          >
-            {isChinese ? 'EN' : 'ZH'}
-          </button>
+          <LanguageToggle />
           {isPricingEnabled() && (
             <Link
               to="/pricing"

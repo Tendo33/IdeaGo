@@ -7,9 +7,12 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T13 Design system adoption
-38 raw `<button>` vs 25 `<Button>`; missing `link`/`chip` variants; duplicated
-nav bar and route spinner; arbitrary `text-[10px]` sizes.
+### T13b Design system adoption (needs visual review)
+38 raw `<button>` vs `<Button>`: most are menu items, chips and toggles with no
+matching variant; adding `link`/`chip`/`menuItem` variants and migrating
+changes visuals, so it needs a browser pass per screen. The app and landing
+top bars differ on purpose (blur, hover motion, pricing colour); unifying them
+is a design call. Arbitrary `text-[10px]` sizes belong to the same pass.
 
 ### T14 Per-run source diagnostics
 Search diagnostics are stored on the shared source instance and read back via
