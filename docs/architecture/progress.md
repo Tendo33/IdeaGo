@@ -173,3 +173,18 @@ risks were fixed:
 - Pre-existing, unchanged: diagnostics live on the shared source instance, so
   two concurrent runs can read each other's partial-failure diagnostics.
   Recorded as T14 in the task pool.
+
+## Batch 11 — Frontend dead code and i18n integrity (T10)
+
+- Bug: 16 keys used by the admin page, password recovery, profile deletion
+  errors and admin pagination existed in neither locale, so Chinese users saw
+  the English fallback strings. Added to both locales.
+- Deleted test-only `HeroPanel`, `ConfidenceCard`, the unused
+  `InsightsSection`, and 101 unused translation keys per locale (591 -> 490).
+- Kept: keys built at runtime (`home.prompt*`, `report.sort.*`,
+  `report.stepper.steps.*`) and the subscription strings waiting on D01.
+- Guard: `lib/i18n/__tests__/translations.test.ts` checks locale parity, that
+  every statically used key exists, and that no key is unused. It caught one
+  over-deletion during this batch.
+- Pre-commit ruff hook pinned to the locked 0.15.8.
+- Result: frontend lint/typecheck/build green, 254 tests passed.

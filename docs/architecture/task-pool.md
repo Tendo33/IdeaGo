@@ -13,11 +13,6 @@ under "Pending decision" and are not started.
 query building duplicated. Abort detection done three ways. End state:
 `request<T>()` always throwing `ApiError`, `Paginated<T>`, a lean barrel.
 
-### T10 Frontend dead code and i18n integrity
-`HeroPanel.tsx`, `ConfidenceCard.tsx` are test-only; unused exports in
-`research.ts`, `progressModel.ts`, `InsightCard.tsx`. 16 used i18n keys missing
-from both locales; ~55 unused keys. Guard: key-parity + usage test.
-
 ### T11 Frontend report feature layout
 Hooks and models under `features/reports/components/`; four code paths create
 an analysis (quota state dropped in one). End state: `features/reports/{hooks,model}`,

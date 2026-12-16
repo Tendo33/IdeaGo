@@ -42,7 +42,6 @@ vi.mock('@/features/reports/components/HorizontalStepper', () => ({ HorizontalSt
 vi.mock('@/features/reports/components/ReportHeader', () => ({
   ReportHeader: ({ report }: { report: { query: string } }) => <div>{`HEADER:${report.query}`}</div>,
 }))
-vi.mock('@/features/reports/components/ConfidenceCard', () => ({ ConfidenceCard: () => <div>CONFIDENCE</div> }))
 vi.mock('@/features/reports/components/EvidenceCostCard', () => ({ EvidenceCostCard: () => <div>EVIDENCE_COST</div> }))
 vi.mock('@/features/reports/components/MarketOverview', () => ({ MarketOverview: () => <div>MARKET</div> }))
 vi.mock('@/features/reports/components/PainSignalsCard', () => ({ PainSignalsCard: () => <div>PAIN_SIGNALS</div> }))
@@ -232,7 +231,6 @@ describe('ReportPage', () => {
     expect(screen.getByText('PAIN_SIGNALS')).toBeInTheDocument()
     expect(screen.getByText('COMMERCIAL_SIGNALS')).toBeInTheDocument()
     expect(screen.getByText('WHITESPACE_OPPORTUNITIES')).toBeInTheDocument()
-    expect(screen.queryByText('CONFIDENCE')).not.toBeInTheDocument()
     expect(screen.getByText('EVIDENCE_COST')).toBeInTheDocument()
   })
 

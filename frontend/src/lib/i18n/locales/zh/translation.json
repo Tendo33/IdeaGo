@@ -7,7 +7,6 @@
     "switchToLanguage": "切换到{{language}}"
   },
   "nav": {
-    "history": "历史记录",
     "home": "首页",
     "userMenu": "用户菜单",
     "userOptions": "用户选项"
@@ -60,7 +59,15 @@
     "turnstileSuccess": "验证已完成。",
     "turnstileExpired": "验证已过期，请等待重新验证。",
     "turnstileError": "验证失败，正在重试...",
-    "turnstileConfigMissing": "人机验证尚未配置，请联系支持人员。"
+    "turnstileConfigMissing": "人机验证尚未配置，请联系支持人员。",
+    "confirmNewPassword": "确认新密码",
+    "newPassword": "新密码",
+    "recoveryPasswordMismatch": "两次输入的密码不一致。",
+    "recoveryPasswordRequired": "请输入新密码。",
+    "recoveryPasswordTooShort": "密码至少需要 6 个字符。",
+    "recoverySubtitle": "设置新密码以完成账号找回。",
+    "updatePassword": "更新密码",
+    "updatingPassword": "正在更新密码..."
   },
   "profile": {
     "title": "个人资料",
@@ -97,12 +104,14 @@
     "deleteErrorDomainData": "删除流程在清理您的报告或个人资料数据时中断。",
     "deleteErrorAuthIdentity": "您的账户数据已删除，但登录身份尚未成功吊销。",
     "confirmDelete": "确认，删除全部数据",
-    "cancelDelete": "取消"
+    "cancelDelete": "取消",
+    "deleteErrorDeletionStuck": "账号删除只完成了一部分，账号仍处于待删除状态。请联系客服。",
+    "deleteErrorFinalize": "账号数据已清理，但最后一步删除资料未完成。请稍后重试。",
+    "deleteErrorRestoredAccessOnly": "账号访问已恢复，但部分数据可能已被删除。请仔细检查你的工作区。"
   },
   "common": {
     "cancel": "取消",
     "delete": "删除",
-    "dismiss": "关闭",
     "and": "和"
   },
   "home": {
@@ -114,14 +123,12 @@
     "prompt1": "一个本地有机食品配送的电商平台",
     "prompt2": "一款将网页一键转换为 Markdown 的浏览器插件",
     "prompt3": "用于实时 API 监控与报警的开发者工具",
-    "errorLoadRecent": "我们无法加载您最近的报告，请刷新页面重试。",
     "errorStartAnalysis": "分析启动失败，请稍后重试。"
   },
   "search": {
     "placeholder": "详细描述您的产品想法...",
     "example": "例如：“一款将网页转换为 Markdown 笔记的浏览器插件”",
     "button": "开始分析",
-    "analyzing": "正在分析您的想法...",
     "tooShort": "为了获得更准确的结果，请至少输入 {{min}} 个字符（当前已输入 {{current}} 个）。",
     "tooLong": "描述过长，请控制在 {{max}} 个字符以内。",
     "lengthCount": "{{current}} / {{max}} 字符",
@@ -136,7 +143,6 @@
     "back": "返回搜索",
     "title": "调研历史",
     "filterPlaceholder": "搜索历史报告...",
-    "errorLoad": "我们无法加载您的历史报告，请刷新页面重试。",
     "deleteConfirmTitle": "确认删除此报告？",
     "deleteConfirm": "您确定要删除这份报告吗？此操作无法撤销。",
     "delete": "确认删除",
@@ -148,14 +154,14 @@
     "noMatch": "未找到包含“{{query}}”的报告，请尝试其他关键词。",
     "prevPage": "上一页",
     "nextPage": "下一页",
-    "pageLabel": "第 {{page}} 页"
+    "pageLabel": "第 {{page}} 页",
+    "next": "下一页",
+    "previous": "上一页"
   },
   "error": {
     "title": "遇到了一些问题",
     "fallbackMessage": "发生了一个意外错误，请尝试刷新页面。",
     "backToHome": "返回首页",
-    "notFoundTitle": "未找到报告",
-    "notFoundMessage": "该报告不存在或已过期，请重新发起新的分析。",
     "pageNotFoundTitle": "页面不存在",
     "pageNotFoundMessage": "这个地址没有对应页面。返回首页继续使用。"
   },
@@ -165,10 +171,7 @@
   "report": {
     "analyzing": "分析中...",
     "sections": {
-      "summary": "分析概览",
-      "landscape": "市场格局",
       "competitors": "竞品详情",
-      "opportunities": "切入机会",
       "navigation": "报告分段导航",
       "shouldWeBuildThis": "这个方向值得做吗？",
       "whyNow": "为什么是现在",
@@ -201,8 +204,6 @@
       "top": "最佳匹配",
       "strengths": "主要优势",
       "weaknesses": "潜在劣势",
-      "compare": "加入对比",
-      "comparing": "正在对比...",
       "compareSelected": "已选入对比",
       "compareUnselected": "选择以对比",
       "details": "查看详情",
@@ -212,82 +213,22 @@
       "listView": "切换为列表视图",
       "virtualizedHint": "为您展示大量结果，已启用滚动性能优化。"
     },
-    "hero": {
-      "verdict": {
-        "go": "建议推进",
-        "caution": "需谨慎评估",
-        "noGo": "建议重新考虑"
-      },
-      "readMore": "阅读完整总结",
-      "showLess": "收起总结",
-      "stats": {
-        "competitors": "发现竞品数",
-        "avgRelevance": "平均匹配度",
-        "competition": "市场饱和度",
-        "opportunities": "差异化切入点"
-      }
-    },
     "transparency": {
-      "unavailable": "当前无法获取数据可靠性指标。",
-      "confidence": {
-        "title": "数据可靠性评分",
-        "score": "可靠性评分",
-        "samples": "已分析来源数",
-        "coverage": "平台覆盖面",
-        "successRate": "数据提取成功率",
-        "sourceDiversity": "来源多样性",
-        "evidenceDensity": "证据密度",
-        "recency": "时效性",
-        "degradationPenalty": "降级惩罚",
-        "contradictionPenalty": "矛盾惩罚",
-        "freshness": "新鲜度",
-        "trustDrivers": "可信度驱动因素",
-        "penaltiesApplied": "已应用惩罚项",
-        "noMajorPenalties": "无主要惩罚项",
-        "whyThisScore": "评分依据",
-        "reasonsFallback": "该报告未提供具体的置信度原因说明。",
-        "defaultFreshness": "无法获取数据新鲜度信息。",
-        "high": "高可靠性",
-        "medium": "中等可靠性",
-        "low": "低可靠性",
-        "suggestionHigh": "我们找到了充足的数据支撑。您可以放心地将这些洞察用于商业决策。",
-        "suggestionMedium": "数据支撑有限。建议在做出重大决策前，人工复核报告中的关键假设。",
-        "suggestionLow": "数据支撑不足。建议您扩大搜索范围或调整关键词后重新分析。"
-      },
       "evidence": {
         "title": "数据来源与证据",
         "empty": "这份报告暂无具体的证据片段。",
         "unknown": "未知来源",
         "viewSource": "访问来源"
-      },
-      "cost": {
-        "title": "分析引擎指标",
-        "llmCalls": "AI 模型调用",
-        "retries": "错误重试",
-        "failovers": "系统故障切换",
-        "latency": "总耗时",
-        "yes": "是",
-        "no": "否",
-        "meta": "已启用降级系统：{{fallbackUsed}} · 访问节点：{{endpoints}} · 最后遇到的错误：{{errorClass}}"
       }
     },
     "insight": {
-      "title": "差异化竞争机会",
-      "opportunity": "机会点 #",
-      "signal": "信号",
-      "subtitle": "当构建决策较为积极时，建议优先采用以下执行切入角度。",
-      "differentiationAngle": "差异化方向",
-      "differentiationDescription": "把它作为可落地的切入点，而不是泛泛的产品口号。"
+      "opportunity": "机会点 #"
     },
     "market": {
-      "title": "市场宏观概览",
       "whyNow": "为什么是现在",
       "contextAndTiming": "市场背景与时机",
       "showLessContext": "收起背景解读",
-      "readFullContext": "阅读完整市场背景",
-      "contextLens": "解读视角",
-      "contextHint1": "请将本节视为时机背景：市场发生了什么变化、哪些需求正在浮现，以及为什么现在可能存在机会。",
-      "contextHint2": "最终建议应与这一背景相匹配，而不是只依赖竞品数量。"
+      "readFullContext": "阅读完整市场背景"
     },
     "pain": {
       "badge": "痛点信号",
@@ -328,21 +269,17 @@
     "progress": {
       "eyebrow": "实时分析流水线",
       "pipelineSummary": "按后端真实事件流展示分析进度、来源状态与结构化提取结果。",
-      "focusLabel": "当前焦点",
       "genericSource": "数据来源",
       "ideaProfile": "正在拆解您的想法",
       "searchResults": "正在搜寻潜在竞品",
-      "foundResults": "发现了 {{count}} 个潜在匹配项，来自",
       "potentialCompetitors": "初步识别出 {{count}} 个高度相关的竞品准备深入分析",
       "cancel": "取消当前分析",
-      "allSourcesHealthy": "全部来源运行正常",
       "failedSources": "{{count}} 个来源失败",
       "resultUnit": "结果",
       "appTypeLabel": "产品类型",
       "keywordsLabel": "信号标签",
       "targetScenarioLabel": "目标场景",
       "timeline": "事件流",
-      "timelineDescription": "每一条状态都来自实时 SSE 管道事件，不做假进度推断。",
       "timelineEmpty": "正在等待第一条管道事件。",
       "metrics": {
         "sourcesDone": "已完成来源",
@@ -355,9 +292,6 @@
         "done": "已完成",
         "failed": "失败",
         "cancelled": "已取消"
-      },
-      "waiting": {
-        "description": "系统会先拆解想法，再并行查询六个研究来源，然后提取竞品结构化特征。"
       },
       "focus": {
         "intent": "意图拆解",
@@ -424,7 +358,6 @@
     "stepper": {
       "reconnecting": "与服务器断开连接，正在尝试重连...",
       "elapsed": "已运行 {{elapsed}} 秒",
-      "usually": "该过程通常需要 200-300 秒",
       "steps": {
         "intent": {
           "label": "拆解需求意图",
@@ -557,6 +490,10 @@
       "broaden": "无法启动更宽泛的扩展分析。",
       "extractionUnavailable": "暂时无法提取结构化结果，现显示原始结果。",
       "unknown": "发生了一个未知的错误。"
+    },
+    "hero": {
+      "readMore": "阅读完整总结",
+      "showLess": "收起总结"
     }
   },
   "landing": {
@@ -597,8 +534,6 @@
     "feat2Desc": "每个竞品都附带来源链接、置信度评分和数据时效性指标。拒绝黑箱结论。",
     "feat3Title": "Go / No-Go 判定",
     "feat3Desc": "不仅列出竞品清单，更给出清晰的市场饱和度信号和战略建议。",
-    "feat4Title": "实时进度跟踪",
-    "feat4Desc": "通过 SSE 实时流观看分析过程，精确了解哪些数据源正在被查询。",
     "ctaTitle": "准备好验证了吗？",
     "ctaDesc": "别再猜测，用数据说话。",
     "ctaButton": "免费开始使用",
@@ -680,27 +615,6 @@
     "viewUsage": "查看用量",
     "upgradeCta": "明天"
   },
-  "welcome": {
-    "title": "欢迎使用 IdeaGo！",
-    "body": "在下方描述您的创业想法，我们将为您搜索竞品、分析市场信号，并在几分钟内生成研究报告。",
-    "step1": "输入想法",
-    "step2": "AI 调研市场",
-    "step3": "查看报告"
-  },
-  "errors": {
-    "rateLimited": "请求过于频繁，请稍后再试。",
-    "networkError": "网络错误，请检查您的网络连接后重试。",
-    "sessionExpired": "登录已过期，请重新登录。",
-    "quotaExceeded": "已达到今日分析次数上限。",
-    "unknown": "出现了问题，请重试。"
-  },
-  "account": {
-    "deleteTitle": "删除账户",
-    "deleteDescription": "这将永久删除您的账户及所有关联数据，此操作不可撤销。",
-    "deleteConfirm": "删除我的账户",
-    "deleteCancel": "取消",
-    "dangerZone": "危险操作"
-  },
   "admin": {
     "title": "管理后台",
     "menuLabel": "管理",
@@ -724,7 +638,9 @@
     "messages": {
       "quotaUpdated": "{{name}} 的配额已更新。",
       "loadError": "我们无法加载管理后台数据，请稍后重试。",
-      "unknownError": "出现了一些问题，请稍后重试。"
+      "unknownError": "出现了一些问题，请稍后重试。",
+      "invalidQuota": "请输入非负整数",
+      "statsDegraded": "部分管理统计暂时不可用。显示为“不可用”的数字是降级结果，并不代表为零。"
     },
     "values": {
       "roles": {
@@ -740,7 +656,8 @@
         "google": "Google",
         "linuxdo": "LinuxDo",
         "supabase": "邮箱"
-      }
+      },
+      "unavailable": "不可用"
     },
     "col": {
       "user": "用户",
