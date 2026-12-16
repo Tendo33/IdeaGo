@@ -43,3 +43,15 @@ risks were fixed:
   Supabase configuration from the gateway rather than its `settings` argument
   (same object in production).
 - Result: backend 749 passed, coverage 84.1%.
+
+## Batch 3 — Apply logging configuration (T03)
+
+- Bug: `setup_logging` only ran via convenience wrappers nobody called, so
+  production logged at loguru's default DEBUG to stderr and `LOG_LEVEL` /
+  `LOG_FILE` (documented in `.env.example`) had no effect.
+- `ideago.__main__` now calls `setup_logging(settings)` once; it applies the
+  level, the documented file sink (10 MB rotation, 1 week retention) and
+  disables `diagnose`/`backtrace` in production.
+- Deleted the wrappers, lazy-init global, JSON variant, second project-root
+  computation and the forwarding `observability/__init__` barrel.
+- Result: backend 747 passed, coverage 84.1%.

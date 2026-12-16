@@ -7,10 +7,12 @@ import uvicorn
 
 from ideago.api.app import create_app
 from ideago.config.settings import get_settings
+from ideago.observability.log_config import setup_logging
 
 
 def main() -> None:
     settings = get_settings()
+    setup_logging(settings)
     app = create_app()
     uvicorn.run(
         app,

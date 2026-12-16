@@ -3293,9 +3293,12 @@ async def test_health_route_internal_checks_and_main_entrypoint(tmp_path) -> Non
     with (
         patch("ideago.config.settings.get_settings", return_value=main_settings),
         patch("ideago.api.app.create_app", return_value="app"),
+        patch("ideago.observability.log_config.setup_logging") as setup_logging,
         patch("uvicorn.run") as uvicorn_run,
     ):
         runpy.run_module("ideago.__main__", run_name="__main__")
+    # LOG_LEVEL / LOG_FILE only take effect if the entrypoint applies them.
+    setup_logging.assert_called_once_with(main_settings)
     # Proxy headers must be passed through: without them uvicorn discards
     # X-Forwarded-* from a non-loopback proxy and every client IP resolves to
     # the proxy, silently poisoning audit logs and Turnstile risk scoring.

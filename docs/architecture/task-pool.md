@@ -7,13 +7,6 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T03 Logging configuration is never applied
-`observability/log_config.setup_logging` runs only through wrapper functions
-nobody calls, so `settings.log_level`/`log_file` have no effect. Three separate
-project-root computations (`settings.py`, `log_config.py`, `api/app.py`). End
-state: `create_app`/`__main__` call one `setup_logging(settings)`; wrappers and
-the unused JSON variant deleted; one project-root helper.
-
 ### T04 Frontend: runtime config, auth and SSE correctness
 - `lib/supabase/client.ts` builds the client at import time, before
   `main.tsx` awaits `/api/v1/config` (static import chain via `lib/api/core.ts`).
