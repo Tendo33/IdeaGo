@@ -8,6 +8,7 @@ instead of widening the allowlist.
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -239,3 +240,24 @@ def test_log_error_event_codes_match_the_catalog() -> None:
     unused = sorted(set(ERROR_LEVEL_BY_CODE) - set(emitted))
     assert not missing, f"Add these codes to ERROR_LEVEL_BY_CODE: {missing}"
     assert not unused, f"Catalog entries no code emits (delete them): {unused}"
+
+
+# ADR-006: one set of lenient converters for upstream values.
+_COERCION_NAME = re.compile(
+    r"^_?(safe|to|coerce|parse|normalize)_(int|float|str|iso\w*|datetime\w*)$"
+)
+_COERCION_OWNER = "utils/coerce.py"
+
+
+def test_value_coercion_lives_in_utils_coerce() -> None:
+    offenders: list[str] = []
+    for path in _modules():
+        rel = _rel(path)
+        if rel == _COERCION_OWNER:
+            continue
+        for node in ast.parse(path.read_text()).body:
+            if isinstance(node, ast.FunctionDef) and _COERCION_NAME.match(node.name):
+                offenders.append(f"{rel}:{node.lineno} {node.name}")
+    assert not offenders, (
+        f"Use ideago.utils.coerce instead of a private converter: {offenders}"
+    )

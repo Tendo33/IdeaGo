@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 from collections.abc import Hashable
-from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
@@ -17,6 +16,12 @@ from ideago.observability.log_config import get_logger
 from ideago.sources.base import QuerySource
 from ideago.sources.errors import SourceSearchError
 from ideago.sources.query import ResolvedQuery
+from ideago.utils.coerce import (
+    optional_float,
+    optional_int,
+    to_local_iso_date,
+    to_utc_iso,
+)
 
 logger = get_logger(__name__)
 
@@ -89,9 +94,7 @@ class AppStoreSource(QuerySource):
                             "query_family": resolved_query.family,
                             "source_native_score": item.get("averageUserRating"),
                             "engagement_proxy": item.get("userRatingCount"),
-                            "freshness_timestamp": _to_iso_datetime(
-                                item.get("releaseDate")
-                            ),
+                            "freshness_timestamp": to_utc_iso(item.get("releaseDate")),
                             "track_id": item.get("trackId"),
                             "bundle_id": item.get("bundleId"),
                             "seller_name": item.get("sellerName"),
@@ -104,14 +107,16 @@ class AppStoreSource(QuerySource):
                             "version": item.get("version"),
                             "release_date": item.get("releaseDate"),
                             "canonical_track_url": _canonicalize_track_url(track_url),
-                            "rating": _to_float(item.get("averageUserRating")),
-                            "rating_count": _to_int(item.get("userRatingCount")),
-                            "price_numeric": _to_float(item.get("price")),
+                            "rating": optional_float(item.get("averageUserRating")),
+                            "rating_count": optional_int(item.get("userRatingCount")),
+                            "price_numeric": optional_float(item.get("price")),
                             "price_label": _to_price_label(
                                 item.get("formattedPrice"),
                                 item.get("price"),
                             ),
-                            "release_date_iso": _to_iso_date(item.get("releaseDate")),
+                            "release_date_iso": to_local_iso_date(
+                                item.get("releaseDate")
+                            ),
                         },
                     )
                 )
@@ -154,63 +159,10 @@ def _canonicalize_track_url(url: str) -> str:
     return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, "", ""))
 
 
-def _to_float(value: object) -> float | None:
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, int | float):
-        return float(value)
-    if isinstance(value, str):
-        try:
-            return float(value)
-        except ValueError:
-            return None
-    return None
-
-
-def _to_int(value: object) -> int | None:
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, int):
-        return value
-    if isinstance(value, float):
-        return int(value)
-    if isinstance(value, str):
-        try:
-            return int(value)
-        except ValueError:
-            return None
-    return None
-
-
 def _to_price_label(formatted_price: object, price: object) -> str | None:
     if isinstance(formatted_price, str) and formatted_price.strip():
         return formatted_price
-    numeric_price = _to_float(price)
+    numeric_price = optional_float(price)
     if numeric_price is None:
         return None
     return str(numeric_price)
-
-
-def _to_iso_date(value: object) -> str | None:
-    if not isinstance(value, str) or not value.strip():
-        return None
-    raw = value.strip()
-    try:
-        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return parsed.date().isoformat()
-
-
-def _to_iso_datetime(value: object) -> str | None:
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    else:
-        parsed = parsed.astimezone(timezone.utc)
-    return parsed.strftime("%Y-%m-%dT%H:%M:%SZ")

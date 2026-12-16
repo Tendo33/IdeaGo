@@ -9,13 +9,11 @@ import pytest
 from ideago.models.research import OpportunityScoreBreakdown, Platform, RawResult
 from ideago.pipeline.pre_filter import (
     _freshness_signal,
-    _parse_iso8601,
     _quality_score,
-    _safe_float,
-    _safe_int,
     build_opportunity_score_breakdown,
     filter_raw_results,
 )
+from ideago.utils.coerce import parse_utc_datetime
 
 # The freshness component is f(raw_data["freshness_timestamp"], RawResult.fetched_at).
 # RawResult.fetched_at defaults to wall-clock now(), so leaving it unset makes every
@@ -292,13 +290,13 @@ class TestFreshnessSignal:
         assert ancient < unknown < recent
 
     def test_naive_timestamp_is_treated_as_utc(self) -> None:
-        assert _parse_iso8601("2026-05-19T00:00:00") == _FIXED_FETCHED_AT
+        assert parse_utc_datetime("2026-05-19T00:00:00") == _FIXED_FETCHED_AT
 
     def test_zulu_suffix_is_parsed(self) -> None:
-        assert _parse_iso8601("2026-05-19T00:00:00Z") == _FIXED_FETCHED_AT
+        assert parse_utc_datetime("2026-05-19T00:00:00Z") == _FIXED_FETCHED_AT
 
     def test_offset_timestamp_is_normalized_to_utc(self) -> None:
-        assert _parse_iso8601("2026-05-19T08:00:00+08:00") == _FIXED_FETCHED_AT
+        assert parse_utc_datetime("2026-05-19T08:00:00+08:00") == _FIXED_FETCHED_AT
 
     def test_fetched_at_in_other_timezone_is_normalized(self) -> None:
         """The anchor is normalized to UTC before the age subtraction."""
@@ -364,33 +362,3 @@ class TestPlannerFamilyAliases:
 
         assert _canonical_family("pain_discovery") == "pain_discovery"
         assert _canonical_family("something_new") == "something_new"
-
-
-class TestSafeConversions:
-    @pytest.mark.parametrize(
-        ("value", "expected"),
-        [
-            (42, 42),
-            (3.7, 3),
-            ("100", 100),
-            ("bad", 0),
-            (None, 0),
-            (True, 0),
-        ],
-    )
-    def test_safe_int(self, value: object, expected: int) -> None:
-        assert _safe_int(value) == expected
-
-    @pytest.mark.parametrize(
-        ("value", "expected"),
-        [
-            (3.14, 3.14),
-            (7, 7.0),
-            ("2.5", 2.5),
-            ("bad", 0.0),
-            (None, 0.0),
-            (True, 0.0),
-        ],
-    )
-    def test_safe_float(self, value: object, expected: float) -> None:
-        assert _safe_float(value) == pytest.approx(expected)

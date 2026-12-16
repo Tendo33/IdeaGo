@@ -15,6 +15,7 @@ from ideago.observability.log_config import get_logger
 from ideago.sources.base import QuerySource
 from ideago.sources.errors import SourceSearchError
 from ideago.sources.query import ResolvedQuery
+from ideago.utils.coerce import unix_to_utc_iso
 from ideago.utils.text_utils import decode_entities_and_strip_html
 
 logger = get_logger(__name__)
@@ -98,7 +99,9 @@ class HackerNewsSource(QuerySource):
                             "source_native_score": hit.get("points", 0),
                             "engagement_proxy": int(hit.get("points", 0) or 0)
                             + int(hit.get("num_comments", 0) or 0),
-                            "freshness_timestamp": _to_iso8601(hit.get("created_at_i")),
+                            "freshness_timestamp": unix_to_utc_iso(
+                                hit.get("created_at_i")
+                            ),
                             "object_id": object_id,
                             "points": hit.get("points", 0),
                             "num_comments": hit.get("num_comments", 0),
@@ -118,11 +121,3 @@ class HackerNewsSource(QuerySource):
 
     async def close(self) -> None:
         await self._client.aclose()
-
-
-def _to_iso8601(value: object) -> str | None:
-    if isinstance(value, int | float):
-        return datetime.fromtimestamp(float(value), tz=timezone.utc).strftime(
-            "%Y-%m-%dT%H:%M:%SZ"
-        )
-    return None

@@ -122,3 +122,22 @@ resolution; `contracts/` is gone.
 
 **Enforced by** `tests/test_architecture.py::test_packages_only_import_lower_layers`
 (new packages must be ranked; fixed debts must be deleted from the list).
+
+## ADR-006 One set of lenient value converters
+
+**Context.** Seven modules had private `_safe_int`/`_to_int`/`_safe_str`/ISO
+helpers for untrusted upstream JSON that disagreed on edge cases: booleans
+became `0` in some and `1` in others, `"12.7"` parsed in one and failed in the
+rest, one ISO helper existed twice byte for byte, and `inf` crashed `int()`.
+
+**Decision.** `ideago/utils/coerce.py` is the only place for these: booleans
+are never numbers, numeric strings may carry decimals (truncated), non-finite
+numbers are missing, `optional_*` return `None` for missing and `to_*` return
+zero/empty. UTC parsing (`parse_utc_datetime`, `to_utc_iso`,
+`unix_to_utc_iso`) and the App Store's calendar-day `to_local_iso_date` live
+there too. Domain validators (e.g. non-negative quota limits) stay with their
+domain.
+
+**Enforced by** `tests/test_architecture.py::test_value_coercion_lives_in_utils_coerce`
+(private `_safe_/_to_/_parse_/_normalize_` int/float/str/iso/datetime helpers
+elsewhere fail) and the table in `tests/test_coerce.py`.

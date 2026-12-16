@@ -7,10 +7,6 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T12 Value coercion helpers with diverging semantics
-`_safe_int`/`_to_int` x5 disagree on booleans; `_safe_str` x2; ISO parsing x3;
-positive-int coercion x4. Behaviour-sensitive: add characterization tests first.
-
 ### T13 Design system adoption
 38 raw `<button>` vs 25 `<Button>`; missing `link`/`chip` variants; duplicated
 nav bar and route spinner; arbitrary `text-[10px]` sizes.

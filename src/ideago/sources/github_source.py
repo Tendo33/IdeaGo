@@ -15,6 +15,7 @@ from ideago.observability.log_config import get_logger
 from ideago.sources.base import QuerySource
 from ideago.sources.errors import SourceSearchError
 from ideago.sources.query import ResolvedQuery
+from ideago.utils.coerce import to_int, to_utc_iso
 
 logger = get_logger(__name__)
 _DEFAULT_MIN_STARS = 50
@@ -108,7 +109,7 @@ class GitHubSource(QuerySource):
                         "source_native_score": item.get("stargazers_count", 0),
                         "engagement_proxy": int(item.get("stargazers_count", 0) or 0)
                         + int(item.get("forks_count", 0) or 0),
-                        "freshness_timestamp": _normalize_iso8601(
+                        "freshness_timestamp": to_utc_iso(
                             item.get("pushed_at") or item.get("updated_at")
                         ),
                         "stargazers_count": item.get("stargazers_count", 0),
@@ -172,9 +173,7 @@ def _repository_rank(item: dict[str, object], *, query: str) -> tuple[int, int, 
     )
     token_hits = sum(1 for token in query_tokens if token in text_blob)
     freshness_bonus = _freshness_score(item.get("pushed_at") or item.get("updated_at"))
-    popularity = _safe_int(item.get("stargazers_count")) + _safe_int(
-        item.get("forks_count")
-    )
+    popularity = to_int(item.get("stargazers_count")) + to_int(item.get("forks_count"))
     return (exact_hit * 10 + anchor_hits * 6 + token_hits, freshness_bonus, popularity)
 
 
@@ -208,7 +207,7 @@ def _has_direct_anchor_phrase(query: str) -> bool:
 
 
 def _freshness_score(value: object) -> int:
-    normalized = _normalize_iso8601(value)
+    normalized = to_utc_iso(value)
     if not normalized:
         return 0
     try:
@@ -225,51 +224,8 @@ def _freshness_score(value: object) -> int:
     return 0
 
 
-def _safe_int(value: object) -> int:
-    if isinstance(value, bool):
-        return int(value)
-    if isinstance(value, int):
-        return value
-    if isinstance(value, float):
-        return int(value)
-    if isinstance(value, str):
-        try:
-            return int(value.strip() or "0")
-        except ValueError:
-            return 0
-    return 0
-
-
 def _is_non_empty_repository(item: dict[str, object]) -> bool:
     """Filter obvious placeholder repos with no actual repository contents."""
-    raw_size = item.get("size", 0)
-    if isinstance(raw_size, bool):
-        size = int(raw_size)
-    elif isinstance(raw_size, int):
-        size = raw_size
-    elif isinstance(raw_size, float):
-        size = int(raw_size)
-    elif isinstance(raw_size, str):
-        try:
-            size = int(raw_size.strip() or "0")
-        except ValueError:
-            size = 0
-    else:
-        size = 0
-    if size > 0:
+    if to_int(item.get("size", 0)) > 0:
         return True
     return bool(item.get("pushed_at"))
-
-
-def _normalize_iso8601(value: object) -> str | None:
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    else:
-        parsed = parsed.astimezone(timezone.utc)
-    return parsed.strftime("%Y-%m-%dT%H:%M:%SZ")

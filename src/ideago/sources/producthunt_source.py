@@ -15,6 +15,7 @@ from ideago.sources.base import QuerySource
 from ideago.sources.errors import SourceSearchError
 from ideago.sources.isolation import isolate_query
 from ideago.sources.query import ResolvedQuery, infer_query_family, resolve_queries
+from ideago.utils.coerce import to_int, to_str, to_utc_iso
 
 logger = get_logger(__name__)
 # Product Hunt rate-limits aggressively, and every non-200 was treated alike:
@@ -350,23 +351,23 @@ class ProductHuntSource(QuerySource):
 
         candidates: dict[str, tuple[RawResult, int, int, str]] = {}
         for post in collected_posts:
-            post_url = _safe_str(post.get("url"))
+            post_url = to_str(post.get("url"))
             if not post_url:
                 continue
 
-            name = _safe_str(post.get("name"))
-            tagline = _safe_str(post.get("tagline"))
+            name = to_str(post.get("name"))
+            tagline = to_str(post.get("tagline"))
             text_blob = f"{name} {tagline}".lower()
             score = sum(1 for token in query_tokens if token in text_blob)
             if enforce_token_match and score < 1:
                 continue
 
-            votes_count = _safe_int(post.get("votesCount"))
-            created_at = _safe_str(post.get("createdAt"))
+            votes_count = to_int(post.get("votesCount"))
+            created_at = to_str(post.get("createdAt"))
             matched_query = _select_best_query_provenance(
                 post,
                 slug_origin_queries.get(
-                    _safe_str(post.get("topic_slug")),
+                    to_str(post.get("topic_slug")),
                     resolved_queries,
                 ),
             )
@@ -380,7 +381,7 @@ class ProductHuntSource(QuerySource):
                     "query_family": matched_query.family,
                     "source_native_score": votes_count,
                     "engagement_proxy": votes_count,
-                    "freshness_timestamp": _normalize_iso8601(created_at),
+                    "freshness_timestamp": to_utc_iso(created_at),
                     "post_id": post.get("id"),
                     "votes_count": votes_count,
                     "created_at": created_at,
@@ -435,20 +436,6 @@ def _extract_query_tokens(queries: list[str]) -> set[str]:
     return tokens
 
 
-def _normalize_iso8601(value: object) -> str | None:
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    else:
-        parsed = parsed.astimezone(timezone.utc)
-    return parsed.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
 def _fallback_topic_slugs() -> list[str]:
     return list(_TOPIC_FALLBACK_SLUGS)
 
@@ -475,10 +462,10 @@ def _select_best_query_provenance(
 
 def _build_post_text_blob(post: dict[str, Any]) -> str:
     segments = [
-        _safe_str(post.get("name")),
-        _safe_str(post.get("tagline")),
-        _safe_str(post.get("website")),
-        _safe_str(post.get("topic_slug")),
+        to_str(post.get("name")),
+        to_str(post.get("tagline")),
+        to_str(post.get("website")),
+        to_str(post.get("topic_slug")),
     ]
     return " ".join(segment.lower() for segment in segments if segment)
 
@@ -508,24 +495,3 @@ def _strip_search_qualifiers(query: str) -> str:
         query,
         flags=re.IGNORECASE,
     )
-
-
-def _safe_int(value: Any) -> int:
-    if isinstance(value, bool):
-        return 0
-    if isinstance(value, int):
-        return value
-    if isinstance(value, float):
-        return int(value)
-    if isinstance(value, str):
-        try:
-            return int(value)
-        except ValueError:
-            return 0
-    return 0
-
-
-def _safe_str(value: Any) -> str:
-    if isinstance(value, str):
-        return value
-    return ""

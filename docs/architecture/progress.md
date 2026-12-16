@@ -213,3 +213,14 @@ risks were fixed:
 - Layout: report hooks moved to `features/reports/hooks/`, pure modules
   (`progressModel`, `query`, `competitor`) to `features/reports/model/`.
 - Result: frontend lint/typecheck green, 255 tests passed.
+
+## Batch 14 — Canonical value coercion (T12, ADR-006)
+
+- Characterization table first (`tests/test_coerce.py`, 31 cases), then
+  replaced 15 private converters in pre_filter, nodes_confidence,
+  nodes_extraction and five sources with `ideago.utils.coerce`.
+- Semantics now uniform: `True` is not `1`; `"12.7"` -> 12 everywhere; `inf`
+  no longer raises. Upstream count fields are plain integers, so no observable
+  output changes.
+- Guard: architecture rule against private converters outside `utils/coerce`.
+- Result: backend 770 passed, coverage 85.9%.

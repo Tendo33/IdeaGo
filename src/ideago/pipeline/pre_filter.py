@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from ideago.models.research import OpportunityScoreBreakdown, Platform, RawResult
+from ideago.utils.coerce import parse_utc_datetime, to_float, to_int, to_str
 
 _DEFAULT_MAX_PER_SOURCE = 15
 _DEFAULT_MAX_AGE_DAYS = 0
@@ -140,7 +141,7 @@ def filter_raw_results(
 
 def _is_too_old(result: RawResult, cutoff: datetime) -> bool:
     """Return True when the result has a known timestamp older than *cutoff*."""
-    ts = _parse_iso8601(result.raw_data.get("freshness_timestamp"))
+    ts = parse_utc_datetime(result.raw_data.get("freshness_timestamp"))
     if ts is None:
         return False
     return ts < cutoff
@@ -162,7 +163,7 @@ def build_opportunity_score_breakdown(result: RawResult) -> OpportunityScoreBrea
     if platform == Platform.GOOGLE_TRENDS:
         return OpportunityScoreBreakdown(score=0.5 if has_description else 0.1)
 
-    query_family = _canonical_family(_safe_str(raw.get("query_family")).lower())
+    query_family = _canonical_family(to_str(raw.get("query_family")).lower())
     signal_text = _signal_text(result)
     popularity = _popularity_signal(result)
     engagement = _engagement_signal(raw)
@@ -247,8 +248,8 @@ def _popularity_signal(result: RawResult) -> float:
 
 
 def _score_github(raw: dict, has_description: bool) -> float:
-    stars = _safe_int(raw.get("stargazers_count", 0))
-    forks = _safe_int(raw.get("forks_count", 0))
+    stars = to_int(raw.get("stargazers_count", 0))
+    forks = to_int(raw.get("forks_count", 0))
     star_score = min(1.0, stars / 500)
     fork_score = min(1.0, forks / 100) * 0.2
     desc_bonus = 0.1 if has_description else 0.0
@@ -256,36 +257,36 @@ def _score_github(raw: dict, has_description: bool) -> float:
 
 
 def _score_hackernews(raw: dict) -> float:
-    points = _safe_int(raw.get("points", 0))
-    comments = _safe_int(raw.get("num_comments", 0))
+    points = to_int(raw.get("points", 0))
+    comments = to_int(raw.get("num_comments", 0))
     point_score = min(1.0, points / 200)
     comment_score = min(1.0, comments / 50) * 0.3
     return min(1.0, point_score + comment_score)
 
 
 def _score_appstore(raw: dict) -> float:
-    rating_count = _safe_int(raw.get("user_rating_count") or raw.get("rating_count", 0))
-    rating = _safe_float(raw.get("average_user_rating") or raw.get("rating", 0))
+    rating_count = to_int(raw.get("user_rating_count") or raw.get("rating_count", 0))
+    rating = to_float(raw.get("average_user_rating") or raw.get("rating", 0))
     count_score = min(1.0, rating_count / 5000)
     rating_score = (rating / 5.0) * 0.3 if rating > 0 else 0.0
     return min(1.0, count_score + rating_score)
 
 
 def _score_producthunt(raw: dict) -> float:
-    votes = _safe_int(raw.get("votes_count", 0))
+    votes = to_int(raw.get("votes_count", 0))
     return min(1.0, votes / 300)
 
 
 def _score_reddit(raw: dict) -> float:
-    score = _safe_int(raw.get("score", 0))
-    comments = _safe_int(raw.get("num_comments", 0))
+    score = to_int(raw.get("score", 0))
+    comments = to_int(raw.get("num_comments", 0))
     score_part = min(1.0, score / 200)
     comment_part = min(1.0, comments / 50) * 0.3
     return min(1.0, score_part + comment_part)
 
 
 def _score_tavily(raw: dict, has_description: bool) -> float:
-    score = _safe_float(raw.get("score", 0))
+    score = to_float(raw.get("score", 0))
     desc_bonus = 0.1 if has_description else 0.0
     return min(1.0, score + desc_bonus)
 
@@ -293,10 +294,10 @@ def _score_tavily(raw: dict, has_description: bool) -> float:
 def _signal_text(result: RawResult) -> str:
     raw = result.raw_data
     segments = (
-        _safe_str(raw.get("matched_query")),
-        _safe_str(result.title),
-        _safe_str(result.description),
-        _safe_str(raw.get("snippet")),
+        to_str(raw.get("matched_query")),
+        to_str(result.title),
+        to_str(result.description),
+        to_str(raw.get("snippet")),
     )
     return " ".join(segment.lower() for segment in segments if segment)
 
@@ -329,7 +330,7 @@ def _signal_density_boost(
 
 def _platform_pain_boost(platform: Platform, raw: dict[str, object]) -> float:
     if platform == Platform.APPSTORE:
-        rating = _safe_float(raw.get("average_user_rating") or raw.get("rating"))
+        rating = to_float(raw.get("average_user_rating") or raw.get("rating"))
         if 0 < rating < 3.6:
             return min(0.2, (3.6 - rating) / 3.6)
     return 0.0
@@ -337,27 +338,27 @@ def _platform_pain_boost(platform: Platform, raw: dict[str, object]) -> float:
 
 def _platform_solution_gap_boost(platform: Platform, raw: dict[str, object]) -> float:
     if platform == Platform.REDDIT:
-        comments = _safe_int(raw.get("num_comments", 0))
+        comments = to_int(raw.get("num_comments", 0))
         return min(0.12, comments / 120)
     if platform == Platform.HACKERNEWS:
-        comments = _safe_int(raw.get("num_comments", 0))
+        comments = to_int(raw.get("num_comments", 0))
         return min(0.12, comments / 140)
     return 0.0
 
 
 def _platform_commercial_boost(platform: Platform, raw: dict[str, object]) -> float:
     if platform == Platform.APPSTORE:
-        price = _safe_float(raw.get("price") or raw.get("price_numeric"))
+        price = to_float(raw.get("price") or raw.get("price_numeric"))
         if price > 0:
             return min(0.16, price / 25)
     if platform == Platform.PRODUCT_HUNT:
-        votes = _safe_int(raw.get("votes_count", 0))
+        votes = to_int(raw.get("votes_count", 0))
         return min(0.08, votes / 500)
     return 0.0
 
 
 def _engagement_signal(raw: dict[str, object]) -> float:
-    explicit_proxy = _safe_float(raw.get("engagement_proxy"))
+    explicit_proxy = to_float(raw.get("engagement_proxy"))
     if explicit_proxy > 0:
         if explicit_proxy <= 1.0:
             return explicit_proxy
@@ -365,9 +366,9 @@ def _engagement_signal(raw: dict[str, object]) -> float:
     return min(
         1.0,
         (
-            _safe_int(raw.get("num_comments"))
-            + _safe_int(raw.get("votes_count"))
-            + _safe_int(raw.get("user_rating_count") or raw.get("rating_count"))
+            to_int(raw.get("num_comments"))
+            + to_int(raw.get("votes_count"))
+            + to_int(raw.get("user_rating_count") or raw.get("rating_count"))
         )
         / 500,
     )
@@ -386,7 +387,7 @@ def _freshness_signal(value: object, fetched_at: datetime) -> float:
     Unknown now scores a neutral prior instead: better than confirmed-ancient,
     worse than confirmed-recent.
     """
-    parsed = _parse_iso8601(value)
+    parsed = parse_utc_datetime(value)
     if parsed is None:
         return _UNKNOWN_FRESHNESS
     anchor = fetched_at.astimezone(timezone.utc)
@@ -404,53 +405,5 @@ def _freshness_signal(value: object, fetched_at: datetime) -> float:
     return 0.0
 
 
-def _parse_iso8601(value: object) -> datetime | None:
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    else:
-        parsed = parsed.astimezone(timezone.utc)
-    return parsed
-
-
 def _clamp01(value: float) -> float:
     return max(0.0, min(1.0, value))
-
-
-def _safe_str(value: object) -> str:
-    if isinstance(value, str):
-        return value.strip()
-    return ""
-
-
-def _safe_int(value: object) -> int:
-    if isinstance(value, bool):
-        return 0
-    if isinstance(value, int):
-        return value
-    if isinstance(value, float):
-        return int(value)
-    if isinstance(value, str):
-        try:
-            return int(value)
-        except ValueError:
-            return 0
-    return 0
-
-
-def _safe_float(value: object) -> float:
-    if isinstance(value, bool):
-        return 0.0
-    if isinstance(value, int | float):
-        return float(value)
-    if isinstance(value, str):
-        try:
-            return float(value)
-        except ValueError:
-            return 0.0
-    return 0.0

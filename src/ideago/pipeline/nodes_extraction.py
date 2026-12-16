@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ideago.models.research import Competitor, Platform, RawResult
 from ideago.pipeline.text import localized_text
+from ideago.utils.coerce import to_int
 from ideago.utils.text_utils import decode_entities_and_strip_html
 
 
@@ -20,7 +21,7 @@ def degrade_raw_to_competitors(
     output_language: str = "en",
 ) -> list[Competitor]:
     """Convert raw results to minimal Competitor objects when LLM extraction fails."""
-    from ideago.pipeline.pre_filter import _quality_score, _safe_int
+    from ideago.pipeline.pre_filter import _quality_score
 
     result: list[Competitor] = []
     for raw in raw_results:
@@ -44,7 +45,7 @@ def degrade_raw_to_competitors(
             lang = rd.get("language")
             if lang:
                 features.append(lang)
-            stars = _safe_int(rd.get("stargazers_count", 0))
+            stars = to_int(rd.get("stargazers_count", 0))
             if stars:
                 features.append(
                     localized_text(
@@ -64,7 +65,7 @@ def degrade_raw_to_competitors(
             subreddit = rd.get("subreddit")
             if subreddit:
                 features.append(f"r/{subreddit}")
-            score = _safe_int(rd.get("score", 0))
+            score = to_int(rd.get("score", 0))
             if score:
                 features.append(
                     localized_text(
@@ -73,7 +74,7 @@ def degrade_raw_to_competitors(
                         f"{score} upvotes",
                     )
                 )
-            comments = _safe_int(rd.get("num_comments", 0))
+            comments = to_int(rd.get("num_comments", 0))
             if comments:
                 features.append(
                     localized_text(

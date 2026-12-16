@@ -9,7 +9,6 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Hashable
-from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -19,6 +18,7 @@ from ideago.observability.log_config import get_logger
 from ideago.sources.base import QuerySource
 from ideago.sources.errors import SourceSearchError
 from ideago.sources.query import ResolvedQuery, resolve_queries
+from ideago.utils.coerce import to_int, unix_to_utc_iso
 from ideago.utils.text_utils import decode_entities_and_strip_html
 
 logger = get_logger(__name__)
@@ -30,40 +30,6 @@ _INTER_REQUEST_DELAY = 1.0
 _PUBLIC_INTER_REQUEST_DELAY = 1.5
 _PUBLIC_SEARCH_LIMIT_CAP = 10
 _PUBLIC_SEARCH_URL = "https://www.reddit.com/search.json"
-
-
-def _to_int(value: object) -> int:
-    if isinstance(value, bool):
-        return int(value)
-    if isinstance(value, int | float):
-        return int(value)
-    if isinstance(value, str) and value.strip():
-        try:
-            return int(float(value))
-        except ValueError:
-            return 0
-    return 0
-
-
-def _to_iso_datetime_from_unix(value: object) -> str | None:
-    if isinstance(value, bool):
-        return None
-    timestamp: float | None
-    if isinstance(value, int | float):
-        timestamp = float(value)
-    elif isinstance(value, str) and value.strip():
-        try:
-            timestamp = float(value.strip())
-        except ValueError:
-            return None
-    else:
-        return None
-    try:
-        return datetime.fromtimestamp(timestamp, tz=timezone.utc).strftime(
-            "%Y-%m-%dT%H:%M:%SZ"
-        )
-    except (OverflowError, OSError, ValueError):
-        return None
 
 
 def _max_age_days_to_reddit_t(max_age_days: int) -> str:
@@ -190,8 +156,8 @@ class RedditSource(QuerySource):
                 "matched_query": resolved_query.text,
                 "query_family": resolved_query.family,
                 "source_native_score": score,
-                "engagement_proxy": _to_int(score) + _to_int(num_comments),
-                "freshness_timestamp": _to_iso_datetime_from_unix(created_utc),
+                "engagement_proxy": to_int(score) + to_int(num_comments),
+                "freshness_timestamp": unix_to_utc_iso(created_utc),
                 "post_id": post_id,
                 "subreddit": str(post.get("subreddit", "") or ""),
                 "score": score,

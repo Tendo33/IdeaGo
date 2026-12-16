@@ -15,6 +15,7 @@ from ideago.models.research import (
     SourceStatus,
 )
 from ideago.pipeline.text import localized_text
+from ideago.utils.coerce import parse_utc_datetime
 
 
 def build_confidence_metrics(
@@ -213,7 +214,7 @@ def score_freshness_hint(
     if not normalized_hint:
         return 0.0, "unknown"
 
-    parsed_timestamp = _parse_iso_datetime(normalized_hint)
+    parsed_timestamp = parse_utc_datetime(normalized_hint)
     if parsed_timestamp is not None:
         age_days = max(0.0, (now - parsed_timestamp).total_seconds() / 86400.0)
         if age_days <= 30:
@@ -412,18 +413,3 @@ def dedupe_evidence_items(evidence_items: list[EvidenceItem]) -> list[EvidenceIt
         seen.add(key)
         deduped.append(item)
     return deduped
-
-
-def _parse_iso_datetime(value: str) -> datetime | None:
-    normalized = value.strip()
-    if not normalized:
-        return None
-    if normalized.endswith("Z"):
-        normalized = f"{normalized[:-1]}+00:00"
-    try:
-        parsed = datetime.fromisoformat(normalized)
-    except ValueError:
-        return None
-    if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
