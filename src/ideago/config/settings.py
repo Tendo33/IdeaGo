@@ -37,6 +37,8 @@ from typing import Any
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from ideago.utils.coerce import non_negative_float, positive_int
+
 _DEFAULT_SOURCE_QUERY_CAPS: dict[str, int] = {
     "github": 5,
     "tavily": 5,
@@ -766,7 +768,7 @@ class Settings(BaseSettings):
             key = str(source_name).strip().lower()
             if key not in caps:
                 continue
-            parsed = self._coerce_positive_int(raw_value)
+            parsed = positive_int(raw_value)
             if parsed is None:
                 continue
             caps[key] = parsed
@@ -780,7 +782,7 @@ class Settings(BaseSettings):
             key = str(family_name).strip().lower()
             if key not in weights:
                 continue
-            parsed = self._coerce_non_negative_float(raw_value)
+            parsed = non_negative_float(raw_value)
             if parsed is None:
                 continue
             weights[key] = parsed
@@ -803,9 +805,7 @@ class Settings(BaseSettings):
             family_overrides = self._parse_json_object_setting(
                 raw_profile.get("family_weight_overrides")
             )
-            threshold = self._coerce_non_negative_float(
-                raw_profile.get("family_trim_threshold")
-            )
+            threshold = non_negative_float(raw_profile.get("family_trim_threshold"))
             if threshold is not None:
                 base_profile["family_trim_threshold"] = threshold
 
@@ -815,7 +815,7 @@ class Settings(BaseSettings):
                     role_key = str(role_name).strip().lower()
                     if role_key not in _DEFAULT_ROLE_QUERY_BUDGETS:
                         continue
-                    parsed_budget = self._coerce_positive_int(raw_budget)
+                    parsed_budget = positive_int(raw_budget)
                     if parsed_budget is None:
                         continue
                     base_role_budgets[role_key] = parsed_budget
@@ -827,7 +827,7 @@ class Settings(BaseSettings):
                     family_key = str(family_name).strip().lower()
                     if family_key not in _DEFAULT_QUERY_FAMILY_WEIGHTS:
                         continue
-                    parsed_weight = self._coerce_non_negative_float(raw_weight)
+                    parsed_weight = non_negative_float(raw_weight)
                     if parsed_weight is None:
                         continue
                     base_family_overrides[family_key] = parsed_weight
@@ -850,22 +850,6 @@ class Settings(BaseSettings):
         except json.JSONDecodeError:
             return {}
         return parsed if isinstance(parsed, dict) else {}
-
-    @staticmethod
-    def _coerce_positive_int(raw: Any) -> int | None:
-        try:
-            parsed = int(raw)
-        except (TypeError, ValueError):
-            return None
-        return parsed if parsed > 0 else None
-
-    @staticmethod
-    def _coerce_non_negative_float(raw: Any) -> float | None:
-        try:
-            parsed = float(raw)
-        except (TypeError, ValueError):
-            return None
-        return parsed if parsed >= 0 else None
 
 
 @lru_cache

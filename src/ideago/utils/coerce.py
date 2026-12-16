@@ -51,6 +51,24 @@ def to_str(value: object) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def positive_int(value: object) -> int | None:
+    """``optional_int`` restricted to ``> 0`` (caps, budgets)."""
+    number = optional_int(value)
+    return number if number is not None and number > 0 else None
+
+
+def non_negative_int(value: object) -> int | None:
+    """``optional_int`` restricted to ``>= 0`` (counts)."""
+    number = optional_int(value)
+    return number if number is not None and number >= 0 else None
+
+
+def non_negative_float(value: object) -> float | None:
+    """``optional_float`` restricted to ``>= 0`` (weights, thresholds)."""
+    number = optional_float(value)
+    return number if number is not None and number >= 0 else None
+
+
 def parse_utc_datetime(value: object) -> datetime | None:
     """Parse an ISO-8601 string (``Z`` allowed); naive values are taken as UTC."""
     if not isinstance(value, str) or not value.strip():

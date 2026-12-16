@@ -161,9 +161,9 @@ def test_every_module_is_reachable_from_an_entrypoint() -> None:
 
 # ADR-005: top-level packages form layers; imports only point downwards.
 _LAYER_RANK = {
+    "utils": -1,
     "config": 0,
     "models": 0,
-    "utils": 0,
     "http": 1,
     "observability": 2,
     "billing": 3,
@@ -244,7 +244,7 @@ def test_log_error_event_codes_match_the_catalog() -> None:
 
 # ADR-006: one set of lenient converters for upstream values.
 _COERCION_NAME = re.compile(
-    r"^_?(safe|to|coerce|parse|normalize)_(int|float|str|iso\w*|datetime\w*)$"
+    r"^_?(safe|to|coerce|parse|normalize)_(\w+_)?(int|float|str|iso\w*|datetime\w*)$"
 )
 _COERCION_OWNER = "utils/coerce.py"
 
@@ -255,7 +255,7 @@ def test_value_coercion_lives_in_utils_coerce() -> None:
         rel = _rel(path)
         if rel == _COERCION_OWNER:
             continue
-        for node in ast.parse(path.read_text()).body:
+        for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.FunctionDef) and _COERCION_NAME.match(node.name):
                 offenders.append(f"{rel}:{node.lineno} {node.name}")
     assert not offenders, (

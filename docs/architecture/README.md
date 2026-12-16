@@ -36,7 +36,7 @@ The package-level ranks are spelled out in ADR-005 and enforced by
 no known violations.
 
 Actual package imports (absolute `ideago.*` imports, generated at batch 30;
-`config`, `models` and `utils` import no other package):
+`utils` imports no other package; `config` only `utils`; `models` none):
 
 ```text
 api           -> auth, billing, cache, config, http, llm, models, notifications,

@@ -22,6 +22,7 @@ from openai import APIStatusError, APITimeoutError, RateLimitError
 from pydantic import SecretStr
 
 from ideago.observability.log_config import get_logger
+from ideago.utils.coerce import non_negative_int
 
 logger = get_logger(__name__)
 
@@ -274,19 +275,16 @@ def _merge_call_metadata(
     current: dict[str, Any], incoming: dict[str, Any]
 ) -> dict[str, Any]:
     merged = _empty_call_metadata()
-    merged["llm_calls"] = _safe_non_negative_int(
-        current.get("llm_calls")
-    ) + _safe_non_negative_int(incoming.get("llm_calls"))
+    for key in (
+        "llm_calls",
+        "endpoint_failovers",
+        "tokens_prompt",
+        "tokens_completion",
+    ):
+        merged[key] = (non_negative_int(current.get(key)) or 0) + (
+            non_negative_int(incoming.get(key)) or 0
+        )
     merged["llm_retries"] = max(0, merged["llm_calls"] - 1)
-    merged["endpoint_failovers"] = _safe_non_negative_int(
-        current.get("endpoint_failovers")
-    ) + _safe_non_negative_int(incoming.get("endpoint_failovers"))
-    merged["tokens_prompt"] = _safe_non_negative_int(
-        current.get("tokens_prompt")
-    ) + _safe_non_negative_int(incoming.get("tokens_prompt"))
-    merged["tokens_completion"] = _safe_non_negative_int(
-        current.get("tokens_completion")
-    ) + _safe_non_negative_int(incoming.get("tokens_completion"))
     merged["fallback_used"] = bool(current.get("fallback_used", False)) or bool(
         incoming.get("fallback_used", False)
     )
@@ -316,23 +314,6 @@ def _merge_call_metadata(
     current_parse_strategy = str(current.get("json_parse_strategy", "") or "").strip()
     merged["json_parse_strategy"] = incoming_parse_strategy or current_parse_strategy
     return merged
-
-
-def _safe_non_negative_int(value: object) -> int:
-    if isinstance(value, bool):
-        return int(value)
-    if isinstance(value, int):
-        return max(0, value)
-    if isinstance(value, float):
-        if value != value:  # NaN
-            return 0
-        return max(0, int(value))
-    if isinstance(value, str):
-        try:
-            return max(0, int(value.strip() or "0"))
-        except ValueError:
-            return 0
-    return 0
 
 
 def _build_ordered_endpoint_indexes(endpoint_count: int, start_index: int) -> list[int]:

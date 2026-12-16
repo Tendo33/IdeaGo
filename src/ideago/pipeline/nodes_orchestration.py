@@ -11,6 +11,7 @@ from ideago.pipeline.query_builder import (
     build_query_families,
 )
 from ideago.sources.query import infer_query_family
+from ideago.utils.coerce import non_negative_float, positive_int
 
 logger = get_logger(__name__)
 
@@ -60,10 +61,7 @@ def build_orchestrated_queries(
     role_cap = _resolve_role_budget(profile, source_role)
     effective_cap = max(1, min(source_cap, role_cap))
     family_weights = _merge_family_weights(family_default_weights, profile)
-    trim_threshold = _safe_non_negative_float(
-        profile.get("family_trim_threshold"),
-        fallback=0.0,
-    )
+    trim_threshold = non_negative_float(profile.get("family_trim_threshold")) or 0.0
     trimmed_families = _trim_query_families(
         families=families,
         family_weights=family_weights,
@@ -120,10 +118,10 @@ def _resolve_role_budget(profile: dict[str, object], source_role: str) -> int:
     role_budgets = profile.get("role_query_budgets", {})
     if not isinstance(role_budgets, dict):
         return _DEFAULT_ROLE_QUERY_BUDGET
-    role_cap = _safe_positive_int(role_budgets.get(source_role))
+    role_cap = positive_int(role_budgets.get(source_role))
     if role_cap is not None:
         return role_cap
-    general_cap = _safe_positive_int(role_budgets.get("general"))
+    general_cap = positive_int(role_budgets.get("general"))
     if general_cap is not None:
         return general_cap
     return _DEFAULT_ROLE_QUERY_BUDGET
@@ -133,10 +131,10 @@ def _merge_family_weights(
     family_default_weights: dict[str, float],
     profile: dict[str, object],
 ) -> dict[str, float]:
-    merged: dict[str, float] = {
-        key: _safe_non_negative_float(value, fallback=_DEFAULT_QUERY_FAMILY_WEIGHT)
-        for key, value in family_default_weights.items()
-    }
+    merged: dict[str, float] = {}
+    for key, value in family_default_weights.items():
+        weight = non_negative_float(value)
+        merged[key] = _DEFAULT_QUERY_FAMILY_WEIGHT if weight is None else weight
     raw_overrides = profile.get("family_weight_overrides", {})
     if not isinstance(raw_overrides, dict):
         return merged
@@ -144,10 +142,9 @@ def _merge_family_weights(
         family_key = str(family_name).strip().lower()
         if family_key not in merged:
             continue
-        merged[family_key] = _safe_non_negative_float(
-            raw_weight,
-            fallback=merged[family_key],
-        )
+        weight = non_negative_float(raw_weight)
+        if weight is not None:
+            merged[family_key] = weight
     return merged
 
 
@@ -245,43 +242,3 @@ def _normalize_query_object(value: str) -> str:
     if isinstance(query_family, str) and query_family:
         return QueryString(normalized, query_family=query_family)
     return normalized
-
-
-def _safe_positive_int(value: object) -> int | None:
-    if isinstance(value, bool):
-        return 1 if value else None
-    if isinstance(value, int):
-        parsed = value
-    elif isinstance(value, float):
-        parsed = int(value)
-    elif isinstance(value, str):
-        stripped = value.strip()
-        if not stripped:
-            return None
-        try:
-            parsed = int(stripped)
-        except ValueError:
-            return None
-    else:
-        return None
-    if parsed <= 0:
-        return None
-    return parsed
-
-
-def _safe_non_negative_float(value: object, *, fallback: float) -> float:
-    if isinstance(value, int | float):
-        parsed = float(value)
-    elif isinstance(value, str):
-        stripped = value.strip()
-        if not stripped:
-            return fallback
-        try:
-            parsed = float(stripped)
-        except ValueError:
-            return fallback
-    else:
-        return fallback
-    if parsed < 0:
-        return fallback
-    return parsed

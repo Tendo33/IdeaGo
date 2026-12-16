@@ -112,7 +112,7 @@ tests: `lib/supabase/client.test.ts`, `lib/api/__tests__/useSSE.auth.test.tsx`.
 package graph had no stated direction, so nothing stopped new ones.
 
 **Decision.** Top-level packages have a rank and import only lower ranks:
-`config`/`models`/`utils` (0) < `http` (1) < `observability` (2) <
+`utils` (-1, since batch 35) < `config`/`models` (0) < `http` (1) < `observability` (2) <
 `billing`/`cache`/`llm`/`notifications` (3) < `auth`/`sources` (4)
 < `pipeline` (5) < `api` (6) < `__main__` (7). Errors raised by upstream-calling
 modules live in `ideago.http.errors`; `api/errors.py` keeps only HTTP-facing
@@ -135,12 +135,16 @@ are never numbers, numeric strings may carry decimals (truncated), non-finite
 numbers are missing, `optional_*` return `None` for missing and `to_*` return
 zero/empty. UTC parsing (`parse_utc_datetime`, `to_utc_iso`,
 `unix_to_utc_iso`) and the App Store's calendar-day `to_local_iso_date` live
-there too. Domain validators (e.g. non-negative quota limits) stay with their
-domain.
+there too, as do the bounded forms `positive_int`, `non_negative_int` and
+`non_negative_float` (caps, counts, weights; added in batch 35 when settings,
+the LLM metadata merge, the orchestration node and the admin stats route each
+had their own, two of them counting `True` as 1). `utils` sits below `config`
+(ADR-005) so settings can use them.
 
 **Enforced by** `tests/test_architecture.py::test_value_coercion_lives_in_utils_coerce`
-(private `_safe_/_to_/_parse_/_normalize_` int/float/str/iso/datetime helpers
-elsewhere fail) and the table in `tests/test_coerce.py`.
+(private `_safe_/_to_/_coerce_/_parse_/_normalize_` int/float/str/iso/datetime
+helpers elsewhere fail, including qualified names such as `_safe_positive_int`
+and methods) and the tables in `tests/test_coerce.py`.
 
 ## ADR-007 Upstream outages are one error, mapped once
 

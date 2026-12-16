@@ -7,9 +7,12 @@ from datetime import datetime, timezone
 import pytest
 
 from ideago.utils.coerce import (
+    non_negative_float,
+    non_negative_int,
     optional_float,
     optional_int,
     parse_utc_datetime,
+    positive_int,
     to_float,
     to_int,
     to_local_iso_date,
@@ -97,3 +100,29 @@ def test_to_local_iso_date_keeps_the_written_calendar_day() -> None:
     assert to_local_iso_date("2024-01-01T23:00:00-05:00") == "2024-01-01"
     assert to_local_iso_date("2024-01-01T23:00:00Z") == "2024-01-01"
     assert to_local_iso_date("garbage") is None
+
+
+@pytest.mark.parametrize(
+    ("value", "positive", "non_negative"),
+    [
+        (3, 3, 3),
+        ("3.7", 3, 3),
+        (0, None, 0),
+        (-1, None, None),
+        (True, None, None),
+        ("bad", None, None),
+    ],
+)
+def test_bounded_ints(
+    value: object, positive: int | None, non_negative: int | None
+) -> None:
+    assert positive_int(value) == positive
+    assert non_negative_int(value) == non_negative
+
+
+def test_non_negative_float() -> None:
+    assert non_negative_float("0.5") == 0.5
+    assert non_negative_float(0) == 0.0
+    assert non_negative_float(-0.1) is None
+    assert non_negative_float(float("inf")) is None
+    assert non_negative_float(False) is None

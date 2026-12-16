@@ -22,7 +22,6 @@ from ideago.llm.chat_model import (
     _next_start_endpoint_index,
     _parse_fallback_endpoints,
     _parse_json_response_content,
-    _safe_non_negative_int,
 )
 from ideago.llm.prompt_loader import load_prompt
 from ideago.models.research import (
@@ -387,17 +386,11 @@ def test_chat_model_helpers_cover_metadata_and_parsing_paths() -> None:
     assert merged["llm_retries"] == 2
     assert merged["endpoint_failovers"] == 3
     assert merged["tokens_prompt"] == 7
-    assert merged["tokens_completion"] == 6
+    assert merged["tokens_completion"] == 5  # True is not a count (ADR-006)
     assert merged["fallback_used"] is True
     assert merged["endpoints_tried"] == ["primary", "fallback-1"]
     assert merged["endpoint_used"] == "fallback-1"
     assert merged["last_error_class"] == "timeout_error"
-
-    assert _safe_non_negative_int(True) == 1
-    assert _safe_non_negative_int(-4) == 0
-    assert _safe_non_negative_int(3.7) == 3
-    assert _safe_non_negative_int(" 5 ") == 5
-    assert _safe_non_negative_int("bad") == 0
 
     assert _build_ordered_endpoint_indexes(3, 1) == [1, 2, 0]
     assert _build_ordered_endpoint_indexes(0, 1) == []

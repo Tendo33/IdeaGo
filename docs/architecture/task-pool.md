@@ -36,6 +36,10 @@ same layer. Unifying changes planner output and settings defaults.
 ### D03 Settings restructuring (env contract)
 `config/settings.py` is 914 lines / ~78 fields. Nesting into sub-models changes
 how operators set env vars unless aliases are kept. Needs a deployment call.
+Same area: orchestration profiles are validated twice (settings
+`get_orchestration_profiles` and again in `pipeline/nodes_orchestration`)
+because settings hands out `dict[str, Any]`. A typed profile model removes
+the second pass; do it with D02/D03 since it reshapes the planner input.
 
 ### D04 Auth profile failure convention (contract)
 `get_profile`/`update_profile` return `{"error": "..."}` strings that three

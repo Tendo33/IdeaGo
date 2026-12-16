@@ -15,6 +15,7 @@ from ideago.http import supabase
 from ideago.observability.audit import log_audit_event
 from ideago.observability.log_config import get_logger
 from ideago.observability.metrics import metrics as app_metrics
+from ideago.utils.coerce import non_negative_int
 
 logger = get_logger(__name__)
 
@@ -45,17 +46,14 @@ def _empty_admin_stats() -> AdminStatsResponse:
     )
 
 
-def _coerce_nullable_int(value: object) -> int | None:
-    return value if isinstance(value, int) and value >= 0 else None
-
-
 def _normalize_plan_breakdown(value: object) -> dict[str, int]:
     if not isinstance(value, dict):
         return {}
     plan_breakdown: dict[str, int] = {}
     for plan, count in value.items():
-        if isinstance(plan, str) and isinstance(count, int) and count >= 0:
-            plan_breakdown[plan] = count
+        parsed = non_negative_int(count)
+        if isinstance(plan, str) and parsed is not None:
+            plan_breakdown[plan] = parsed
     return plan_breakdown
 
 
@@ -63,9 +61,9 @@ def _parse_admin_stats_summary(payload: object) -> AdminStatsResponse:
     if not isinstance(payload, dict):
         raise ValueError("Admin stats summary payload must be an object")
     return AdminStatsResponse(
-        total_users=_coerce_nullable_int(payload.get("total_users")),
-        total_reports=_coerce_nullable_int(payload.get("total_reports")),
-        active_processing=_coerce_nullable_int(payload.get("active_processing")),
+        total_users=non_negative_int(payload.get("total_users")),
+        total_reports=non_negative_int(payload.get("total_reports")),
+        active_processing=non_negative_int(payload.get("active_processing")),
         plan_breakdown=_normalize_plan_breakdown(payload.get("plan_breakdown")),
     )
 

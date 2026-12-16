@@ -558,3 +558,23 @@ the following batches work through them.
   reference, and at useful confidence it reports mostly FastAPI handler
   false positives); deleted with the `vulture` dev dependency.
 - Result: backend 780 passed, mypy clean.
+
+## Batch 35 — Bounded converters, coercion guard gaps (sweep finding 2)
+
+- The ADR-006 guard only matched names like `_safe_int` at module top level,
+  so six qualified copies survived: `settings._coerce_positive_int` /
+  `_coerce_non_negative_float` (static methods), `chat_model._safe_non_negative_int`,
+  `nodes_orchestration._safe_positive_int` / `_safe_non_negative_float`, and
+  `admin._coerce_nullable_int`. Two of them counted `True` as 1, against
+  ADR-006.
+- `utils/coerce.py` gained `positive_int`, `non_negative_int` and
+  `non_negative_float`; all six copies are gone. Edge semantics now follow
+  ADR-006 everywhere: booleans are not numbers, `"12.7"` truncates, `inf` is
+  missing. Only malformed config/metadata values are affected.
+- `utils` moved below `config` in the ADR-005 ranks so settings can import
+  it (`utils` imports nothing).
+- The guard now matches qualified names (`_safe_<qualifier>_int`) and walks
+  class bodies.
+- Settings and the orchestration node still validate the same profiles
+  twice; recorded under D03 because the fix is a typed profile model.
+- Result: backend 787 passed, mypy clean.
