@@ -51,7 +51,11 @@ def setup_logging(settings: Settings) -> None:
             )
         except OSError as exc:
             # Read-only or foreign-owned filesystems must not stop startup.
-            logger.warning("Log file {} unavailable, stderr only: {}", log_path, exc)
+            # Write directly so LOG_LEVEL cannot hide the degraded logging.
+            print(
+                f"Log file {log_path} unavailable, logging to stderr only: {exc}",
+                file=sys.stderr,
+            )
 
 
 def get_logger(name: str | None = None) -> Any:

@@ -116,3 +116,13 @@ risks were fixed:
   `cache -> api` import. Known debts `sources/contracts -> pipeline` are
   listed for T05. (The error-code catalog half of T08 shipped as ADR-003.)
 - Result: backend 749 passed, coverage 84.3%.
+
+## Review of batches 5–6
+
+- Independent review: no regressions; the removed pipeline paths were pure
+  pass-through or dead fallbacks; `useSSE` reconnect frequency unchanged.
+- Fixed: `Extractor` kept every `ExtractionOutput` in a per-task dict that
+  nothing popped (unbounded growth in long-running workers) plus a "latest"
+  snapshot; both deleted — `extract_structured` already returns the output.
+- Fixed: the log-file fallback notice is printed to stderr so `LOG_LEVEL=ERROR`
+  cannot hide degraded logging.

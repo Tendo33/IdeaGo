@@ -579,10 +579,8 @@ async def test_extractor_extract_preserves_legacy_competitor_return_with_typed_s
             new=AsyncMock(return_value=(payload, {"llm_calls": 1})),
         ),
     ):
-        competitors = (
-            await extractor.extract_structured(raw_results, MOCK_INTENT)
-        ).competitors
-        structured = extractor.pop_structured_output_for_current_task()
+        structured = await extractor.extract_structured(raw_results, MOCK_INTENT)
+    competitors = structured.competitors
 
     assert len(competitors) == 1
     assert competitors[0].name == "Tool X"

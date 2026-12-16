@@ -51,8 +51,6 @@ class Extractor:
     def __init__(self, llm: ChatModelClient) -> None:
         self._llm = llm
         self._llm_metrics_by_task: dict[int, dict[str, Any]] = {}
-        self._structured_output_by_task: dict[int, ExtractionOutput] = {}
-        self._latest_structured_output = ExtractionOutput()
 
     async def extract_structured(
         self,
@@ -100,7 +98,6 @@ class Extractor:
                 allowed_urls=allowed_urls,
                 output_language=intent.output_language,
             )
-            self._store_structured_output_for_current_task(structured)
             logger.debug(
                 (
                     "Extractor LLM response for {}: raw_competitors={}, "
@@ -132,26 +129,6 @@ class Extractor:
         if task is None:
             return
         self._llm_metrics_by_task[id(task)] = metrics
-
-    def pop_structured_output_for_current_task(self) -> ExtractionOutput:
-        task = asyncio.current_task()
-        if task is None:
-            return ExtractionOutput()
-        return self._structured_output_by_task.pop(id(task), ExtractionOutput())
-
-    def _store_structured_output_for_current_task(
-        self,
-        output: ExtractionOutput,
-    ) -> None:
-        task = asyncio.current_task()
-        self._latest_structured_output = output
-        if task is None:
-            return
-        self._structured_output_by_task[id(task)] = output
-
-    def get_last_structured_output(self) -> ExtractionOutput:
-        """Return latest typed extraction output snapshot."""
-        return self._latest_structured_output
 
     def _parse_structured_output(
         self,
