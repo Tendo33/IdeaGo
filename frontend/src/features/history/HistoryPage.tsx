@@ -16,6 +16,7 @@ import { useReportsList } from '@/features/history/useReportsList'
 import { clearHistoryCache } from '@/features/history/historyCache'
 
 import { useDocumentTitle } from '@/lib/utils/useDocumentTitle'
+import { useSearchPaging } from '@/lib/utils/useSearchPaging'
 
 const PAGE_SIZE = 20
 
@@ -71,13 +72,17 @@ export function HistoryPage() {
   const language = i18n.resolvedLanguage ?? i18n.language
   const currentUserId = user?.id ?? ''
   useDocumentTitle(t('history.title'))
-  const [searchQuery, setSearchQuery] = useState('')
-  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const {
+    searchInput: searchQuery,
+    setSearchInput: setSearchQuery,
+    query: debouncedQuery,
+    pageIndex,
+    setPageIndex,
+  } = useSearchPaging()
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set())
   const [reportToDelete, setReportToDelete] = useState<string | null>(null)
   const titleId = useId()
   const descriptionId = useId()
-  const [pageIndex, setPageIndex] = useState(0)
   const hasLoadedOnce = useRef(false)
   const hasActiveSearch = searchQuery.trim().length > 0 || debouncedQuery.length > 0
   const {
@@ -102,22 +107,11 @@ export function HistoryPage() {
   const showSearchInput = !isFirstLoad || hasActiveSearch
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(searchQuery.trim())
-    }, 300)
-    return () => window.clearTimeout(timer)
-  }, [searchQuery])
-
-  useEffect(() => {
-    setPageIndex(0)
-  }, [debouncedQuery])
-
-  useEffect(() => {
     if (loading || error || reports.length > 0 || pageIndex === 0 || hasNextPage) {
       return
     }
     setPageIndex(previous => Math.max(0, previous - 1))
-  }, [error, hasNextPage, loading, pageIndex, reports.length])
+  }, [error, hasNextPage, loading, pageIndex, reports.length, setPageIndex])
 
   const handleDeleteClick = (id: string, e: React.MouseEvent) => {
     e.stopPropagation()

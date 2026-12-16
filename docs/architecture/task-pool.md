@@ -8,10 +8,12 @@ under "Pending decision" and are not started.
 ## Ready
 
 ### T24 One pager (visible)
-Admin and History each implement debounce + page reset + prev/next, with two
-sets of locale keys (`prevPage/nextPage` vs `history.previous/next`).
-Extracting `useDebouncedValue` + a `Pager` component unifies the visible copy,
-so it belongs with the T13b visual pass.
+The search debounce and page reset are shared since batch 38
+(`lib/utils/useSearchPaging`). What remains is visible: Admin shows
+"n / total" with `history.previous/next` ("Previous"), History shows a
+"Page n" badge with `history.prevPage/nextPage` ("Previous page"), with
+different spacing. One `Pager` means choosing one look and one copy, so it
+belongs with the T13b visual pass.
 
 ### T13b Design system adoption (needs visual review)
 38 raw `<button>` vs `<Button>`: most are menu items, chips and toggles with no

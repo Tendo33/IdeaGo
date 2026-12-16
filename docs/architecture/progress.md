@@ -615,3 +615,16 @@ per-file restore fixtures happened to clear it; the batch 33 conftest
 fixture did not. Batch 37: the conftest autouse fixture now resets the
 override as well as the cache, checked by a probe test run after
 `test_settings`.
+
+## Batch 38 — One search-paging hook (T24, non-visual part)
+
+- Admin and History each had the same three pieces: search input state, a
+  300 ms debounce to a trimmed query, and a reset to the first page when the
+  query changes. They now share `lib/utils/useSearchPaging`.
+- The page reset now happens during render (React's "adjust state when a
+  prop changes"), not in an effect, so a new query no longer fetches the old
+  page once before fetching page one.
+- The two pagers render differently on purpose (counter vs. badge, different
+  copy), so merging them stays in T24/T13b as a visual decision.
+- Result: frontend lint/typecheck green, 260 tests passed (two new hook
+  tests: settle + reset, unchanged query keeps the page).

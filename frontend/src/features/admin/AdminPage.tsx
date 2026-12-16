@@ -15,6 +15,7 @@ import {
   type AdminUser,
   type AdminUserQuotaUpdate,
 } from '@/lib/api/client'
+import { useSearchPaging } from '@/lib/utils/useSearchPaging'
 import { formatAppDate } from '@/lib/utils/dateLocale'
 import { safeImageUrl } from '@/lib/utils/safeUrl'
 
@@ -207,25 +208,18 @@ export function AdminPage() {
   const [statsLoading, setStatsLoading] = useState(true)
   const [usersLoading, setUsersLoading] = useState(true)
   const [usersError, setUsersError] = useState('')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [debouncedQuery, setDebouncedQuery] = useState('')
-  const [pageIndex, setPageIndex] = useState(0)
+  const {
+    searchInput: searchQuery,
+    setSearchInput: setSearchQuery,
+    query: debouncedQuery,
+    pageIndex,
+    setPageIndex,
+  } = useSearchPaging()
   const [hasNextPage, setHasNextPage] = useState(false)
   const [total, setTotal] = useState(0)
   const usersAbortRef = useRef<AbortController | null>(null)
   const hasLoadedOnce = useRef(false)
   const PAGE_SIZE = 25
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(searchQuery.trim())
-    }, 300)
-    return () => window.clearTimeout(timer)
-  }, [searchQuery])
-
-  useEffect(() => {
-    setPageIndex(0)
-  }, [debouncedQuery])
 
   const loadStats = useCallback(async () => {
     setStatsLoading(true)
