@@ -26,10 +26,6 @@ _rate_limit_store: dict[str, list[float]] = defaultdict(list)
 _PG_RATE_LIMIT_TIMEOUT_SECONDS = 3.0
 
 
-def get_rate_limit_store() -> dict[str, list[float]]:
-    return _rate_limit_store
-
-
 def clear_rate_limit_state() -> None:
     _rate_limit_store.clear()
 

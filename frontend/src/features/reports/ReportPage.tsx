@@ -6,7 +6,7 @@ import { Alert } from '@/components/ui/Alert'
 import { ReportErrorBanner } from '@/features/reports/components/ReportErrorBanner'
 import { ReportProgressPane } from '@/features/reports/components/ReportProgressPane'
 import { useCompetitorFilters } from '@/features/reports/components/useCompetitorFilters'
-import { useReportViewLifecycle } from '@/features/reports/components/useReportViewLifecycle'
+import { useReportLifecycle } from '@/features/reports/components/useReportLifecycle'
 import { useReportCreateFlow } from '@/features/reports/components/useReportCreateFlow'
 import { useCreateAnalysis } from '@/features/reports/hooks/useCreateAnalysis'
 
@@ -83,7 +83,7 @@ export function ReportPage() {
     retryCurrentQuery,
     retryErrorState,
     cancelCurrentAnalysis,
-  } = useReportViewLifecycle(effectiveId, navigate, { createAnalysis })
+  } = useReportLifecycle(effectiveId, navigate, { createAnalysis })
 
   const handleCancel = useCallback(() => {
     if (isNewAnalysis) {

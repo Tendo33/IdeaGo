@@ -8,7 +8,6 @@ from collections import OrderedDict
 from typing import Any
 
 from ideago.llm.chat_model import ChatModelClient
-from ideago.llm.invoke_helpers import invoke_json_with_optional_meta
 from ideago.llm.prompt_loader import load_prompt
 from ideago.models.research import (
     Intent,
@@ -56,8 +55,7 @@ class QueryPlanner:
                     intent.model_dump(mode="json"), ensure_ascii=False
                 ),
             )
-            data, llm_metrics = await invoke_json_with_optional_meta(
-                llm=self._llm,
+            data, llm_metrics = await self._llm.invoke_json_with_meta(
                 prompt=prompt,
                 system="You are a search strategist. Return only valid JSON.",
             )

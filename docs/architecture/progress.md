@@ -66,3 +66,20 @@ risks were fixed:
   `VITE_SENTRY_DSN` declared.
 - Guards: two ESLint architecture rules; 5 new regression tests.
 - Result: frontend lint/typecheck/build green, 254 tests passed.
+
+## Batch 5 — Remove compatibility shims (T07)
+
+- Deleted aliases kept only for tests: `api/app.py` (`time`,
+  `RequestValidationError`, `ErrorCode`, `_rate_limit_store`),
+  `api/dependencies.py` registry dict aliases, `rate_limit.get_rate_limit_store`.
+- Pipeline: deleted `aggregate_node`, `Aggregator.aggregate`,
+  `_build_aggregator_analyze_kwargs` signature probing, `extract_typed_output`,
+  `Extractor.extract`, `_safe_pop_task_llm_metrics` duck typing and the
+  `llm/invoke_helpers.py` pass-through; every LLM caller now uses
+  `ChatModelClient.invoke_json_with_meta` (`invoke_json`, `_invoke_with_retry`
+  deleted).
+- Frontend: deleted the `useReportViewLifecycle` re-export alias.
+- Kept: `query_builder.build_queries` — a pure function (`build_query_families`
+  + capped flatten) that characterises per-platform query output in tests.
+- Tests now patch the injected LLM instance instead of module attributes.
+- Result: backend 746 passed, coverage 84.3%; frontend typecheck/lint green.

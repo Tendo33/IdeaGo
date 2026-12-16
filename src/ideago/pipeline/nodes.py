@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-import inspect
 import time
 from collections import Counter, deque
-from collections.abc import Callable
 from datetime import datetime, timezone
 from math import ceil
 from typing import Any, cast
@@ -36,7 +34,7 @@ from ideago.pipeline.exceptions import (
     IntentParsingError,
 )
 from ideago.pipeline.extractor import Extractor
-from ideago.pipeline.graph_state import GraphState, merge_graph_state
+from ideago.pipeline.graph_state import GraphState
 from ideago.pipeline.intent_parser import IntentParser
 from ideago.pipeline.merger import merge_competitors
 from ideago.pipeline.nodes_confidence import (
@@ -46,7 +44,6 @@ from ideago.pipeline.nodes_confidence import (
 )
 from ideago.pipeline.nodes_extraction import (
     degrade_raw_to_competitors,
-    extract_typed_output,
     extraction_degraded_message,
     safe_consume_source_diagnostics,
     safe_get_source_query_concurrency,
@@ -281,7 +278,7 @@ class PipelineNodes:
             intent = await self._intent_parser.parse(query)
             llm_usage = _merge_llm_usage(
                 llm_usage,
-                _safe_pop_task_llm_metrics(self._intent_parser),
+                self._intent_parser.pop_llm_metrics_for_current_task(),
             )
         except IntentParsingError:
             logger.exception("Intent parsing failed")
@@ -323,7 +320,7 @@ class PipelineNodes:
         query_plan = await self._query_planner.plan(intent)
         llm_usage = _merge_llm_usage(
             llm_usage,
-            _safe_pop_task_llm_metrics(self._query_planner),
+            self._query_planner.pop_llm_metrics_for_current_task(),
         )
         await _emit(
             self._callback,
@@ -685,7 +682,7 @@ class PipelineNodes:
             try:
                 async with self._llm_semaphore:
                     structured = await asyncio.wait_for(
-                        extract_typed_output(self._extractor, raw_results, intent),
+                        self._extractor.extract_structured(raw_results, intent),
                         timeout=self._extraction_timeout,
                     )
                 logger.info(
@@ -706,7 +703,7 @@ class PipelineNodes:
                     structured.pain_signals,
                     structured.commercial_signals,
                     [*structured.evidence_items, *structured.migration_signals],
-                    _safe_pop_task_llm_metrics(self._extractor),
+                    self._extractor.pop_llm_metrics_for_current_task(),
                 )
             except (ExtractionError, asyncio.TimeoutError) as exc:
                 logger.warning(
@@ -721,7 +718,7 @@ class PipelineNodes:
                     [],
                     [],
                     [],
-                    _safe_pop_task_llm_metrics(self._extractor),
+                    self._extractor.pop_llm_metrics_for_current_task(),
                 )
             except asyncio.CancelledError:
                 raise
@@ -737,7 +734,7 @@ class PipelineNodes:
                     [],
                     [],
                     [],
-                    _safe_pop_task_llm_metrics(self._extractor),
+                    self._extractor.pop_llm_metrics_for_current_task(),
                 )
 
         extraction_tasks = [
@@ -816,24 +813,20 @@ class PipelineNodes:
         agg_started_at = time.monotonic()
         try:
             async with self._llm_semaphore:
-                analyze_kwargs = _build_aggregator_analyze_kwargs(
-                    self._aggregator.analyze,
-                    output_language=output_language,
-                    pain_signals=extracted_pain_signals,
-                    commercial_signals=extracted_commercial_signals,
-                    evidence_items=extracted_evidence_items,
-                )
                 agg_result = await asyncio.wait_for(
                     self._aggregator.analyze(
                         merged,
                         query,
-                        **analyze_kwargs,
+                        output_language=output_language,
+                        pain_signals=extracted_pain_signals,
+                        commercial_signals=extracted_commercial_signals,
+                        evidence_items=extracted_evidence_items,
                     ),
                     timeout=self._aggregation_timeout,
                 )
             llm_usage = _merge_llm_usage(
                 llm_usage,
-                _safe_pop_task_llm_metrics(self._aggregator),
+                self._aggregator.pop_llm_metrics_for_current_task(),
             )
         except (AggregationError, asyncio.TimeoutError) as exc:
             elapsed = time.monotonic() - agg_started_at
@@ -852,7 +845,7 @@ class PipelineNodes:
             )
             llm_usage = _merge_llm_usage(
                 llm_usage,
-                _safe_pop_task_llm_metrics(self._aggregator),
+                self._aggregator.pop_llm_metrics_for_current_task(),
             )
 
         await _emit(
@@ -863,11 +856,6 @@ class PipelineNodes:
             {"count": len(agg_result.competitors)},
         )
         return {"aggregation_result": agg_result, "llm_usage": llm_usage}
-
-    async def aggregate_node(self, state: GraphState) -> GraphState:
-        """Backward-compatible: merge + analyze in one step."""
-        merge_result = await self.merge_node(state)
-        return await self.analyze_node(merge_graph_state(state, merge_result))
 
     async def assemble_report_node(self, state: GraphState) -> GraphState:
         """Assemble final report object from graph state."""
@@ -1090,52 +1078,3 @@ def _merge_llm_usage(current: object, incoming: object) -> dict[str, Any]:
         str(rhs["last_error_class"]) or str(lhs["last_error_class"]) or ""
     )
     return merged
-
-
-def _safe_pop_task_llm_metrics(target: object) -> dict[str, Any]:
-    pop_method = getattr(target, "pop_llm_metrics_for_current_task", None)
-    if not callable(pop_method):
-        return {}
-    payload = pop_method()
-    return payload if isinstance(payload, dict) else {}
-
-
-def _build_aggregator_analyze_kwargs(
-    analyze_method: object,
-    *,
-    output_language: str,
-    pain_signals: list[PainSignal],
-    commercial_signals: list[CommercialSignal],
-    evidence_items: list[EvidenceItem],
-) -> dict[str, Any]:
-    """Build kwargs for aggregator.analyze while preserving backward compatibility."""
-    fallback = {"output_language": output_language}
-    if not callable(analyze_method):
-        return fallback
-    try:
-        signature = inspect.signature(cast(Callable[..., Any], analyze_method))
-    except (TypeError, ValueError):
-        return fallback
-
-    params = signature.parameters
-    supports_kwargs = any(
-        parameter.kind == inspect.Parameter.VAR_KEYWORD for parameter in params.values()
-    )
-    if supports_kwargs:
-        return {
-            "output_language": output_language,
-            "pain_signals": pain_signals,
-            "commercial_signals": commercial_signals,
-            "evidence_items": evidence_items,
-        }
-
-    kwargs: dict[str, Any] = {}
-    if "output_language" in params:
-        kwargs["output_language"] = output_language
-    if "pain_signals" in params:
-        kwargs["pain_signals"] = pain_signals
-    if "commercial_signals" in params:
-        kwargs["commercial_signals"] = commercial_signals
-    if "evidence_items" in params:
-        kwargs["evidence_items"] = evidence_items
-    return kwargs

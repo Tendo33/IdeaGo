@@ -7,19 +7,17 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import time as time_module
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.exceptions import RequestValidationError as FastAPIRequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from ideago import __version__
-from ideago.api.errors import ErrorCode as ApiErrorCode
+from ideago.api.errors import AppError, ErrorCode
 from ideago.api.exception_handlers import register_exception_handlers
 from ideago.api.http_middleware import (
     register_csrf_protection_middleware,
@@ -29,7 +27,6 @@ from ideago.api.http_middleware import (
 from ideago.api.rate_limit import (
     clear_rate_limit_state,
     evict_stale_rate_limit_keys,
-    get_rate_limit_store,
     register_rate_limit_middleware,
 )
 from ideago.api.routes import admin, analyze, auth, billing, config, health, reports
@@ -39,9 +36,6 @@ from ideago.observability.log_config import get_logger
 from ideago.observability.retention import run_retention_jobs
 
 logger = get_logger(__name__)
-time = time_module
-RequestValidationError = FastAPIRequestValidationError
-ErrorCode = ApiErrorCode
 
 _FRONTEND_DIST = (
     Path(__file__).resolve().parent.parent.parent.parent / "frontend" / "dist"
@@ -49,9 +43,6 @@ _FRONTEND_DIST = (
 _FRONTEND_INDEX = _FRONTEND_DIST / "index.html"
 _CLEANUP_INTERVAL_SECONDS = 3600
 _cleanup_task: asyncio.Task[None] | None = None
-
-# Backward-compatible aliases used by tests.
-_rate_limit_store = get_rate_limit_store()
 
 
 def _evict_stale_rate_limit_keys() -> int:
@@ -206,13 +197,7 @@ def _register_spa_fallback(app: FastAPI) -> None:
         dist_root = _FRONTEND_DIST.resolve()
         if requested_path.is_file() and requested_path.is_relative_to(dist_root):
             return FileResponse(path=requested_path)
-        if full_path.startswith("api/"):
-            from ideago.api.errors import AppError, ErrorCode
-
-            raise AppError(404, ErrorCode.NOT_FOUND, "Not Found")
-        if Path(full_path).suffix:
-            from ideago.api.errors import AppError, ErrorCode
-
+        if full_path.startswith("api/") or Path(full_path).suffix:
             raise AppError(404, ErrorCode.NOT_FOUND, "Not Found")
         return FileResponse(path=_FRONTEND_INDEX)
 

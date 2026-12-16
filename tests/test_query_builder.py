@@ -293,8 +293,9 @@ class TestQueryPlanningRewriting:
                 "ideago.pipeline.query_planning.load_prompt",
                 return_value="planner-prompt",
             ),
-            patch(
-                "ideago.pipeline.query_planning.invoke_json_with_optional_meta",
+            patch.object(
+                planner._llm,
+                "invoke_json_with_meta",
                 new=AsyncMock(return_value=(llm_payload, {"llm_calls": 1})),
             ),
         ):
@@ -488,8 +489,9 @@ class TestQueryPlanningRewriting:
                 "ideago.pipeline.query_planning.load_prompt",
                 return_value="planner-prompt",
             ),
-            patch(
-                "ideago.pipeline.query_planning.invoke_json_with_optional_meta",
+            patch.object(
+                planner._llm,
+                "invoke_json_with_meta",
                 new=AsyncMock(return_value=(llm_payload, {"llm_calls": 1})),
             ),
         ):

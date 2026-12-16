@@ -247,8 +247,9 @@ async def test_aggregator_synthesizes_whitespace_and_entry_wedge_from_typed_carr
             "ideago.pipeline.aggregator.load_prompt",
             return_value="aggregator-prompt",
         ) as mock_load_prompt,
-        patch(
-            "ideago.pipeline.aggregator.invoke_json_with_optional_meta",
+        patch.object(
+            aggregator._llm,
+            "invoke_json_with_meta",
             new=AsyncMock(return_value=(payload, {"llm_calls": 1})),
         ) as mock_invoke,
     ):
@@ -286,7 +287,7 @@ async def test_aggregator_synthesizes_whitespace_and_entry_wedge_from_typed_carr
 
 
 @pytest.mark.asyncio
-async def test_aggregator_remains_backward_compatible_without_typed_carriers() -> None:
+async def test_aggregator_analyze_defaults_typed_carriers_to_empty() -> None:
     aggregator = Aggregator(llm=MagicMock())
     payload = {
         "market_summary": "Crowded but still differentiated by workflow specialization.",
@@ -301,12 +302,13 @@ async def test_aggregator_remains_backward_compatible_without_typed_carriers() -
         patch(
             "ideago.pipeline.aggregator.load_prompt", return_value="aggregator-prompt"
         ),
-        patch(
-            "ideago.pipeline.aggregator.invoke_json_with_optional_meta",
+        patch.object(
+            aggregator._llm,
+            "invoke_json_with_meta",
             new=AsyncMock(return_value=(payload, {"llm_calls": 1})),
         ),
     ):
-        result = await aggregator.aggregate(
+        result = await aggregator.analyze(
             [MOCK_COMPETITOR],
             "test idea",
             output_language="en",
@@ -337,8 +339,9 @@ async def test_aggregator_emits_synthesis_observability_metrics() -> None:
             "ideago.pipeline.aggregator.load_prompt",
             return_value="aggregator-prompt",
         ),
-        patch(
-            "ideago.pipeline.aggregator.invoke_json_with_optional_meta",
+        patch.object(
+            aggregator._llm,
+            "invoke_json_with_meta",
             new=AsyncMock(return_value=(payload, {"llm_calls": 1})),
         ),
         patch.object(pipeline_aggregator.logger, "info") as info_log,
@@ -488,8 +491,9 @@ async def test_extractor_structured_output_is_typed_and_filters_unverified_urls(
             "ideago.pipeline.extractor.load_prompt",
             return_value="extractor-prompt",
         ),
-        patch(
-            "ideago.pipeline.extractor.invoke_json_with_optional_meta",
+        patch.object(
+            extractor._llm,
+            "invoke_json_with_meta",
             new=AsyncMock(return_value=(payload, {"llm_calls": 1})),
         ),
     ):
@@ -569,12 +573,15 @@ async def test_extractor_extract_preserves_legacy_competitor_return_with_typed_s
             "ideago.pipeline.extractor.load_prompt",
             return_value="extractor-prompt",
         ),
-        patch(
-            "ideago.pipeline.extractor.invoke_json_with_optional_meta",
+        patch.object(
+            extractor._llm,
+            "invoke_json_with_meta",
             new=AsyncMock(return_value=(payload, {"llm_calls": 1})),
         ),
     ):
-        competitors = await extractor.extract(raw_results, MOCK_INTENT)
+        competitors = (
+            await extractor.extract_structured(raw_results, MOCK_INTENT)
+        ).competitors
         structured = extractor.pop_structured_output_for_current_task()
 
     assert len(competitors) == 1
@@ -664,8 +671,9 @@ async def test_langgraph_engine_extraction_boundary_exposes_typed_rich_output(
 
     with (
         patch("ideago.pipeline.extractor.load_prompt", return_value="extractor-prompt"),
-        patch(
-            "ideago.pipeline.extractor.invoke_json_with_optional_meta",
+        patch.object(
+            extractor._llm,
+            "invoke_json_with_meta",
             new=AsyncMock(return_value=(payload, {"llm_calls": 1})),
         ),
     ):
@@ -755,8 +763,9 @@ async def test_langgraph_engine_extraction_boundary_drops_signals_without_verifi
 
     with (
         patch("ideago.pipeline.extractor.load_prompt", return_value="extractor-prompt"),
-        patch(
-            "ideago.pipeline.extractor.invoke_json_with_optional_meta",
+        patch.object(
+            extractor._llm,
+            "invoke_json_with_meta",
             new=AsyncMock(return_value=(payload, {"llm_calls": 1})),
         ),
     ):

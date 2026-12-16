@@ -129,7 +129,7 @@ async def test_chat_model_client_invoke_json_parses() -> None:
         return_value=(mock_resp, {"llm_calls": 1})
     )
 
-    result = await client.invoke_json("test prompt")
+    result, _ = await client.invoke_json_with_meta("test prompt")
     assert result["name"] == "test"
     assert result["score"] == 0.8
 
@@ -143,7 +143,7 @@ async def test_chat_model_client_invoke_json_invalid_raises() -> None:
     )
 
     with pytest.raises(json.JSONDecodeError):
-        await client.invoke_json("test")
+        await client.invoke_json_with_meta("test")
 
 
 def test_parse_json_response_content_accepts_markdown_block() -> None:
@@ -254,7 +254,7 @@ async def test_chat_model_client_all_endpoints_fail_exposes_error_class() -> Non
     client._fallback_json_models = [fallback_model]
 
     with pytest.raises(AuthError):
-        await client.invoke_json("test prompt")
+        await client.invoke_json_with_meta("test prompt")
 
     assert primary_model.ainvoke.call_count == 1
     assert fallback_model.ainvoke.call_count == 1
@@ -310,7 +310,7 @@ async def test_chat_model_client_json_parse_retry_exhausted_raises() -> None:
     client._fallback_json_models = []
 
     with pytest.raises(json.JSONDecodeError):
-        await client.invoke_json("test prompt")
+        await client.invoke_json_with_meta("test prompt")
 
     assert primary_model.ainvoke.call_count == 2
 
@@ -820,7 +820,7 @@ async def test_extractor_extracts_valid_competitors() -> None:
             platform=Platform.GITHUB,
         )
     ]
-    result = await extractor.extract(raw, _TEST_INTENT)
+    result = (await extractor.extract_structured(raw, _TEST_INTENT)).competitors
     # Only the valid one passes (the invalid one with empty links is filtered)
     assert len(result) == 1
     assert result[0].name == "markdown-clipper"
@@ -867,7 +867,7 @@ async def test_extractor_filters_unverifiable_links() -> None:
             platform=Platform.GITHUB,
         )
     ]
-    result = await extractor.extract(raw, _TEST_INTENT)
+    result = (await extractor.extract_structured(raw, _TEST_INTENT)).competitors
 
     assert len(result) == 1
     assert result[0].name == "MixedLinks"
@@ -908,7 +908,7 @@ async def test_extractor_keeps_verifiable_review_page_competitors() -> None:
         )
     ]
 
-    result = await extractor.extract(raw, _TEST_INTENT)
+    result = (await extractor.extract_structured(raw, _TEST_INTENT)).competitors
 
     assert len(result) == 1
     assert result[0].name == "Ultrahuman - Caffeine Window"
@@ -947,7 +947,7 @@ async def test_extractor_backfills_strengths_and_weaknesses_when_missing() -> No
         )
     ]
 
-    result = await extractor.extract(raw, _TEST_INTENT)
+    result = (await extractor.extract_structured(raw, _TEST_INTENT)).competitors
 
     assert len(result) == 1
     assert result[0].strengths
@@ -966,9 +966,9 @@ async def test_extractor_backfills_strengths_and_weaknesses_when_missing() -> No
 async def test_extractor_empty_input_returns_empty() -> None:
     llm = MagicMock(spec=ChatModelClient)
     extractor = Extractor(llm)
-    result = await extractor.extract([], _TEST_INTENT)
-    assert result == []
-    llm.invoke_json.assert_not_called()
+    result = await extractor.extract_structured([], _TEST_INTENT)
+    assert result.competitors == []
+    llm.invoke_json_with_meta.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -1007,7 +1007,7 @@ async def test_extractor_uses_appstore_prompt_and_meta_payload() -> None:
         output_language="en",
         cache_key="focus-key",
     )
-    await extractor.extract(raw, focus_intent)
+    await extractor.extract_structured(raw, focus_intent)
 
     call_kwargs = llm.invoke_json_with_meta.await_args.kwargs
     prompt = call_kwargs["prompt"]
@@ -1038,7 +1038,7 @@ async def test_extractor_non_appstore_payload_unchanged() -> None:
             raw_data={"stargazers_count": 1200},
         )
     ]
-    await extractor.extract(raw, _TEST_INTENT)
+    await extractor.extract_structured(raw, _TEST_INTENT)
 
     call_kwargs = llm.invoke_json_with_meta.await_args.kwargs
     prompt = call_kwargs["prompt"]
@@ -1156,13 +1156,13 @@ async def test_aggregator_analyzes_without_modifying_competitors() -> None:
 async def test_aggregator_empty_competitors() -> None:
     llm = MagicMock(spec=ChatModelClient)
     agg = Aggregator(llm)
-    result = await agg.aggregate([], "test", output_language="zh")
+    result = await agg.analyze([], "test", output_language="zh")
     assert result.competitors == []
     assert "竞品" in result.market_summary
     assert result.recommendation_type == RecommendationType.CAUTION
     assert "CAUTION" in result.go_no_go
     assert result.uncertainty_notes
-    llm.invoke_json.assert_not_called()
+    llm.invoke_json_with_meta.assert_not_called()
 
 
 @pytest.mark.asyncio

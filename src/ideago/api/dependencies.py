@@ -49,11 +49,6 @@ _report_run_registry = ReportRunRegistry(
 _processing_dedup_registry = ProcessingDedupRegistry(_runtime_state_lock)
 _pipeline_task_registry = PipelineTaskRegistry(_runtime_state_lock)
 
-# Backward-compatible dict aliases used by tests.
-_report_runs = _report_run_registry.runs
-_processing_reports = _processing_dedup_registry.reservations
-_pipeline_tasks = _pipeline_task_registry.tasks
-
 
 class DedupReservationUnavailableError(RuntimeError):
     """Raised when the distributed processing dedup store is unavailable."""

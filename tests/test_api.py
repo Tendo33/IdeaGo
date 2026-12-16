@@ -21,6 +21,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -29,7 +30,7 @@ from ideago.api import app as app_module
 from ideago.api import dependencies as deps
 from ideago.api import rate_limit as rate_limit_module
 from ideago.api.app import create_app
-from ideago.api.errors import AppError, DependencyUnavailableError
+from ideago.api.errors import AppError, DependencyUnavailableError, ErrorCode
 from ideago.api.routes import admin as admin_route
 from ideago.api.routes import analyze as analyze_route
 from ideago.api.routes import auth as auth_route
@@ -102,7 +103,7 @@ def _patch_settings(module: str, settings: object):
 
 @pytest.fixture(autouse=True)
 def reset_runtime_state() -> None:
-    app_module._rate_limit_store.clear()
+    rate_limit_module._rate_limit_store.clear()
     app_metrics.reset()
     auth_deps._clear_jwks_cache()
     session_cache.clear()
@@ -117,7 +118,7 @@ def reset_runtime_state() -> None:
         asyncio.run(deps.shutdown_runtime_state())
     deps._cache = None
     yield
-    app_module._rate_limit_store.clear()
+    rate_limit_module._rate_limit_store.clear()
     app_metrics.reset()
     auth_deps._clear_jwks_cache()
     session_cache.clear()
@@ -174,13 +175,13 @@ async def test_shutdown_runtime_state_cancels_tasks_and_clears_maps() -> None:
 
     task = asyncio.create_task(never_finishes())
     deps.set_pipeline_task("shutdown-report", task)
-    deps._processing_reports["shutdown-query"] = "shutdown-report"
+    deps._processing_dedup_registry.reservations["shutdown-query"] = "shutdown-report"
     deps.get_or_create_report_run("shutdown-report")
 
     await deps.shutdown_runtime_state()
 
-    assert "shutdown-report" not in deps._pipeline_tasks
-    assert "shutdown-query" not in deps._processing_reports
+    assert "shutdown-report" not in deps._pipeline_task_registry.tasks
+    assert "shutdown-query" not in deps._processing_dedup_registry.reservations
     assert deps.get_report_run("shutdown-report") is None
     assert task.cancelled() or task.done()
 
@@ -197,9 +198,9 @@ def test_shutdown_runtime_state_handles_tasks_from_different_event_loop() -> Non
     try:
         asyncio.run(deps.shutdown_runtime_state())
     finally:
-        deps._pipeline_tasks.clear()
-        deps._processing_reports.clear()
-        deps._report_runs.clear()
+        deps._pipeline_task_registry.tasks.clear()
+        deps._processing_dedup_registry.reservations.clear()
+        deps._report_run_registry.runs.clear()
         if not task.done():
             task.cancel()
             foreign_loop.run_until_complete(
@@ -207,7 +208,7 @@ def test_shutdown_runtime_state_handles_tasks_from_different_event_loop() -> Non
             )
         foreign_loop.close()
 
-    assert "foreign-loop-report" not in deps._pipeline_tasks
+    assert "foreign-loop-report" not in deps._pipeline_task_registry.tasks
 
 
 def test_health_endpoint(client) -> None:
@@ -561,7 +562,7 @@ def test_get_report_status_not_found_when_status_has_no_owner(client, tmp_path) 
 def test_get_report_status_processing_from_runtime_map(client, tmp_path) -> None:
     cache = FileCache(str(tmp_path / "cache"), ttl_hours=24)
     report_id = "processing-report"
-    deps._processing_reports["query-hash"] = report_id
+    deps._processing_dedup_registry.reservations["query-hash"] = report_id
     asyncio.run(
         cache.put_status(report_id, "processing", "query text", user_id="test-user-id")
     )
@@ -1731,7 +1732,7 @@ async def test_cancel_analysis_cancels_task_and_marks_status(tmp_path) -> None:
     user_id = "test-cancel-user"
     cache = FileCache(str(tmp_path / "cache"), ttl_hours=24)
     query_hash = hashlib.sha256(query.encode()).hexdigest()[:16]
-    deps._processing_reports[f"{user_id}:{query_hash}"] = report_id
+    deps._processing_dedup_registry.reservations[f"{user_id}:{query_hash}"] = report_id
     await cache.put_status(report_id, "processing", query, user_id=user_id)
 
     class SlowOrchestrator:
@@ -2186,7 +2187,7 @@ def test_app_middlewares_rate_limit_headers_and_spa_fallback_branches(tmp_path) 
             csrf_metrics = app_metrics.snapshot()
             assert csrf_metrics["request_count"] == 1
             assert csrf_metrics["status_codes"][403] == 1
-            app_module._rate_limit_store.clear()
+            rate_limit_module._rate_limit_store.clear()
             app_metrics.reset()
 
             first = local_client.post(
@@ -2224,7 +2225,7 @@ def test_app_middlewares_rate_limit_headers_and_spa_fallback_branches(tmp_path) 
             docs_response = local_client.get("/docs")
             api_not_found = local_client.get("/api/unknown")
             suffix_not_found = local_client.get("/missing.js")
-            app_module._rate_limit_store.clear()
+            rate_limit_module._rate_limit_store.clear()
             local_client.cookies.set("ideago_session", token)
             cross_site = local_client.post(
                 "/api/v1/analyze",
@@ -2334,13 +2335,13 @@ async def test_periodic_cleanup_success_and_error_paths() -> None:
     )()
     cache = AsyncMock()
     cache.cleanup_expired = AsyncMock(return_value=2)
-    app_module._rate_limit_store["stale"] = [1.0]
-    app_module._rate_limit_store["fresh"] = [99.0]
+    rate_limit_module._rate_limit_store["stale"] = [1.0]
+    rate_limit_module._rate_limit_store["fresh"] = [99.0]
 
     with (
         patch("ideago.api.dependencies.get_cache", return_value=cache),
         patch("ideago.api.app.get_settings", return_value=fake_settings),
-        patch("ideago.api.app.time.monotonic", return_value=100.0),
+        patch("ideago.api.rate_limit.time.monotonic", return_value=100.0),
         patch(
             "ideago.api.app.asyncio.sleep",
             new=AsyncMock(side_effect=[None, asyncio.CancelledError()]),
@@ -2350,8 +2351,8 @@ async def test_periodic_cleanup_success_and_error_paths() -> None:
         await app_module._periodic_cleanup()
 
     cache.cleanup_expired.assert_awaited_once()
-    assert "stale" not in app_module._rate_limit_store
-    assert "fresh" in app_module._rate_limit_store
+    assert "stale" not in rate_limit_module._rate_limit_store
+    assert "fresh" in rate_limit_module._rate_limit_store
 
     error_cache = AsyncMock()
     error_cache.cleanup_expired = AsyncMock(side_effect=RuntimeError("boom"))
@@ -2369,7 +2370,7 @@ async def test_periodic_cleanup_success_and_error_paths() -> None:
 
 @pytest.mark.asyncio
 async def test_lifespan_shutdown_closes_runtime_state_and_sources() -> None:
-    app_module._rate_limit_store["busy"] = [time.monotonic()]
+    rate_limit_module._rate_limit_store["busy"] = [time.monotonic()]
     fake_settings = Settings(
         _env_file=None,
         environment="development",
@@ -2422,7 +2423,7 @@ async def test_lifespan_shutdown_closes_runtime_state_and_sources() -> None:
     close_clients.assert_awaited_once()
     ok_source.close.assert_awaited_once()
     bad_source.close.assert_awaited_once()
-    assert app_module._rate_limit_store == {}
+    assert rate_limit_module._rate_limit_store == {}
 
 
 def test_sentry_and_exception_handlers_cover_remaining_branches(tmp_path) -> None:
@@ -2474,12 +2475,10 @@ def test_sentry_and_exception_handlers_cover_remaining_branches(tmp_path) -> Non
     }
     starlette_request = Request(scope)
     http_handler = app.exception_handlers[HTTPException]
-    validation_handler = app.exception_handlers[app_module.RequestValidationError]
+    validation_handler = app.exception_handlers[RequestValidationError]
 
     app_error_response = asyncio.run(
-        http_handler(
-            starlette_request, AppError(404, app_module.ErrorCode.NOT_FOUND, "x")
-        )
+        http_handler(starlette_request, AppError(404, ErrorCode.NOT_FOUND, "x"))
     )
     assert app_error_response.status_code == 404
 
@@ -3334,13 +3333,13 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
     assert len(run.history_snapshot()) == 1
     run.unsubscribe(queue)
 
-    deps._report_runs.clear()
+    deps._report_run_registry.runs.clear()
     stale = deps.ReportRunState()
     stale.is_terminal = True
     stale.updated_at = time.monotonic() - 1000
-    deps._report_runs["stale"] = stale
+    deps._report_run_registry.runs["stale"] = stale
     deps.cleanup_report_runs()
-    assert "stale" not in deps._report_runs
+    assert "stale" not in deps._report_run_registry.runs
 
     created = deps.get_or_create_report_run("fresh")
     assert deps.get_or_create_report_run("fresh") is created
@@ -3439,7 +3438,7 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
         await deps._pg_release("r1")
         await deps._pg_release("r1")
 
-    deps._processing_reports.clear()
+    deps._processing_dedup_registry.reservations.clear()
     with patch("ideago.http.supabase.is_configured", return_value=False):
         assert (
             await deps.reserve_processing_report("hash", "report-1", user_id="u1")
@@ -3453,7 +3452,7 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
         await deps.release_processing_report("report-1")
         assert await deps.is_processing_report("report-1") is False
 
-    deps._processing_reports.clear()
+    deps._processing_dedup_registry.reservations.clear()
     with (
         patch("ideago.http.supabase.is_configured", return_value=True),
         patch("ideago.api.dependencies._pg_reserve", new=AsyncMock(return_value=None)),
@@ -3472,7 +3471,7 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
         await deps.release_processing_report("report-3")
         assert deps.get_processing_reports() == {}
 
-    deps._processing_reports.clear()
+    deps._processing_dedup_registry.reservations.clear()
     failing_settings = type(
         "Settings",
         (),
@@ -3517,9 +3516,9 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
 
 
 def test_api_app_rate_limit_and_sentry_helpers() -> None:
-    app_module._rate_limit_store.clear()
-    app_module._rate_limit_store["stale"] = [time.monotonic() - 1000]
-    app_module._rate_limit_store["fresh"] = [time.monotonic()]
+    rate_limit_module._rate_limit_store.clear()
+    rate_limit_module._rate_limit_store["stale"] = [time.monotonic() - 1000]
+    rate_limit_module._rate_limit_store["fresh"] = [time.monotonic()]
     rate_settings = type(
         "Settings",
         (),
@@ -3532,7 +3531,7 @@ def test_api_app_rate_limit_and_sentry_helpers() -> None:
     with patch("ideago.api.app.get_settings", return_value=rate_settings):
         evicted = app_module._evict_stale_rate_limit_keys()
     assert evicted == 1
-    assert "stale" not in app_module._rate_limit_store
+    assert "stale" not in rate_limit_module._rate_limit_store
 
     sentry_settings = type(
         "Settings",
@@ -4791,9 +4790,9 @@ async def test_billing_and_reports_remaining_success_and_error_branches(
         )
 
     assert checkout_unavailable.value.status_code == 404
-    assert checkout_unavailable.value.code == app_module.ErrorCode.NOT_FOUND
+    assert checkout_unavailable.value.code == ErrorCode.NOT_FOUND
     assert portal_unavailable.value.status_code == 404
-    assert portal_unavailable.value.code == app_module.ErrorCode.NOT_FOUND
+    assert portal_unavailable.value.code == ErrorCode.NOT_FOUND
     assert webhook_not_configured.value.status_code == 503
 
     cache = FileCache(str(tmp_path / "cache"), ttl_hours=24)
@@ -4917,11 +4916,11 @@ async def test_billing_user_routes_are_temporarily_unavailable() -> None:
         await billing_route.get_subscription_status(user)
 
     assert checkout_error.value.status_code == 404
-    assert checkout_error.value.code == app_module.ErrorCode.NOT_FOUND
+    assert checkout_error.value.code == ErrorCode.NOT_FOUND
     assert portal_error.value.status_code == 404
-    assert portal_error.value.code == app_module.ErrorCode.NOT_FOUND
+    assert portal_error.value.code == ErrorCode.NOT_FOUND
     assert status_error.value.status_code == 404
-    assert status_error.value.code == app_module.ErrorCode.NOT_FOUND
+    assert status_error.value.code == ErrorCode.NOT_FOUND
 
 
 @pytest.mark.asyncio

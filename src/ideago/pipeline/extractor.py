@@ -13,7 +13,6 @@ from urllib.parse import urlsplit, urlunsplit
 from pydantic import Field
 
 from ideago.llm.chat_model import ChatModelClient
-from ideago.llm.invoke_helpers import invoke_json_with_optional_meta
 from ideago.llm.prompt_loader import load_prompt
 from ideago.models.base import BaseModel
 from ideago.models.research import (
@@ -55,23 +54,6 @@ class Extractor:
         self._structured_output_by_task: dict[int, ExtractionOutput] = {}
         self._latest_structured_output = ExtractionOutput()
 
-    async def extract(
-        self,
-        raw_results: list[RawResult],
-        intent: Intent,
-    ) -> list[Competitor]:
-        """Extract competitors from raw results of a single platform.
-
-        Args:
-            raw_results: Raw search results from one data source.
-            intent: Parsed user intent with keywords, app_type, and scenario.
-
-        Returns:
-            List of extracted Competitor objects. Invalid entries are skipped.
-        """
-        structured = await self.extract_structured(raw_results, intent)
-        return structured.competitors
-
     async def extract_structured(
         self,
         raw_results: list[RawResult],
@@ -106,8 +88,7 @@ class Extractor:
                 target_scenario=intent.target_scenario,
                 output_language=intent.output_language,
             )
-            data, llm_metrics = await invoke_json_with_optional_meta(
-                llm=self._llm,
+            data, llm_metrics = await self._llm.invoke_json_with_meta(
                 prompt=prompt,
                 system="You are a competitor analysis expert. Return only valid JSON.",
             )

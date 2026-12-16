@@ -192,15 +192,6 @@ class ChatModelClient:
         logger.exception("LLM request failed")
         raise last_exc or RuntimeError("LLM request failed")
 
-    async def _invoke_with_retry(self, messages: list[Any]) -> Any:
-        response, _ = await self._invoke_with_retry_meta(messages)
-        return response
-
-    async def invoke_json(self, prompt: str, system: str = "") -> dict[str, Any]:
-        """Invoke the chat model and parse JSON output."""
-        payload, _ = await self.invoke_json_with_meta(prompt=prompt, system=system)
-        return payload
-
     async def invoke_json_with_meta(
         self, prompt: str, system: str = ""
     ) -> tuple[dict[str, Any], dict[str, Any]]:

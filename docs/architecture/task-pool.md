@@ -28,13 +28,6 @@ End state: `sources/base.py` with the shared behaviour, widened protocol,
 End state: one `pipeline/_text.py` (or similar) plus one metrics recorder.
 Note: `_slugify` has two **different** behaviours; keep both semantics explicit.
 
-### T07 Compatibility shims with no real caller
-`api/app.py` aliases (`time`, `RequestValidationError`, `ErrorCode`,
-`_rate_limit_store`), `api/dependencies.py` dict aliases, `pipeline/nodes.aggregate_node`,
-`Aggregator.aggregate`, `_build_aggregator_analyze_kwargs` signature probing,
-`llm/invoke_helpers.py` pass-through, `ChatModelClient.invoke_json`,
-`query_builder.build_queries` (tests only), `useReportViewLifecycle` alias.
-
 ### T08 Error types in the right layer
 `DependencyUnavailableError` lives in `api/errors.py` but is raised by
 `auth/` and `cache/`. `observability/error_catalog` codes are untyped strings;

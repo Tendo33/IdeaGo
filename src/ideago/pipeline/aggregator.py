@@ -13,7 +13,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ideago.llm.chat_model import ChatModelClient
-from ideago.llm.invoke_helpers import invoke_json_with_optional_meta
 from ideago.llm.prompt_loader import load_prompt
 from ideago.models.research import (
     CommercialSignal,
@@ -156,8 +155,7 @@ class Aggregator:
                 original_query=original_query,
                 output_language=output_language,
             )
-            data, llm_metrics = await invoke_json_with_optional_meta(
-                llm=self._llm,
+            data, llm_metrics = await self._llm.invoke_json_with_meta(
                 prompt=prompt,
                 system="You are a market research analyst. Return only valid JSON.",
             )
@@ -231,26 +229,6 @@ class Aggregator:
             raise
         except Exception as exc:
             raise AggregationError(f"Failed to analyze: {exc}") from exc
-
-    async def aggregate(
-        self,
-        competitors: list[Competitor],
-        original_query: str,
-        output_language: str = "en",
-        *,
-        pain_signals: list[PainSignal] | None = None,
-        commercial_signals: list[CommercialSignal] | None = None,
-        evidence_items: list[EvidenceItem] | None = None,
-    ) -> AggregationResult:
-        """Backward-compatible alias for ``analyze``."""
-        return await self.analyze(
-            competitors,
-            original_query,
-            output_language,
-            pain_signals=pain_signals,
-            commercial_signals=commercial_signals,
-            evidence_items=evidence_items,
-        )
 
     def pop_llm_metrics_for_current_task(self) -> dict[str, Any]:
         task = asyncio.current_task()

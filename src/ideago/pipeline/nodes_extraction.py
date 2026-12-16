@@ -5,10 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ideago.contracts.protocols import DataSource
-from ideago.models.research import Competitor, Intent, Platform, RawResult
-from ideago.pipeline.exceptions import ExtractionError
-from ideago.pipeline.extractor import ExtractionOutput as TypedExtractionOutput
-from ideago.pipeline.extractor import Extractor
+from ideago.models.research import Competitor, Platform, RawResult
 from ideago.utils.text_utils import decode_entities_and_strip_html
 
 
@@ -100,39 +97,6 @@ def degrade_raw_to_competitors(
             )
         )
     return result
-
-
-async def extract_typed_output(
-    extractor: Extractor,
-    raw_results: list[RawResult],
-    intent: Intent,
-) -> TypedExtractionOutput:
-    """Consume typed extractor contract while keeping competitors-only compatibility."""
-    extract_structured = getattr(extractor, "extract_structured", None)
-    if callable(extract_structured):
-        structured = await extract_structured(raw_results, intent)
-        if isinstance(structured, TypedExtractionOutput):
-            return structured
-        raise ExtractionError(
-            "Extractor.extract_structured() must return typed ExtractionOutput"
-        )
-
-    competitors = await extractor.extract(raw_results, intent)
-    typed_competitors = [item for item in competitors if isinstance(item, Competitor)]
-    if len(typed_competitors) != len(competitors):
-        raise ExtractionError("Extractor.extract() returned invalid competitor entries")
-
-    pop_structured_output = getattr(
-        extractor, "pop_structured_output_for_current_task", None
-    )
-    if callable(pop_structured_output):
-        structured = pop_structured_output()
-        if isinstance(structured, TypedExtractionOutput):
-            if structured.competitors:
-                return structured
-            return structured.model_copy(update={"competitors": typed_competitors})
-
-    return TypedExtractionOutput(competitors=typed_competitors)
 
 
 def safe_get_source_query_concurrency(source: DataSource) -> int:
