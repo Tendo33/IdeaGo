@@ -182,11 +182,6 @@ class TestQualityScore:
         score = quality_score(r)
         assert score > 0.15
 
-    def test_unknown_platform_with_description(self) -> None:
-        r = _raw(Platform.GOOGLE_TRENDS, description="something")
-        score = quality_score(r)
-        assert score == pytest.approx(0.5, abs=0.01)
-
     def test_quality_score_populates_breakdown_in_raw_data(self) -> None:
         result = _raw(
             Platform.REDDIT,

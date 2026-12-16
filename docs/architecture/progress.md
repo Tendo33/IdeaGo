@@ -754,3 +754,17 @@ Decision (user): the database is the authority.
   the constant).
 - `.env.example` explains where the limit lives instead of offering a knob.
 - Result: backend 787 passed, mypy clean.
+
+## Batch 45 — Remove the phantom platform (D08, decided)
+
+Decision (user): delete it.
+
+- `Platform.GOOGLE_TRENDS` was never produced by any source. Removed from the
+  backend enum, the frontend `Platform` union and the icon/colour maps, and
+  `pre_filter`'s special case for it.
+- With every platform now having its own query builder, `query_builder`'s
+  generic fallback (only reachable through the phantom) is gone; the builder
+  table is indexed directly, so a new platform without a builder fails
+  loudly in tests. The two tests that exercised the phantom were removed.
+- Result: backend 785 passed, mypy clean; frontend lint/typecheck green,
+  260 tests passed.

@@ -28,7 +28,7 @@ guard that keeps it that way, and what is still open. Paths are relative to
 - **Guards:** layer ranks (`test_packages_only_import_lower_layers`);
   contract tests on the report shape (`research.contract.test.ts`).
 - **Open:** D02 (two query-family vocabularies, including two `_slugify`
-  helpers), D08 (phantom `Platform.GOOGLE_TRENDS`).
+  helpers).
 
 ## 3. API and data contracts
 

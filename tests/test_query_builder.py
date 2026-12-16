@@ -240,11 +240,6 @@ class TestBuildQueriesEdgeCases:
         lowered = [q.lower() for q in queries]
         assert len(lowered) == len(set(lowered))
 
-    def test_unknown_platform_returns_generic(self) -> None:
-        queries = build_queries(Platform.GOOGLE_TRENDS, _make_intent())
-        assert len(queries) >= 1
-        assert "markdown" in queries[0]
-
 
 class TestQueryPlanningRewriting:
     @pytest.mark.asyncio

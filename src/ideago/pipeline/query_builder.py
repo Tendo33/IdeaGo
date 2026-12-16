@@ -114,20 +114,7 @@ def build_query_families(
         Platform.TAVILY: _build_tavily_families,
         Platform.REDDIT: _build_reddit_families,
     }
-    builder_fn = builders.get(platform)
-    if builder_fn is None:
-        generic_query = _build_generic(keywords)
-        return (
-            {
-                "competitor_discovery": _dedup_and_cap(
-                    generic_query, "competitor_discovery"
-                )
-            }
-            if generic_query
-            else {}
-        )
-
-    raw_families = builder_fn(keywords, intent, hints)
+    raw_families = builders[platform](keywords, intent, hints)
     planned_families = OrderedDict()
     if query_plan is not None:
         planned_families = _normalize_planned_families(
@@ -339,11 +326,6 @@ def _build_reddit_families(
     queries["migration_discovery"] = migration_queries
     queries["workflow_discovery"] = workflow_queries
     return queries
-
-
-def _build_generic(keywords: list[str]) -> list[str]:
-    joined = " ".join(keywords[:_MAX_JOINED_KEYWORDS])
-    return [joined] if joined else []
 
 
 def _slugify(text: str) -> str:

@@ -5,7 +5,6 @@ export type Platform =
   | 'appstore'
   | 'producthunt'
   | 'reddit'
-  | 'google_trends'
 
 /** Platforms the pipeline searches, in display order. */
 export const SEARCH_PLATFORMS = [

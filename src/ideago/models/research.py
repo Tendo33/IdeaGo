@@ -23,7 +23,6 @@ class Platform(str, Enum):
     APPSTORE = "appstore"
     PRODUCT_HUNT = "producthunt"
     REDDIT = "reddit"
-    GOOGLE_TRENDS = "google_trends"
 
 
 class RawResult(BaseModel):

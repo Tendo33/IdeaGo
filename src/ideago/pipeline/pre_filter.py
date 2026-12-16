@@ -160,9 +160,6 @@ def build_opportunity_score_breakdown(result: RawResult) -> OpportunityScoreBrea
     platform = result.platform
     raw = result.raw_data
     has_description = bool(result.description and result.description.strip())
-    if platform == Platform.GOOGLE_TRENDS:
-        return OpportunityScoreBreakdown(score=0.5 if has_description else 0.1)
-
     query_family = _canonical_family(to_str(raw.get("query_family")).lower())
     signal_text = _signal_text(result)
     popularity = _popularity_signal(result)

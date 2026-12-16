@@ -67,9 +67,3 @@ parts of 013–018 and lacks 017/019. Each changes operator-facing behaviour.
 ### D07 Stale `.cursor/` and `.agents/` rules
 20 tracked files describe template modules that no longer exist; `main`
 removed them, but saas `AGENTS.md` says not to delete them casually.
-
-### D08 Phantom `Platform.GOOGLE_TRENDS` (API enum)
-`models/research.py` defines it and `pre_filter`, two tests, the frontend
-icon map and `lib/types/research.ts` handle it, but no source has ever
-produced it. Deleting it changes the public `Platform` enum in the report
-contract; decide whether stored reports or clients can carry it first.
