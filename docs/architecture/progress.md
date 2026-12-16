@@ -410,3 +410,13 @@ in the batches below.
 - Callers destructure the hook result (the React Compiler lint treats
   property reads on an object holding refs as render-time ref access).
 - Result: frontend lint/typecheck/build green, 258 tests passed.
+
+## Batch 25 — One rule for malformed upstream JSON
+
+- GitHub, Hacker News and App Store let `resp.json()`'s `ValueError` escape, so
+  a malformed body was logged as an unexpected bug with a traceback; Reddit
+  and Product Hunt wrapped `ValueError` around their whole parse, which also
+  hid real parsing bugs as quiet source failures. `sources.errors.json_body`
+  guards only the decode and raises `SourceSearchError`; five sources use it
+  and the two broad `except ValueError` blocks are gone.
+- Result: backend 778 passed.

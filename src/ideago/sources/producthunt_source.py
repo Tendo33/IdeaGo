@@ -12,7 +12,7 @@ import httpx
 from ideago.models.research import Platform, RawResult
 from ideago.observability.log_config import get_logger
 from ideago.sources.base import QuerySource
-from ideago.sources.errors import SourceSearchError
+from ideago.sources.errors import SourceSearchError, json_body
 from ideago.sources.isolation import isolate_query
 from ideago.sources.query import ResolvedQuery, infer_query_family, resolve_queries
 from ideago.utils.coerce import to_int, to_str, to_utc_iso
@@ -154,7 +154,7 @@ class ProductHuntSource(QuerySource):
                     "Product Hunt API non-200 response",
                     status_code=resp.status_code,
                 )
-            payload = resp.json()
+            payload = json_body(resp, self.platform.value)
             errors = payload.get("errors")
             if errors:
                 raise SourceSearchError(
@@ -170,11 +170,6 @@ class ProductHuntSource(QuerySource):
         except httpx.HTTPError as exc:
             logger.warning("Product Hunt request failed: {exc}", exc=exc)
             raise SourceSearchError(self.platform.value, str(exc)) from exc
-        except ValueError as exc:
-            raise SourceSearchError(
-                self.platform.value,
-                "Invalid JSON payload from Product Hunt",
-            ) from exc
 
     async def _find_topic_slugs(self, query: str, first: int = 5) -> list[str]:
         payload = await self._graphql(_TOPICS_QUERY, {"q": query, "first": first})

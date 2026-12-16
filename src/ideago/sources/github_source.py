@@ -13,7 +13,7 @@ import httpx
 from ideago.models.research import Platform, RawResult
 from ideago.observability.log_config import get_logger
 from ideago.sources.base import QuerySource
-from ideago.sources.errors import SourceSearchError
+from ideago.sources.errors import SourceSearchError, json_body
 from ideago.sources.query import ResolvedQuery
 from ideago.utils.coerce import to_int, to_utc_iso
 
@@ -79,7 +79,7 @@ class GitHubSource(QuerySource):
                     status_code=resp.status_code,
                 )
 
-            data = resp.json()
+            data = json_body(resp, self.platform.value)
             candidates = [
                 item
                 for item in data.get("items", [])

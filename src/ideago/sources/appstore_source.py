@@ -14,7 +14,7 @@ import httpx
 from ideago.models.research import Platform, RawResult
 from ideago.observability.log_config import get_logger
 from ideago.sources.base import QuerySource
-from ideago.sources.errors import SourceSearchError
+from ideago.sources.errors import SourceSearchError, json_body
 from ideago.sources.query import ResolvedQuery
 from ideago.utils.coerce import (
     optional_float,
@@ -77,7 +77,7 @@ class AppStoreSource(QuerySource):
                     status_code=resp.status_code,
                 )
 
-            payload = resp.json()
+            payload = json_body(resp, self.platform.value)
             results: list[RawResult] = []
             for item in payload.get("results", []):
                 track_url = item.get("trackViewUrl")

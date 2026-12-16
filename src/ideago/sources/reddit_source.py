@@ -16,7 +16,7 @@ import httpx
 from ideago.models.research import Platform, RawResult
 from ideago.observability.log_config import get_logger
 from ideago.sources.base import QuerySource
-from ideago.sources.errors import SourceSearchError
+from ideago.sources.errors import SourceSearchError, json_body
 from ideago.sources.query import ResolvedQuery, resolve_queries
 from ideago.utils.coerce import to_int, unix_to_utc_iso
 from ideago.utils.text_utils import decode_entities_and_strip_html
@@ -194,7 +194,7 @@ class RedditSource(QuerySource):
                         f"OAuth token request failed (status={resp.status_code})",
                         status_code=resp.status_code,
                     )
-                body = resp.json()
+                body = json_body(resp, self.platform.value)
                 self._access_token = body["access_token"]
                 expires_in = int(body.get("expires_in", 3600))
                 self._token_expires_at = time.monotonic() + expires_in
@@ -255,7 +255,7 @@ class RedditSource(QuerySource):
                     status_code=resp.status_code,
                 )
 
-            data = resp.json()
+            data = json_body(resp, self.platform.value)
             children = data.get("data", {}).get("children", [])
             result: list[RawResult] = []
             for child in children:
@@ -273,15 +273,6 @@ class RedditSource(QuerySource):
                 "Reddit search failed for '{query}': {exc}", query=query, exc=exc
             )
             raise SourceSearchError(self.platform.value, str(exc)) from exc
-        except ValueError as exc:
-            logger.warning(
-                "Reddit returned invalid JSON for '{query}': {exc}",
-                query=query,
-                exc=exc,
-            )
-            raise SourceSearchError(
-                self.platform.value, "Invalid JSON response"
-            ) from exc
 
     async def _search_single_query_public(
         self,
@@ -324,7 +315,7 @@ class RedditSource(QuerySource):
                     status_code=resp.status_code,
                 )
 
-            data = resp.json()
+            data = json_body(resp, self.platform.value)
             children = data.get("data", {}).get("children", [])
             result: list[RawResult] = []
             for child in children:
@@ -344,15 +335,6 @@ class RedditSource(QuerySource):
                 exc=exc,
             )
             raise SourceSearchError(self.platform.value, str(exc)) from exc
-        except ValueError as exc:
-            logger.warning(
-                "Reddit public fallback returned invalid JSON for '{query}': {exc}",
-                query=query,
-                exc=exc,
-            )
-            raise SourceSearchError(
-                self.platform.value, "Invalid JSON response"
-            ) from exc
 
     async def search(
         self,

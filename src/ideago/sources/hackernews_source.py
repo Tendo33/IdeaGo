@@ -13,7 +13,7 @@ import httpx
 from ideago.models.research import Platform, RawResult
 from ideago.observability.log_config import get_logger
 from ideago.sources.base import QuerySource
-from ideago.sources.errors import SourceSearchError
+from ideago.sources.errors import SourceSearchError, json_body
 from ideago.sources.query import ResolvedQuery
 from ideago.utils.coerce import unix_to_utc_iso
 from ideago.utils.text_utils import decode_entities_and_strip_html
@@ -75,7 +75,7 @@ class HackerNewsSource(QuerySource):
                     status_code=resp.status_code,
                 )
 
-            data = resp.json()
+            data = json_body(resp, self.platform.value)
             result: list[RawResult] = []
             for hit in data.get("hits", []):
                 object_id = hit.get("objectID", "")

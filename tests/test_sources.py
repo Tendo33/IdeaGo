@@ -1781,3 +1781,11 @@ async def test_concurrent_searches_on_one_source_keep_their_own_state() -> None:
     assert run_b["partial_failure"] is False
     assert run_b["failed_queries"] == []
     assert run_a["source_extra"] == run_b["source_extra"] == "kept"
+
+
+def test_json_body_turns_malformed_upstream_json_into_source_error() -> None:
+    from ideago.sources.errors import json_body
+
+    assert json_body(httpx.Response(200, json={"ok": 1}), "github") == {"ok": 1}
+    with pytest.raises(SourceSearchError, match="Invalid JSON response"):
+        json_body(httpx.Response(200, text="<html>rate limited</html>"), "github")
