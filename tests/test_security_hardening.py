@@ -13,31 +13,15 @@ from fastapi.testclient import TestClient
 from ideago.api import app as app_module
 from ideago.api.routes import auth as auth_route
 from ideago.auth.session import OAUTH_STATE_COOKIE_NAME
-from ideago.config import settings as settings_module
-from ideago.config.settings import Settings, reload_settings
 from ideago.http.supabase import safe_error_detail
+from tests.support import install_settings
 
 AUTH_SECRET = "state-binding-test-secret-0123456789"
 
 
 def _install_settings(monkeypatch, **overrides):
-    settings = Settings(
-        _env_file=None,
-        environment=overrides.pop("environment", "development"),
-        auth_session_secret=AUTH_SECRET,
-        **overrides,
-    )
-    monkeypatch.setattr(settings_module, "_settings_override", settings)
-    settings_module.get_settings.cache_clear()
     monkeypatch.setattr(app_module, "_init_sentry", lambda _s: None)
-    return settings
-
-
-@pytest.fixture(autouse=True)
-def _restore_settings():
-    yield
-    settings_module.get_settings.cache_clear()
-    reload_settings()
+    return install_settings(monkeypatch, auth_session_secret=AUTH_SECRET, **overrides)
 
 
 class TestOAuthStateBinding:

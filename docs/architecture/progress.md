@@ -530,3 +530,15 @@ the following batches work through them.
   `nodes_report_assembly` is a one-line `Counter`, and a shared helper would
   add an import between two stages for no gain.
 - Result: backend 778 passed, mypy clean.
+
+## Batch 33 — Test scaffolding (sweep finding 4)
+
+- `tests/conftest.py` carried seven template fixtures (`temp_dir`,
+  `sample_dict`, ...) that no test used; deleted.
+- Seven test modules built `Settings(_env_file=None, ...)`, set
+  `_settings_override`, cleared the cache and restored it by hand (four of
+  them with a copied `_install` + `_restore_settings` pair). They now call
+  `tests/support.install_settings(monkeypatch, **overrides)`, and one
+  autouse fixture in `conftest.py` clears the settings cache after every
+  test (it tears down after `monkeypatch`, so the override is already gone).
+- Result: backend 778 passed.

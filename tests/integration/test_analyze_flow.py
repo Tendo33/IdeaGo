@@ -23,10 +23,9 @@ from ideago.api import app as app_module
 from ideago.api import dependencies as deps
 from ideago.api.routes import analyze as analyze_route
 from ideago.cache.file_cache import FileCache
-from ideago.config import settings as settings_module
-from ideago.config.settings import Settings, reload_settings
 from ideago.models.research import Intent, Platform, ResearchReport, SearchQuery
 from ideago.pipeline.events import EventType, PipelineEvent
+from tests.support import install_settings
 
 AUTH_SECRET = "e2e-analyze-secret-0123456789abcdef"
 USER_ID = "6f1c9d70-1111-4222-8333-444455556666"
@@ -114,14 +113,9 @@ class _FakeOrchestrator:
 
 @pytest.fixture
 def e2e(tmp_path, monkeypatch):
-    settings = Settings(
-        _env_file=None,
-        environment="development",
-        auth_session_secret=AUTH_SECRET,
-        cache_dir=str(tmp_path / "cache"),
+    install_settings(
+        monkeypatch, auth_session_secret=AUTH_SECRET, cache_dir=str(tmp_path / "cache")
     )
-    monkeypatch.setattr(settings_module, "_settings_override", settings)
-    settings_module.get_settings.cache_clear()
     monkeypatch.setattr(app_module, "_init_sentry", lambda _s: None)
 
     cache = FileCache(str(tmp_path / "cache"), ttl_hours=24)
@@ -134,9 +128,6 @@ def e2e(tmp_path, monkeypatch):
 
     with TestClient(app_module.create_app()) as client:
         yield client, cache, orchestrator
-
-    settings_module.get_settings.cache_clear()
-    reload_settings()
 
 
 def _wait_for_report(client, report_id: str, *, attempts: int = 200):

@@ -14,9 +14,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from ideago.config import settings as settings_module
-from ideago.config.settings import Settings, reload_settings
 from ideago.observability import retention
+from tests.support import install_settings
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "supabase" / "migrations"
 
@@ -43,19 +42,6 @@ def _scheduled_rpcs() -> set[str]:
     return scheduled
 
 
-@pytest.fixture(autouse=True)
-def _restore_settings():
-    yield
-    settings_module.get_settings.cache_clear()
-    reload_settings()
-
-
-def _install(monkeypatch, **overrides):
-    settings = Settings(_env_file=None, environment="development", **overrides)
-    monkeypatch.setattr(settings_module, "_settings_override", settings)
-    settings_module.get_settings.cache_clear()
-
-
 def test_every_cleanup_function_has_a_caller() -> None:
     defined = _cleanup_functions_defined_in_sql()
     assert defined, "expected cleanup functions in supabase/migrations"
@@ -75,13 +61,13 @@ def test_auth_sessions_cleanup_exists() -> None:
 
 @pytest.mark.asyncio
 async def test_no_calls_when_supabase_is_not_configured(monkeypatch) -> None:
-    _install(monkeypatch)
+    install_settings(monkeypatch)
     assert await retention.run_retention_jobs(cleanup_interval_seconds=3600) == {}
 
 
 @pytest.mark.asyncio
 async def test_runs_every_job_and_reports_row_counts(monkeypatch) -> None:
-    _install(
+    install_settings(
         monkeypatch,
         supabase_url="https://p.supabase.co",
         supabase_service_role_key="service-role",
@@ -109,7 +95,7 @@ async def test_runs_every_job_and_reports_row_counts(monkeypatch) -> None:
 @pytest.mark.asyncio
 async def test_one_failing_job_does_not_stop_the_others(monkeypatch) -> None:
     """A missing function means an unapplied migration, not a reason to stop."""
-    _install(
+    install_settings(
         monkeypatch,
         supabase_url="https://p.supabase.co",
         supabase_service_role_key="service-role",

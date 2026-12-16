@@ -12,24 +12,13 @@ from ideago.api import app as app_module
 from ideago.api.routes import analyze as analyze_route
 from ideago.auth import supabase_admin
 from ideago.billing import stripe_service
-from ideago.config import settings as settings_module
-from ideago.config.settings import Settings, reload_settings
 from ideago.pipeline.events import EventType, PipelineEvent
-
-
-@pytest.fixture(autouse=True)
-def _restore_settings():
-    yield
-    settings_module.get_settings.cache_clear()
-    reload_settings()
+from tests.support import install_settings
 
 
 def _install(monkeypatch, **overrides):
-    settings = Settings(_env_file=None, **overrides)
-    monkeypatch.setattr(settings_module, "_settings_override", settings)
-    settings_module.get_settings.cache_clear()
     monkeypatch.setattr(app_module, "_init_sentry", lambda _s: None)
-    return settings
+    return install_settings(monkeypatch, **overrides)
 
 
 class TestShortCircuitResponsesCarryCorsHeaders:

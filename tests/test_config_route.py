@@ -12,8 +12,7 @@ from fastapi.testclient import TestClient
 from ideago.api import app as app_module
 from ideago.api.app import create_app
 from ideago.api.routes.config import PublicConfig, build_public_config
-from ideago.config import settings as settings_module
-from ideago.config.settings import Settings, reload_settings
+from tests.support import install_settings
 
 SECRET_VALUES = {
     "supabase_service_role_key": "service-role-must-not-leak",
@@ -42,16 +41,12 @@ PUBLIC_VALUES = {
 
 @pytest.fixture
 def configured_client(monkeypatch):
-    settings = Settings(_env_file=None, **SECRET_VALUES, **PUBLIC_VALUES)
-    monkeypatch.setattr(settings_module, "_settings_override", settings)
-    settings_module.get_settings.cache_clear()
+    install_settings(monkeypatch, **SECRET_VALUES, **PUBLIC_VALUES)
     # SECRET_VALUES carries a DSN-shaped sentry_dsn so the leak test has something
     # to look for; stub the initializer so the suite never opens a real transport.
     monkeypatch.setattr(app_module, "_init_sentry", lambda _settings: None)
     with TestClient(create_app()) as client:
         yield client
-    settings_module.get_settings.cache_clear()
-    reload_settings()
 
 
 def test_returns_public_values(configured_client) -> None:
@@ -101,9 +96,7 @@ def test_requires_no_authentication(configured_client) -> None:
 
 def test_unconfigured_deployment_returns_empty_strings(monkeypatch) -> None:
     """Frontend degrades explicitly rather than seeing nulls or a 500."""
-    settings = Settings(_env_file=None, environment="development")
-    monkeypatch.setattr(settings_module, "_settings_override", settings)
-    settings_module.get_settings.cache_clear()
+    install_settings(monkeypatch)
 
     config = build_public_config()
 
@@ -113,24 +106,15 @@ def test_unconfigured_deployment_returns_empty_strings(monkeypatch) -> None:
     assert config.sentry_dsn == ""
     assert config.pricing_enabled is False
 
-    settings_module.get_settings.cache_clear()
-    reload_settings()
-
 
 def test_values_are_trimmed(monkeypatch) -> None:
-    settings = Settings(
-        _env_file=None,
-        environment="development",
+    install_settings(
+        monkeypatch,
         supabase_url="  https://padded.supabase.co  ",
         turnstile_site_key="  padded-site-key  ",
     )
-    monkeypatch.setattr(settings_module, "_settings_override", settings)
-    settings_module.get_settings.cache_clear()
 
     config = build_public_config()
 
     assert config.supabase_url == "https://padded.supabase.co"
     assert config.turnstile_site_key == "padded-site-key"
-
-    settings_module.get_settings.cache_clear()
-    reload_settings()

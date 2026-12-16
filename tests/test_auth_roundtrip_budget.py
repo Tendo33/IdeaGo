@@ -19,8 +19,7 @@ from fastapi import Request
 
 from ideago.auth import dependencies as auth_deps
 from ideago.auth import session_cache
-from ideago.config import settings as settings_module
-from ideago.config.settings import Settings, reload_settings
+from tests.support import install_settings
 
 AUTH_SECRET = "roundtrip-budget-secret-0123456789ab"
 USER_ID = "11111111-2222-3333-4444-555555555555"
@@ -55,14 +54,9 @@ def _request(token: str) -> Request:
 @pytest.fixture
 def counted(monkeypatch):
     """Install settings and count each simulated Supabase round trip."""
-    settings = Settings(
-        _env_file=None,
-        environment="development",
-        auth_session_secret=AUTH_SECRET,
-        auth_session_cache_ttl_seconds=30,
+    install_settings(
+        monkeypatch, auth_session_secret=AUTH_SECRET, auth_session_cache_ttl_seconds=30
     )
-    monkeypatch.setattr(settings_module, "_settings_override", settings)
-    settings_module.get_settings.cache_clear()
     session_cache.clear()
 
     calls: list[str] = []
@@ -81,8 +75,6 @@ def counted(monkeypatch):
     yield calls
 
     session_cache.clear()
-    settings_module.get_settings.cache_clear()
-    reload_settings()
 
 
 @pytest.mark.asyncio
@@ -116,14 +108,9 @@ async def test_subsequent_requests_hit_the_cache(counted) -> None:
 @pytest.mark.asyncio
 async def test_cache_disabled_restores_previous_behaviour(counted, monkeypatch) -> None:
     """TTL of 0 is the documented kill switch, and it must actually work."""
-    settings = Settings(
-        _env_file=None,
-        environment="development",
-        auth_session_secret=AUTH_SECRET,
-        auth_session_cache_ttl_seconds=0,
+    install_settings(
+        monkeypatch, auth_session_secret=AUTH_SECRET, auth_session_cache_ttl_seconds=0
     )
-    monkeypatch.setattr(settings_module, "_settings_override", settings)
-    settings_module.get_settings.cache_clear()
     session_cache.clear()
 
     await auth_deps.get_optional_user(_request(_token()))
@@ -182,13 +169,7 @@ async def test_dead_session_skips_the_profile_lookup(counted, monkeypatch) -> No
 
 class TestSessionCacheBounds:
     def test_entries_expire(self, monkeypatch) -> None:
-        settings = Settings(
-            _env_file=None,
-            environment="development",
-            auth_session_cache_ttl_seconds=1,
-        )
-        monkeypatch.setattr(settings_module, "_settings_override", settings)
-        settings_module.get_settings.cache_clear()
+        install_settings(monkeypatch, auth_session_cache_ttl_seconds=1)
         session_cache.clear()
 
         state = session_cache.SessionState(session_active=True, profile_active=True)
@@ -202,17 +183,9 @@ class TestSessionCacheBounds:
 
         assert session_cache.get("s1") is None
         session_cache.clear()
-        settings_module.get_settings.cache_clear()
-        reload_settings()
 
     def test_size_is_capped(self, monkeypatch) -> None:
-        settings = Settings(
-            _env_file=None,
-            environment="development",
-            auth_session_cache_ttl_seconds=300,
-        )
-        monkeypatch.setattr(settings_module, "_settings_override", settings)
-        settings_module.get_settings.cache_clear()
+        install_settings(monkeypatch, auth_session_cache_ttl_seconds=300)
         session_cache.clear()
 
         state = session_cache.SessionState(session_active=True, profile_active=True)
@@ -222,5 +195,3 @@ class TestSessionCacheBounds:
         assert len(session_cache._entries) <= session_cache._MAX_ENTRIES
 
         session_cache.clear()
-        settings_module.get_settings.cache_clear()
-        reload_settings()

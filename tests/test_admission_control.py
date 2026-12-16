@@ -16,8 +16,7 @@ import pytest
 from ideago.api import dependencies as deps
 from ideago.api.errors import AppError
 from ideago.api.routes import analyze as analyze_route
-from ideago.config import settings as settings_module
-from ideago.config.settings import Settings, reload_settings
+from tests.support import install_settings
 
 USER = "user-1"
 OTHER = "user-2"
@@ -28,14 +27,6 @@ def _clean_registry():
     deps._pipeline_task_registry.clear()
     yield
     deps._pipeline_task_registry.clear()
-    settings_module.get_settings.cache_clear()
-    reload_settings()
-
-
-def _install(monkeypatch, **overrides):
-    settings = Settings(_env_file=None, environment="development", **overrides)
-    monkeypatch.setattr(settings_module, "_settings_override", settings)
-    settings_module.get_settings.cache_clear()
 
 
 async def _never_finishes() -> None:
@@ -48,7 +39,7 @@ def _register(report_id: str, user_id: str, task: asyncio.Task) -> None:
 
 @pytest.mark.asyncio
 async def test_allows_work_below_the_cap(monkeypatch) -> None:
-    _install(monkeypatch, max_concurrent_analyses_per_user=2)
+    install_settings(monkeypatch, max_concurrent_analyses_per_user=2)
     task = asyncio.create_task(_never_finishes())
     _register("r1", USER, task)
     try:
@@ -59,7 +50,7 @@ async def test_allows_work_below_the_cap(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_rejects_a_user_at_their_own_cap(monkeypatch) -> None:
-    _install(monkeypatch, max_concurrent_analyses_per_user=2)
+    install_settings(monkeypatch, max_concurrent_analyses_per_user=2)
     tasks = [asyncio.create_task(_never_finishes()) for _ in range(2)]
     for i, task in enumerate(tasks):
         _register(f"r{i}", USER, task)
@@ -76,7 +67,9 @@ async def test_rejects_a_user_at_their_own_cap(monkeypatch) -> None:
 @pytest.mark.asyncio
 async def test_one_user_cannot_starve_another(monkeypatch) -> None:
     """The per-user cap is what stops a single account eating the whole budget."""
-    _install(monkeypatch, max_concurrent_analyses_per_user=2, max_concurrent_analyses=8)
+    install_settings(
+        monkeypatch, max_concurrent_analyses_per_user=2, max_concurrent_analyses=8
+    )
     tasks = [asyncio.create_task(_never_finishes()) for _ in range(2)]
     for i, task in enumerate(tasks):
         _register(f"r{i}", USER, task)
@@ -91,7 +84,7 @@ async def test_one_user_cannot_starve_another(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_rejects_everyone_when_the_server_is_saturated(monkeypatch) -> None:
-    _install(
+    install_settings(
         monkeypatch, max_concurrent_analyses=3, max_concurrent_analyses_per_user=50
     )
     tasks = [asyncio.create_task(_never_finishes()) for _ in range(3)]
@@ -109,7 +102,7 @@ async def test_rejects_everyone_when_the_server_is_saturated(monkeypatch) -> Non
 @pytest.mark.asyncio
 async def test_finished_tasks_free_their_slot(monkeypatch) -> None:
     """A completed run must not keep occupying capacity."""
-    _install(monkeypatch, max_concurrent_analyses_per_user=1)
+    install_settings(monkeypatch, max_concurrent_analyses_per_user=1)
 
     async def _done() -> None:
         return None
@@ -124,7 +117,7 @@ async def test_finished_tasks_free_their_slot(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_removal_releases_capacity(monkeypatch) -> None:
-    _install(monkeypatch, max_concurrent_analyses_per_user=1)
+    install_settings(monkeypatch, max_concurrent_analyses_per_user=1)
     task = asyncio.create_task(_never_finishes())
     _register("r1", USER, task)
     try:
@@ -138,7 +131,7 @@ async def test_removal_releases_capacity(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_counts_are_scoped_per_user(monkeypatch) -> None:
-    _install(monkeypatch, max_concurrent_analyses_per_user=5)
+    install_settings(monkeypatch, max_concurrent_analyses_per_user=5)
     tasks = [asyncio.create_task(_never_finishes()) for _ in range(3)]
     _register("a", USER, tasks[0])
     _register("b", USER, tasks[1])
@@ -168,7 +161,7 @@ class TestTotalTimeBudget:
         from ideago.pipeline.events import EventType
 
         cache = FileCache(str(tmp_path / "cache"), ttl_hours=24)
-        _install(monkeypatch, analysis_total_timeout_seconds=60)
+        install_settings(monkeypatch, analysis_total_timeout_seconds=60)
         # Shrink the budget past the settings floor for a fast test.
         monkeypatch.setattr(
             analyze_route,
@@ -208,7 +201,7 @@ class TestTotalTimeBudget:
         from ideago.cache.file_cache import FileCache
 
         cache = FileCache(str(tmp_path / "cache"), ttl_hours=24)
-        _install(monkeypatch)
+        install_settings(monkeypatch)
         monkeypatch.setattr(
             analyze_route,
             "get_settings",
@@ -245,7 +238,7 @@ class TestTotalTimeBudget:
         from ideago.cache.file_cache import FileCache
 
         cache = FileCache(str(tmp_path / "cache"), ttl_hours=24)
-        _install(monkeypatch)
+        install_settings(monkeypatch)
         monkeypatch.setattr(
             analyze_route,
             "get_settings",
