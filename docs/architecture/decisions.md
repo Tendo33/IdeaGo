@@ -19,10 +19,13 @@ reached into `supabase_admin._get_client/_headers/_is_configured`.
   service-role headers, configuration and error-body redaction. It exposes
   `is_configured`, `rest`, `rpc`, `auth_admin`, `ping`, `safe_error_detail` and
   `escape_ilike`.
-- `ideago.http.clients` owns exactly two pools: `supabase` (15s default) and
-  `external` (third-party OAuth/Turnstile). Calls that must fail fast pass a
-  per-request `timeout` (rate limit 3s, health/audit/admin stats/webhook ledger
-  5s) instead of creating a pool.
+- `ideago.http.clients` owns the pools: Supabase data (15s, 100 conns),
+  Supabase control-plane (5s, 40 conns) behind the same accessor
+  (`get_supabase_client(control=True)`), and `external` (third-party
+  OAuth/Turnstile). A gateway call that passes a `timeout` (rate limit 3s,
+  health/audit/admin stats/webhook ledger 5s) is latency-critical and runs on
+  the control-plane pool, so it never waits for a connection behind report
+  traffic. JWKS and token verification also use the control-plane pool.
 - Source adapters keep their own scraping clients; they carry provider-specific
   base headers and are closed by their source.
 - The rate-limit cleanup RPC joins the single retention sweep.
@@ -53,3 +56,17 @@ forwarding re-exports nobody uses.
 
 **Enforced by** `tests/test_architecture.py::test_every_module_is_reachable_from_an_entrypoint`
 (import graph walk, lazy imports included).
+
+## ADR-003 Every structured log code is catalogued
+
+Status: accepted (batch 1 review)
+
+**Context.** `log_error_event` codes are free strings; uncatalogued codes
+silently defaulted to ERROR, so moving the rate-limit cleanup into the
+retention sweep would have turned an hourly WARNING into an ERROR alert, and
+four catalog entries outlived their emitters.
+
+**Decision.** `observability/error_catalog.ERROR_LEVEL_BY_CODE` lists every
+code passed to `log_error_event` with an explicit level, and nothing else.
+
+**Enforced by** `tests/test_architecture.py::test_log_error_event_codes_match_the_catalog`.

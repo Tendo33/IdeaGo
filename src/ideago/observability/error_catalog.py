@@ -1,4 +1,8 @@
-"""Centralized error-code logging policy for observability."""
+"""Centralized error-code logging policy for observability.
+
+Every code passed to ``log_error_event`` must have an entry in
+``ERROR_LEVEL_BY_CODE``; ``tests/test_architecture.py`` checks both directions.
+"""
 
 from __future__ import annotations
 
@@ -17,10 +21,6 @@ class AlertLevel(str, Enum):
 
 
 ERROR_LEVEL_BY_CODE: dict[str, AlertLevel] = {
-    "RATE_LIMIT_PG_CLEANUP_FAILED": AlertLevel.WARNING,
-    "RATE_LIMIT_PG_CLEANUP_TIMEOUT": AlertLevel.WARNING,
-    "RATE_LIMIT_PG_CLEANUP_HTTP_ERROR": AlertLevel.ERROR,
-    "RATE_LIMIT_PG_CLEANUP_UNEXPECTED": AlertLevel.ERROR,
     "RATE_LIMIT_PG_RPC_FAILED": AlertLevel.WARNING,
     "RATE_LIMIT_PG_RPC_TIMEOUT": AlertLevel.WARNING,
     "RATE_LIMIT_PG_RPC_HTTP_ERROR": AlertLevel.ERROR,
@@ -42,6 +42,14 @@ ERROR_LEVEL_BY_CODE: dict[str, AlertLevel] = {
     "ANALYSIS_TERMINAL_STATUS_PERSIST_FAILED": AlertLevel.ERROR,
     "ACCOUNT_DELETE_ROLLBACK_TRIGGERED": AlertLevel.WARNING,
     "ACCOUNT_DELETE_STUCK_PENDING": AlertLevel.ERROR,
+    "ACCOUNT_DELETE_FAILED": AlertLevel.ERROR,
+    "QUOTA_REFUND_FAILED": AlertLevel.ERROR,
+    # Hourly maintenance retries itself; a missing migration or a slow database
+    # is worth a look, not a page.
+    "RETENTION_RPC_FAILED": AlertLevel.WARNING,
+    "RETENTION_RPC_HTTP_ERROR": AlertLevel.WARNING,
+    "RETENTION_RPC_UNEXPECTED": AlertLevel.ERROR,
+    "RETENTION_SWEEP_FAILED": AlertLevel.ERROR,
 }
 
 

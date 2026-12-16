@@ -6,13 +6,15 @@ through this module. It owns:
 - whether Supabase is configured at all (``is_configured``),
 - URL layout (``/rest/v1``, ``/rest/v1/rpc``, ``/auth/v1``),
 - service-role authentication headers,
-- the shared connection pool (``ideago.http.clients.get_supabase_client``),
+- pool selection (``ideago.http.clients.get_supabase_client``: data vs. control),
 - redaction of upstream error bodies before they reach logs
   (``safe_error_detail``),
 - escaping user input used in ``ilike`` filters (``escape_ilike``).
 
-Callers pass a per-request ``timeout`` when a call must fail faster than the
-pool default (rate limiting, health probes, audit writes).
+Passing ``timeout`` marks a call as latency-critical (rate limiting, health
+probes, audit writes, the webhook ledger, admin stats): it runs on the
+control-plane pool with that deadline, so it never queues behind report
+traffic on the data pool.
 
 Tests patch ``ideago.http.supabase.get_supabase_client`` to intercept every
 Supabase call in one place.
@@ -120,7 +122,8 @@ async def _send(
     if timeout is not None:
         kwargs["timeout"] = timeout
     url = f"{get_settings().supabase_url}/{path}"
-    send = getattr(get_supabase_client(), method.lower())
+    pool = get_supabase_client(control=timeout is not None)
+    send = getattr(pool, method.lower())
     response: httpx.Response = await send(url, **kwargs)
     return response
 

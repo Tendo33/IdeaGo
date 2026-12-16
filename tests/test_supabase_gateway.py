@@ -23,8 +23,9 @@ def client():
     fake.delete = AsyncMock(return_value=httpx.Response(204))
     with (
         patch("ideago.http.supabase.get_settings", return_value=_Settings()),
-        patch("ideago.http.supabase.get_supabase_client", return_value=fake),
+        patch("ideago.http.supabase.get_supabase_client", return_value=fake) as pool,
     ):
+        fake.pool = pool
         yield fake
 
 
@@ -64,6 +65,15 @@ async def test_rpc_posts_payload_and_forwards_timeout(client) -> None:
     )
     assert client.post.await_args.kwargs["json"] == {"p_key": "k"}
     assert client.post.await_args.kwargs["timeout"] == 3.0
+    # A deadline marks the call latency-critical: it must not queue behind
+    # report traffic on the data pool.
+    assert client.pool.call_args.kwargs == {"control": True}
+
+
+@pytest.mark.asyncio
+async def test_calls_without_deadline_use_the_data_pool(client) -> None:
+    await supabase.rest("GET", "reports")
+    assert client.pool.call_args.kwargs == {"control": False}
 
 
 @pytest.mark.asyncio

@@ -162,3 +162,31 @@ def test_every_module_is_reachable_from_an_entrypoint() -> None:
 def test_modules_parse(path: Path) -> None:
     """Guard the scans above against silently skipping unparsable files."""
     ast.parse(path.read_text())
+
+
+# ADR-003: every structured log code is catalogued with an explicit level.
+def test_log_error_event_codes_match_the_catalog() -> None:
+    from ideago.observability.error_catalog import ERROR_LEVEL_BY_CODE
+
+    emitted: dict[str, str] = {}
+    for path in _modules():
+        for node in ast.walk(ast.parse(path.read_text())):
+            if not (
+                isinstance(node, ast.Call)
+                and _attribute_chain(node.func).endswith("log_error_event")
+            ):
+                continue
+            for keyword in node.keywords:
+                if keyword.arg == "error_code" and isinstance(
+                    keyword.value, ast.Constant
+                ):
+                    emitted[keyword.value.value] = f"{_rel(path)}:{node.lineno}"
+
+    missing = {
+        code: where
+        for code, where in emitted.items()
+        if code not in ERROR_LEVEL_BY_CODE
+    }
+    unused = sorted(set(ERROR_LEVEL_BY_CODE) - set(emitted))
+    assert not missing, f"Add these codes to ERROR_LEVEL_BY_CODE: {missing}"
+    assert not unused, f"Catalog entries no code emits (delete them): {unused}"

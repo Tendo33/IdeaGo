@@ -29,3 +29,17 @@ the checkout directory is named `IdeaGo`); ruff, mypy, frontend lint,
 - Dropped runtime deps `aiofiles`, `jinja2` (and transitive `markupsafe`).
 - Added the entrypoint-reachability rule.
 - Result: 84 source files (was 92), backend 747 passed, coverage 84.2%.
+
+## Batch 1 review fixes (independent review of `4110030`)
+
+Reviewer found no correctness regressions in the 13 migrated modules; two
+risks were fixed:
+- Pool contention: fast-deadline calls now run on a separate Supabase
+  control-plane pool (ADR-001 amended).
+- Alert drift: retention RPC codes catalogued at WARNING; dead
+  `RATE_LIMIT_PG_CLEANUP_*` entries removed; catalog guard added (ADR-003).
+- Not changed: `rest(..., json=...)` with GET/DELETE would raise `TypeError`
+  from httpx (no caller does this); `register_rate_limit_middleware` now reads
+  Supabase configuration from the gateway rather than its `settings` argument
+  (same object in production).
+- Result: backend 749 passed, coverage 84.1%.

@@ -191,7 +191,9 @@ class TestQuotaRefundHasNoLostUpdate:
         )
         client = AsyncMock()
         client.post = AsyncMock(return_value=httpx.Response(200, json=True))
-        monkeypatch.setattr("ideago.http.supabase.get_supabase_client", lambda: client)
+        monkeypatch.setattr(
+            "ideago.http.supabase.get_supabase_client", lambda **_: client
+        )
 
         assert await supabase_admin.refund_quota_charge("u1") is True
 
@@ -210,7 +212,9 @@ class TestQuotaRefundHasNoLostUpdate:
             return_value=httpx.Response(500, json={"code": "XX000"})
         )
         client.patch = AsyncMock()
-        monkeypatch.setattr("ideago.http.supabase.get_supabase_client", lambda: client)
+        monkeypatch.setattr(
+            "ideago.http.supabase.get_supabase_client", lambda **_: client
+        )
 
         with patch.object(supabase_admin, "get_profile", new=AsyncMock()) as profile:
             result = await supabase_admin.refund_quota_charge("u1")
@@ -229,7 +233,9 @@ class TestQuotaRefundHasNoLostUpdate:
         )
         client = AsyncMock()
         client.post = AsyncMock(side_effect=RuntimeError("network down"))
-        monkeypatch.setattr("ideago.http.supabase.get_supabase_client", lambda: client)
+        monkeypatch.setattr(
+            "ideago.http.supabase.get_supabase_client", lambda **_: client
+        )
 
         recorded: list[tuple] = []
         monkeypatch.setattr(

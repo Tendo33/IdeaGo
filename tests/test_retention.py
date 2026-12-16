@@ -93,7 +93,9 @@ async def test_runs_every_job_and_reports_row_counts(monkeypatch) -> None:
             called.append(url.rsplit("/", 1)[-1])
             return httpx.Response(200, json=3)
 
-    monkeypatch.setattr("ideago.http.supabase.get_supabase_client", lambda: _Client())
+    monkeypatch.setattr(
+        "ideago.http.supabase.get_supabase_client", lambda **_: _Client()
+    )
 
     removed = await retention.run_retention_jobs(cleanup_interval_seconds=3600)
 
@@ -122,7 +124,9 @@ async def test_one_failing_job_does_not_stop_the_others(monkeypatch) -> None:
                 raise httpx.ConnectError("boom")
             return httpx.Response(404, json={"code": "PGRST202"})
 
-    monkeypatch.setattr("ideago.http.supabase.get_supabase_client", lambda: _Client())
+    monkeypatch.setattr(
+        "ideago.http.supabase.get_supabase_client", lambda **_: _Client()
+    )
 
     removed = await retention.run_retention_jobs(cleanup_interval_seconds=3600)
 

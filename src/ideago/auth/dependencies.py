@@ -105,7 +105,9 @@ async def _fetch_jwks() -> dict[str, Any]:
     if not jwks_url:
         raise RuntimeError("Supabase JWKS URL is not configured")
 
-    resp = await get_supabase_client().get(jwks_url, timeout=_AUTH_HTTP_TIMEOUT_SECONDS)
+    resp = await get_supabase_client(control=True).get(
+        jwks_url, timeout=_AUTH_HTTP_TIMEOUT_SECONDS
+    )
     resp.raise_for_status()
     payload = resp.json()
     if not isinstance(payload, dict):
@@ -221,7 +223,7 @@ async def _verify_supabase_token_remote(token: str) -> dict[str, Any] | None:
         logger.warning("Supabase URL or anon key not configured; skipping auth")
         return None
     try:
-        resp = await get_supabase_client().get(
+        resp = await get_supabase_client(control=True).get(
             f"{settings.supabase_url}/auth/v1/user",
             headers={
                 "Authorization": f"Bearer {token}",
