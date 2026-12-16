@@ -18,3 +18,26 @@ def clean_keywords(keywords: list[str]) -> list[str]:
             seen.add(normalized)
             result.append(normalized)
     return result
+
+
+def dedupe_terms(values: list[str]) -> list[str]:
+    """Trim, drop empties and de-duplicate case-insensitively.
+
+    Keeps the first-seen spelling (unlike ``clean_keywords``, which lower-cases).
+    """
+    seen: set[str] = set()
+    result: list[str] = []
+    for value in values:
+        cleaned = value.strip()
+        key = cleaned.lower()
+        if cleaned and key not in seen:
+            seen.add(key)
+            result.append(cleaned)
+    return result
+
+
+def string_items(value: object) -> list[str]:
+    """Trimmed non-empty strings from an untrusted (LLM-produced) list."""
+    if not isinstance(value, list):
+        return []
+    return [item.strip() for item in value if isinstance(item, str) and item.strip()]

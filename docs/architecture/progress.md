@@ -516,3 +516,17 @@ the following batches work through them.
 - The notification sender docstring no longer points at a
   `NOTIFICATION_PROVIDER` variable that does not exist.
 - Result: backend 778 passed, coverage 86.3%, mypy clean.
+
+## Batch 32 — Pipeline string helpers (sweep finding 3)
+
+- Three line-for-line copies of "trim, drop empties, de-duplicate
+  case-insensitively, keep first spelling" (`intent_parser._dedupe_terms`,
+  `query_planning._dedupe_preserve_order`, `merger._unique_strs`) are now
+  `pipeline/text.dedupe_terms`.
+- Two copies of "trimmed non-empty strings from an untrusted list"
+  (`aggregator._parse_string_list`, `extractor._normalize_string_list`) are
+  now `pipeline/text.string_items`.
+- Not merged: the evidence category count in `aggregator` and
+  `nodes_report_assembly` is a one-line `Counter`, and a shared helper would
+  add an import between two stages for no gain.
+- Result: backend 778 passed, mypy clean.

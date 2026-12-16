@@ -13,6 +13,7 @@ from ideago.models.research import Intent
 from ideago.observability.log_config import get_logger
 from ideago.pipeline.exceptions import IntentParsingError
 from ideago.pipeline.llm_metrics import TaskLLMMetrics
+from ideago.pipeline.text import dedupe_terms
 
 logger = get_logger(__name__)
 _VALID_SEARCH_GOALS = {
@@ -154,8 +155,8 @@ def _normalize_intent(intent: Intent, *, query: str) -> Intent:
     output_language = (
         intent.output_language if intent.output_language in {"zh", "en"} else "en"
     )
-    exact_entities = _dedupe_terms(intent.exact_entities)
-    comparison_anchors = _dedupe_terms(intent.comparison_anchors)
+    exact_entities = dedupe_terms(intent.exact_entities)
+    comparison_anchors = dedupe_terms(intent.comparison_anchors)
     if not exact_entities:
         exact_entities = _infer_exact_entities_from_query(query)
         if exact_entities:
@@ -177,21 +178,6 @@ def _normalize_intent(intent: Intent, *, query: str) -> Intent:
             "output_language": output_language,
         }
     )
-
-
-def _dedupe_terms(values: list[str]) -> list[str]:
-    seen: set[str] = set()
-    normalized: list[str] = []
-    for value in values:
-        cleaned = value.strip()
-        if not cleaned:
-            continue
-        key = cleaned.lower()
-        if key in seen:
-            continue
-        seen.add(key)
-        normalized.append(cleaned)
-    return normalized
 
 
 def _normalize_keywords(
@@ -240,7 +226,7 @@ def _infer_exact_entities_from_query(query: str) -> list[str]:
         )
         if normalized:
             candidates.append(normalized)
-    return _dedupe_terms(candidates)
+    return dedupe_terms(candidates)
 
 
 def _normalize_entity_candidate(candidate: str) -> str:

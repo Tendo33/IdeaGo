@@ -18,7 +18,7 @@ from ideago.models.research import (
 )
 from ideago.observability.log_config import get_logger
 from ideago.pipeline.llm_metrics import TaskLLMMetrics
-from ideago.pipeline.text import clean_keywords
+from ideago.pipeline.text import clean_keywords, dedupe_terms
 
 logger = get_logger(__name__)
 _MAX_REWRITES_PER_GROUP = 4
@@ -80,9 +80,9 @@ class QueryPlanner(TaskLLMMetrics):
 
 def build_query_plan(intent: Intent) -> QueryPlan:
     """Create a typed query plan from intent anchors, comparisons, and keywords."""
-    explicit_anchor_terms = _dedupe_preserve_order(intent.exact_entities)
+    explicit_anchor_terms = dedupe_terms(intent.exact_entities)
     anchor_terms = explicit_anchor_terms or _fallback_anchors(intent)
-    comparison_anchors = _dedupe_preserve_order(intent.comparison_anchors)
+    comparison_anchors = dedupe_terms(intent.comparison_anchors)
     keywords = clean_keywords(intent.keywords_en)
     generic_base_terms = _build_generic_base_terms(
         anchor_terms=explicit_anchor_terms,
@@ -219,10 +219,10 @@ def build_plan_family_coverage(plan: QueryPlan) -> dict[str, int]:
 
 def build_plan_anchor_coverage(plan: QueryPlan) -> dict[str, list[str]]:
     """Summarize preserved anchors for observability and downstream reporting."""
-    exact_entities = _dedupe_preserve_order(
+    exact_entities = dedupe_terms(
         [anchor for group in plan.query_groups for anchor in group.anchor_terms]
     )
-    comparison_anchors = _dedupe_preserve_order(
+    comparison_anchors = dedupe_terms(
         [anchor for group in plan.query_groups for anchor in group.comparison_anchors]
     )
     return {
@@ -466,8 +466,8 @@ def _normalize_query_plan(
         normalized_groups.append(
             QueryGroup(
                 family=raw_group.family,
-                anchor_terms=_dedupe_preserve_order(raw_group.anchor_terms),
-                comparison_anchors=_dedupe_preserve_order(raw_group.comparison_anchors),
+                anchor_terms=dedupe_terms(raw_group.anchor_terms),
+                comparison_anchors=dedupe_terms(raw_group.comparison_anchors),
                 rewritten_queries=normalized_rewrites,
             )
         )
@@ -539,21 +539,6 @@ def _normalize_rewrites(
     if normalized or fallback_group is None:
         return normalized
     return fallback_group.rewritten_queries[:_MAX_REWRITES_PER_GROUP]
-
-
-def _dedupe_preserve_order(values: list[str]) -> list[str]:
-    seen: set[str] = set()
-    result: list[str] = []
-    for value in values:
-        normalized = value.strip()
-        if not normalized:
-            continue
-        lowered = normalized.lower()
-        if lowered in seen:
-            continue
-        seen.add(lowered)
-        result.append(normalized)
-    return result
 
 
 def _slugify(text: str) -> str:

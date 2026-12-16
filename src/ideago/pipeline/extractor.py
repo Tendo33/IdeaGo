@@ -27,7 +27,7 @@ from ideago.models.research import (
 from ideago.observability.log_config import get_logger
 from ideago.pipeline.exceptions import ExtractionError
 from ideago.pipeline.llm_metrics import TaskLLMMetrics
-from ideago.pipeline.text import localized_text
+from ideago.pipeline.text import localized_text, string_items
 
 logger = get_logger(__name__)
 
@@ -409,9 +409,9 @@ def _backfill_competitor_tradeoffs(
     *,
     output_language: str,
 ) -> Competitor:
-    strengths = _normalize_string_list(competitor.strengths)
-    weaknesses = _normalize_string_list(competitor.weaknesses)
-    features = _normalize_string_list(competitor.features)
+    strengths = string_items(competitor.strengths)
+    weaknesses = string_items(competitor.weaknesses)
+    features = string_items(competitor.features)
 
     if not strengths:
         strengths = _build_fallback_strengths(
@@ -509,12 +509,6 @@ def _build_fallback_weaknesses(
             )
         )
     return fallback[:2]
-
-
-def _normalize_string_list(values: list[str]) -> list[str]:
-    return [
-        value.strip() for value in values if isinstance(value, str) and value.strip()
-    ]
 
 
 def _serialize_raw_for_extraction(raw: RawResult) -> dict[str, Any]:

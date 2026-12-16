@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 
 from ideago.models.research import Competitor
 from ideago.observability.log_config import get_logger
+from ideago.pipeline.text import dedupe_terms
 
 logger = get_logger(__name__)
 
@@ -201,11 +202,11 @@ def _merge_pair(base: Competitor, incoming: Competitor) -> Competitor:
         if len(merged.one_liner) >= len(incoming.one_liner)
         else incoming.one_liner
     )
-    merged.links = _unique_strs([*merged.links, *incoming.links])
-    merged.source_urls = _unique_strs([*merged.source_urls, *incoming.source_urls])
-    merged.features = _unique_strs([*merged.features, *incoming.features])
-    merged.strengths = _unique_strs([*merged.strengths, *incoming.strengths])
-    merged.weaknesses = _unique_strs([*merged.weaknesses, *incoming.weaknesses])
+    merged.links = dedupe_terms([*merged.links, *incoming.links])
+    merged.source_urls = dedupe_terms([*merged.source_urls, *incoming.source_urls])
+    merged.features = dedupe_terms([*merged.features, *incoming.features])
+    merged.strengths = dedupe_terms([*merged.strengths, *incoming.strengths])
+    merged.weaknesses = dedupe_terms([*merged.weaknesses, *incoming.weaknesses])
     merged.source_platforms = list(
         dict.fromkeys([*merged.source_platforms, *incoming.source_platforms])
     )
@@ -228,18 +229,3 @@ def _apply_score_boosts(comp: Competitor) -> None:
 
     if boost > 0:
         comp.relevance_score = min(1.0, round(comp.relevance_score + boost, 3))
-
-
-def _unique_strs(values: list[str]) -> list[str]:
-    unique: list[str] = []
-    seen: set[str] = set()
-    for value in values:
-        stripped = value.strip()
-        if not stripped:
-            continue
-        marker = stripped.lower()
-        if marker in seen:
-            continue
-        seen.add(marker)
-        unique.append(stripped)
-    return unique

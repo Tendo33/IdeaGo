@@ -24,6 +24,7 @@ from ideago.models.research import (
 from ideago.observability.log_config import emit_observability_event, get_logger
 from ideago.pipeline.exceptions import AggregationError
 from ideago.pipeline.llm_metrics import TaskLLMMetrics
+from ideago.pipeline.text import string_items
 
 logger = get_logger(__name__)
 
@@ -166,9 +167,7 @@ class Aggregator(TaskLLMMetrics):
             except ValueError:
                 rec_type = _infer_recommendation_type(data.get("go_no_go", ""))
 
-            differentiation_angles = _parse_string_list(
-                data.get("differentiation_angles")
-            )
+            differentiation_angles = string_items(data.get("differentiation_angles"))
             whitespace_opportunities = _parse_whitespace_opportunities(
                 data.get("whitespace_opportunities")
             )
@@ -222,7 +221,7 @@ class Aggregator(TaskLLMMetrics):
                 whitespace_opportunities=whitespace_opportunities,
                 opportunity_score=opportunity_score,
                 evidence_items=normalized_evidence_items,
-                uncertainty_notes=_parse_string_list(data.get("uncertainty_notes")),
+                uncertainty_notes=string_items(data.get("uncertainty_notes")),
             )
         except AggregationError:
             raise
@@ -308,12 +307,6 @@ def _localized_failure_uncertainty_note(output_language: str) -> str:
     if output_language == "zh":
         return "聚合阶段失败，最终建议基于降级证据合成。"
     return "Aggregation stage failed; recommendation is based on degraded evidence synthesis."
-
-
-def _parse_string_list(value: object) -> list[str]:
-    if not isinstance(value, list):
-        return []
-    return [item.strip() for item in value if isinstance(item, str) and item.strip()]
 
 
 def _parse_whitespace_opportunities(value: object) -> list[WhitespaceOpportunity]:
