@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { toUiLanguage } from '@/lib/i18n/language'
 
 function languageCode(language: string | undefined): string {
   const [code] = (language ?? '').toLowerCase().split('-')
@@ -18,7 +19,7 @@ function languageDisplayName(language: string, uiLanguage: string): string {
 export function LanguageToggle() {
   const { t, i18n } = useTranslation()
   const currentLanguage = i18n.resolvedLanguage ?? i18n.language ?? 'en'
-  const isChinese = currentLanguage.startsWith('zh')
+  const isChinese = toUiLanguage(currentLanguage) === 'zh'
   const nextLanguage = isChinese ? 'en' : 'zh'
 
   return (

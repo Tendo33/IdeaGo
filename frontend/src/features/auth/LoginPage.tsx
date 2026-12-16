@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/Button'
+import { useUiLanguage } from '@/lib/i18n/language'
 import { useTheme } from '@/components/theme/themeContext'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
@@ -29,7 +30,7 @@ import { useDocumentTitle } from '@/lib/utils/useDocumentTitle'
 export type AuthMode = 'login' | 'register' | 'reset'
 
 export function LoginPage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   useDocumentTitle(t('auth.loginTitle', 'Sign In'))
 
   const navigate = useNavigate()
@@ -55,7 +56,7 @@ export function LoginPage() {
   const [captchaStatus, setCaptchaStatus] = useState<TurnstileStatus>('verifying')
   const turnstileTheme: TurnstileTheme = useTheme().resolvedTheme
   const turnstileSiteKey = getRuntimeConfig().turnstileSiteKey
-  const emailLanguage = (i18n.resolvedLanguage ?? i18n.language ?? 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en'
+  const emailLanguage = useUiLanguage()
   const authBlocked = !turnstileSiteKey || captchaStatus !== 'success' || !captchaToken
 
   const resetCaptcha = useCallback(() => {

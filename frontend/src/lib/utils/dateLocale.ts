@@ -1,6 +1,7 @@
+import { toUiLanguage } from '@/lib/i18n/language'
+
 function getAppLocale(language: string | undefined): string {
-  const normalized = language?.toLowerCase().trim() ?? ''
-  return normalized.startsWith('zh') ? 'zh-CN' : 'en-US'
+  return toUiLanguage(language) === 'zh' ? 'zh-CN' : 'en-US'
 }
 
 export function formatAppDate(

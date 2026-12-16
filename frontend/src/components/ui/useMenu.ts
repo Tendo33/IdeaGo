@@ -86,7 +86,8 @@ export function useMenu({ defaultFocus = 'first' }: { defaultFocus?: MenuFocus }
 
   const onMenuKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const items = getItems()
-    const current = Math.max(0, items.findIndex(item => item === document.activeElement))
+    // -1 when focus sits on the menu container rather than an item.
+    const current = items.findIndex(item => item === document.activeElement)
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault()
@@ -94,7 +95,7 @@ export function useMenu({ defaultFocus = 'first' }: { defaultFocus?: MenuFocus }
         break
       case 'ArrowUp':
         event.preventDefault()
-        focusItem(current - 1)
+        focusItem(current < 0 ? items.length - 1 : current - 1)
         break
       case 'Home':
         event.preventDefault()

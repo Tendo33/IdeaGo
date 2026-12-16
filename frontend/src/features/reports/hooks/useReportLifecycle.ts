@@ -66,8 +66,8 @@ export function useReportLifecycle(
     isReconnecting,
     error: sseError,
     cancelled: sseCancelled,
-    reconnectAttempts = 0,
-    lastFailureReason = null,
+    reconnectAttempts,
+    lastFailureReason,
     retry: retrySSE,
   } = useSSE(loadPhase === 'processing' ? (id ?? null) : null)
   const cancelled =

@@ -114,6 +114,8 @@ describe('useReportLifecycle', () => {
       isReconnecting: false,
       error: null,
       cancelled: null,
+      reconnectAttempts: 0,
+      lastFailureReason: null,
       retry: vi.fn(),
     })
   })
@@ -196,6 +198,8 @@ describe('useReportLifecycle', () => {
       isReconnecting: false,
       error: null,
       cancelled: null,
+      reconnectAttempts: 0,
+      lastFailureReason: null,
       retry: vi.fn(),
     })
 
@@ -232,6 +236,8 @@ describe('useReportLifecycle', () => {
       isReconnecting: false,
       error: null,
       cancelled: null,
+      reconnectAttempts: 0,
+      lastFailureReason: null,
       retry: vi.fn(),
     })
 
@@ -283,6 +289,8 @@ describe('useReportLifecycle', () => {
       isReconnecting: false,
       error: 'Connection lost',
       cancelled: null,
+      reconnectAttempts: 0,
+      lastFailureReason: null,
       retry,
     })
     vi.mocked(getReportWithStatus)
@@ -313,6 +321,8 @@ describe('useReportLifecycle', () => {
       isReconnecting: false,
       error: 'Connection lost',
       cancelled: null,
+      reconnectAttempts: 0,
+      lastFailureReason: null,
       retry: vi.fn(),
     })
     vi.mocked(getReportWithStatus).mockResolvedValue({ status: 'processing' })

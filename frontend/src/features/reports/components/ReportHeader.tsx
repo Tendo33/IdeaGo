@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { toUiLanguage } from '@/lib/i18n/language'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -31,10 +32,7 @@ export function ReportHeader({ report }: ReportHeaderProps) {
 
   const language = i18n.resolvedLanguage ?? i18n.language
   const keywordText = useMemo(() => {
-    const normalizeLanguage = (value: string | undefined): string =>
-      value?.toLowerCase().trim() ?? ''
-    const uiLanguage = normalizeLanguage(i18n.resolvedLanguage ?? i18n.language)
-    const prefersChinese = uiLanguage.startsWith('zh')
+    const prefersChinese = toUiLanguage(i18n.resolvedLanguage ?? i18n.language) === 'zh'
 
     const zhKeywords = report.intent.keywords_zh.filter(Boolean)
     const enKeywords = report.intent.keywords_en.filter(Boolean)

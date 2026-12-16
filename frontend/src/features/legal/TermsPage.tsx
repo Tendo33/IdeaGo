@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
+import { useUiLanguage } from '@/lib/i18n/language'
 import { LegalDocument, type LegalPageCopy, type LegalSection } from './LegalDocument'
 
 export function TermsPage() {
-  const { t, i18n } = useTranslation()
-  const isChinese = (i18n.resolvedLanguage ?? i18n.language ?? 'en').startsWith('zh')
+  const { t } = useTranslation()
+  const isChinese = useUiLanguage() === 'zh'
 
   const pageCopy: LegalPageCopy = isChinese
     ? {

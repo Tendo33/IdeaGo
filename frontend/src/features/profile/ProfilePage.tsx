@@ -7,7 +7,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Dialog } from '@/components/ui/Dialog'
 import { useAuth } from '@/lib/auth/useAuth'
-import { getUserDisplayName, truncateMiddle } from '@/lib/auth/AuthContext'
+import { getUserDisplayName } from '@/lib/auth/AuthContext'
+import { truncateMiddle } from '@/lib/utils/text'
 import {
   getMyProfile,
   getQuotaInfo,

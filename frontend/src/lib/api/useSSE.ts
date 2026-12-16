@@ -17,8 +17,8 @@ export interface UseSSEResult {
   isReconnecting: boolean
   error: string | null
   cancelled: string | null
-  reconnectAttempts?: number
-  lastFailureReason?: string | null
+  reconnectAttempts: number
+  lastFailureReason: string | null
   retry: () => void
 }
 
@@ -47,7 +47,6 @@ export function useSSE(reportId: string | null): UseSSEResult {
     pendingTerminalState: null,
   })
   const abortRef = useRef<AbortController | null>(null)
-  const attemptRef = useRef(0)
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const reconnectAttemptsRef = useRef(0)
   const lastFailureReasonRef = useRef<string | null>(null)
@@ -88,7 +87,6 @@ export function useSSE(reportId: string | null): UseSSEResult {
       let hasConfirmedConnection = false
 
       const confirmConnection = () => {
-        attemptRef.current = 0
         authRenewalTriedRef.current = false
         if (!hasConfirmedConnection) {
           hasConfirmedConnection = true
@@ -192,7 +190,6 @@ export function useSSE(reportId: string | null): UseSSEResult {
         if ((error as Error).name === 'AbortError') return
         if (isCompleteRef.current) return
 
-        attemptRef.current += 1
         reconnectAttemptsRef.current += 1
         lastFailureReasonRef.current = error instanceof Error ? error.message : 'unknown'
         if (reconnectAttemptsRef.current >= MAX_RECONNECT_ATTEMPTS) {
@@ -206,7 +203,7 @@ export function useSSE(reportId: string | null): UseSSEResult {
         }
         dispatch({ type: 'reconnecting' })
         const delay = Math.min(
-          BASE_DELAY_MS * Math.pow(2, attemptRef.current - 1),
+          BASE_DELAY_MS * Math.pow(2, reconnectAttemptsRef.current - 1),
           MAX_DELAY_MS,
         )
         reconnectTimerRef.current = setTimeout(() => connectRef.current?.(id), delay)
@@ -220,7 +217,6 @@ export function useSSE(reportId: string | null): UseSSEResult {
 
   const startFresh = useCallback((id: string) => {
     dispatch({ type: 'reset' })
-    attemptRef.current = 0
     reconnectAttemptsRef.current = 0
     lastFailureReasonRef.current = null
     isCompleteRef.current = false

@@ -41,7 +41,6 @@ vi.mock('@/lib/auth/useAuth', () => ({
 
 vi.mock('@/lib/auth/AuthContext', () => ({
   getUserDisplayName: () => 'Alice',
-  truncateMiddle: (value: string) => value,
 }))
 
 vi.mock('@/lib/api/client', () => ({

@@ -123,6 +123,8 @@ describe('ReportPage performance behavior', () => {
       isReconnecting: false,
       error: null,
       cancelled: null,
+      reconnectAttempts: 0,
+      lastFailureReason: null,
       retry: vi.fn(),
     })
   })

@@ -427,3 +427,27 @@ in the batches below.
   that compared it with the same literal; it now lives in that contract test.
 - Deleted `clearErrors` from the report status hook (returned, never called).
 - Result: frontend lint/typecheck green, 258 tests passed.
+
+## Review of batches 19–24
+
+- No regressions (frontend 258, backend 777 at review time; `uv lock --check`
+  clean). Confirmed: `useMenu` Escape is handled once and now always returns
+  focus; the theme provider fixes the Turnstile first-frame theme; old-format
+  history snapshots are ignored and rewritten; `toPercent` changes only
+  non-finite inputs (undefined used to render `NaN%`).
+- Fixed: ArrowDown with focus on the report menu container skipped the first
+  item (also true of the old `Dropdown`).
+- Accepted: the initial-status persist failure logs both its route event and
+  the handler's `DEPENDENCY_UNAVAILABLE`; the first-paint theme flash predates
+  this work (needs an inline script in `index.html`).
+
+## Batch 27 — Small frontend duplicates
+
+- `lib/i18n/language.ts` (`toUiLanguage`, `useUiLanguage`) replaces six
+  hand-written `startsWith('zh')` checks (login, legal pages, language toggle,
+  report header, date locale).
+- `truncateMiddle` moved from `lib/auth/AuthContext` to `lib/utils/text`.
+- `useSSE` kept two reconnect counters that always held the same value; one
+  remains, and `reconnectAttempts`/`lastFailureReason` are no longer optional,
+  so the lifecycle hook drops its defaults.
+- Result: frontend lint/typecheck/build green, 258 tests passed.
