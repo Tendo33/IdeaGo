@@ -1,7 +1,7 @@
 FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-build
 WORKDIR /build
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
-RUN corepack enable && corepack prepare pnpm@10 --activate
+RUN corepack enable
 RUN --mount=type=cache,id=pnpm-ideago,target=/pnpm/store \
     pnpm install --frozen-lockfile --store-dir=/pnpm/store
 # Public config (Supabase, Turnstile, Sentry) is NOT baked in here — the SPA

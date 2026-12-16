@@ -6,18 +6,24 @@ Baseline at the cut: backend 920 passed / 1 failed (`test_settings` asserted
 the checkout directory is named `IdeaGo`); ruff, mypy, frontend lint,
 249 frontend tests and the build all green.
 
-## Status: converged (16 batches)
+## Status: converged (28 batches)
 
-- One commit per batch on top of `e53fab2`; net about −7k lines.
+- One commit per batch on top of `e53fab2`.
 - Every concern listed under "Canonical implementations" in the
-  [README](README.md) now has one owner and a guard (AST rules in
+  [README](README.md) has one owner and a guard (AST rules in
   `tests/test_architecture.py`, ESLint restrictions, the i18n key test,
   contract tests). The package graph has no known upward imports.
-- Final check: backend ruff/format/mypy clean, 772 passed, coverage 86.0%;
-  frontend lint/typecheck green, 255 tests passed, build green.
-- What remains is in [task-pool.md](task-pool.md): T13b needs per-screen
-  visual review and design calls; D01–D03 need product, refactor or deployment
-  decisions. None of them blocks the others.
+- After batch 16 three independent audits covered the areas not yet read in
+  depth (API contracts, error handling and retries, auth; frontend state and
+  UI reuse; config, caching, observability and toolchain). Their confirmed
+  findings became batches 17–28 or task-pool entries; see
+  "Convergence audit" below.
+- Final check (batch 28): backend ruff/format/mypy clean, 778 passed,
+  coverage 86.3%; frontend lint/typecheck green, 258 tests passed, build
+  green. The Docker image was not built locally (no Docker on this machine).
+- What remains is in [task-pool.md](task-pool.md): T13b/T24 need per-screen
+  visual review; D01–D07 need product, contract or deployment decisions.
+  None of them blocks the others.
 
 ## Batch 1 — Supabase gateway (ADR-001)
 
@@ -451,3 +457,12 @@ in the batches below.
   remains, and `reconnectAttempts`/`lastFailureReason` are no longer optional,
   so the lifecycle hook drops its defaults.
 - Result: frontend lint/typecheck/build green, 258 tests passed.
+
+## Batch 28 — Toolchain versions
+
+- CI ran Node 20 while the image builds on Node 22; CI now uses 22.
+- The pnpm version was written in three places. CI (`pnpm/action-setup`) and
+  the Dockerfile (`corepack enable`) now read `packageManager` from
+  `frontend/package.json`.
+- Removed the `slow`/`integration`/`unit` pytest markers; no test used them.
+- Result: backend 778 passed; full checks on both stacks green (see Status).
