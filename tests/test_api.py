@@ -5557,3 +5557,26 @@ def test_quota_fails_closed_on_rpc_error() -> None:
         pytest.raises(DependencyUnavailableError),
     ):
         asyncio.run(supabase_admin.check_and_increment_quota("uid"))
+
+
+def test_unhandled_errors_reach_sentry_only_when_initialized() -> None:
+    from ideago.api import exception_handlers
+
+    boom = RuntimeError("boom")
+    with (
+        patch.object(
+            exception_handlers.sentry_sdk, "is_initialized", return_value=False
+        ),
+        patch.object(exception_handlers.sentry_sdk, "capture_exception") as capture,
+    ):
+        exception_handlers._capture_unhandled(boom, trace_id="t1", path="/x")
+    capture.assert_not_called()
+
+    with (
+        patch.object(
+            exception_handlers.sentry_sdk, "is_initialized", return_value=True
+        ),
+        patch.object(exception_handlers.sentry_sdk, "capture_exception") as capture,
+    ):
+        exception_handlers._capture_unhandled(boom, trace_id="t1", path="/x")
+    capture.assert_called_once_with(boom)

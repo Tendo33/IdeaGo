@@ -86,15 +86,7 @@ def get_orchestrator() -> LangGraphEngine:
     global _orchestrator
     if _orchestrator is None:
         settings = get_settings()
-        llm = ChatModelClient(
-            api_key=settings.openai_api_key,
-            model=settings.openai_model,
-            base_url=settings.openai_base_url,
-            timeout=settings.openai_timeout_seconds,
-            max_retries=settings.langgraph_max_retries,
-            json_parse_max_retries=settings.langgraph_json_parse_max_retries,
-            fallback_endpoints=settings.get_openai_fallback_endpoints(),
-        )
+        llm = ChatModelClient.from_settings(settings)
         max_age = settings.source_max_age_days
         registry = SourceRegistry()
         registry.register(

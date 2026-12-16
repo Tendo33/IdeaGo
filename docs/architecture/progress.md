@@ -369,3 +369,19 @@ in the batches below.
   fallback behind runtime config. AGENTS.md lists the same checks CI runs.
 - Not run here: a Docker image build (the change removes a no-op wrapper).
 - Result: ruff/format/mypy clean, backend 776 passed, coverage 86.1%.
+
+## Batch 22 — Settings-owned defaults and observability leftovers (T21, T22)
+
+- `ChatModelClient.from_settings` is the one way to build the production LLM
+  client; the API wiring and `scripts/eval_retrieval.py` use it, so retrieval
+  evals now get the same retries and fallback endpoints as production.
+- `LangGraphEngine` no longer carries its own timeouts/result caps (30/60/60
+  against settings' 60/240/180); they are required keyword arguments fed from
+  settings. Kept: `max_concurrent_llm` (no setting exists) and cache
+  constructor defaults (every caller passes them).
+- mypy covers `scripts/` (one real error fixed); the scope lives only in
+  `[tool.mypy] files`, which pre-commit, CI and AGENTS.md all use.
+- `emit_observability_event` lost its unused level dispatch (all callers log
+  at info). Sentry capture uses `is_initialized()`/`new_scope()` instead of the
+  deprecated `Hub.current`/`push_scope`, with a test.
+- Result: ruff/format/mypy clean, backend 777 passed, coverage 86.2%.

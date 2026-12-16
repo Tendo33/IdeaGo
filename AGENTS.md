@@ -30,7 +30,7 @@ uv sync                          # 后端依赖（含 dev 工具链）
 uv run python -m ideago          # 本地起后端
 uv run pytest                    # 全量测试，带覆盖率
 uv run ruff check src tests scripts && uv run ruff format --check src tests scripts
-uv run mypy src
+uv run mypy                      # src + scripts (pyproject [tool.mypy] files)
 pnpm --prefix frontend install
 pnpm --prefix frontend run dev
 pnpm --prefix frontend run lint

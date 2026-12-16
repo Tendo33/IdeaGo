@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import sentry_sdk
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -151,13 +152,9 @@ def register_exception_handlers(
 
 def _capture_unhandled(exc: Exception, *, trace_id: str, path: str) -> None:
     """Report to Sentry when it is configured, tagging the trace id."""
-    try:
-        import sentry_sdk
-    except ImportError:  # pragma: no cover - sentry is a hard dependency today
+    if not sentry_sdk.is_initialized():
         return
-    if sentry_sdk.Hub.current.client is None:
-        return
-    with sentry_sdk.push_scope() as scope:
+    with sentry_sdk.new_scope() as scope:
         if trace_id:
             scope.set_tag("trace_id", trace_id)
         scope.set_tag("path", path)

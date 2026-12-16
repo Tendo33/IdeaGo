@@ -1062,6 +1062,8 @@ def _build_engine(
         source_timeout=5,
         extraction_timeout=5,
         aggregation_timeout=aggregation_timeout,
+        max_results_per_source=20,
+        extractor_max_results_per_source=15,
         source_global_concurrency=source_global_concurrency,
     )
     collector = EventCollector()

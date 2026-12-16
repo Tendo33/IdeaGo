@@ -96,14 +96,7 @@ async def refresh_intents(cases: list[Case]) -> None:
     if not settings.openai_api_key:
         raise SystemExit("OPENAI_API_KEY is required for --refresh-intents")
 
-    parser = IntentParser(
-        ChatModelClient(
-            api_key=settings.openai_api_key,
-            model=settings.openai_model,
-            base_url=settings.openai_base_url,
-            timeout=settings.openai_timeout_seconds,
-        )
-    )
+    parser = IntentParser(ChatModelClient.from_settings(settings))
     for case in cases:
         print(f"  parsing {case.id} ...", flush=True)
         intent = await parser.parse(case.query)
@@ -401,9 +394,9 @@ async def main_async(args: argparse.Namespace) -> int:
             "cases": {},
         }
         for case_id, entry in corpus["cases"].items():
-            case = by_id.get(case_id)
-            if case is None:
+            if case_id not in by_id:
                 continue
+            case = by_id[case_id]
             out: dict[str, Any] = {}
             for source_name, data in entry.items():
                 if not isinstance(data, dict) or "raw" not in data:

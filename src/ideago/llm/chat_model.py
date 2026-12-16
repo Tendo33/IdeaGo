@@ -9,12 +9,15 @@ import asyncio
 import json
 import random
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from json_repair import repair_json
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.utils.json import parse_json_markdown
 from langchain_openai import ChatOpenAI
+
+if TYPE_CHECKING:
+    from ideago.config.settings import Settings
 from openai import APIStatusError, APITimeoutError, RateLimitError
 from pydantic import SecretStr
 
@@ -54,6 +57,19 @@ def _empty_call_metadata() -> dict[str, Any]:
 
 class ChatModelClient:
     """Thin async wrapper around LangChain ChatOpenAI for JSON responses."""
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> ChatModelClient:
+        """The client production uses: model, timeout, retries and fallbacks."""
+        return cls(
+            api_key=settings.openai_api_key,
+            model=settings.openai_model,
+            base_url=settings.openai_base_url,
+            timeout=settings.openai_timeout_seconds,
+            max_retries=settings.langgraph_max_retries,
+            json_parse_max_retries=settings.langgraph_json_parse_max_retries,
+            fallback_endpoints=settings.get_openai_fallback_endpoints(),
+        )
 
     def __init__(
         self,

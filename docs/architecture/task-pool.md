@@ -7,17 +7,6 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T21 Constructor defaults drift from settings
-`LangGraphEngine`, `ChatModelClient`, caches and two `getattr(..., n)` reads
-carry their own defaults that disagree with `Settings`; the retrieval eval
-script builds a `ChatModelClient` without retries/fallbacks. End state: one
-`build_chat_model_client(settings)`, no shadow defaults.
-
-### T22 Observability leftovers
-`emit_observability_event` re-implements level dispatch for 4 info calls;
-Sentry capture uses deprecated `Hub.current`/`push_scope` with a dead
-`ImportError` branch.
-
 ### T23 Menus share no keyboard logic (needs keyboard tests first)
 `ThemeModeMenu`, `UserMenu`, `ReportHeaderActionsMenu` each hand-roll ~80
 lines of focus/escape/arrow handling; `UserMenu` hand-counts items. Extract

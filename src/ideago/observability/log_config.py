@@ -69,8 +69,6 @@ def emit_observability_event(
     logger_instance: Any,
     event_name: str,
     payload: dict[str, Any] | None = None,
-    *,
-    level: str = "info",
 ) -> None:
     """Emit a bounded structured observability event.
 
@@ -82,12 +80,7 @@ def emit_observability_event(
         return
     normalized_payload = payload if isinstance(payload, dict) else {}
 
-    method = getattr(logger_instance, level.lower(), None)
-    if not callable(method):
-        method = getattr(logger_instance, "info", None)
-    if not callable(method):
-        return
-    method(
+    logger_instance.info(
         "observability_event={} payload={}",
         normalized_event,
         normalized_payload,

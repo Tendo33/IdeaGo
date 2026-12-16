@@ -68,7 +68,7 @@ jobs:
           rc=0
           uv run ruff check src tests scripts & p1=$!
           uv run ruff format --check src tests scripts & p2=$!
-          uv run mypy src & p3=$!
+          uv run mypy & p3=$!
           wait "$p1" || rc=1
           wait "$p2" || rc=1
           wait "$p3" || rc=1
