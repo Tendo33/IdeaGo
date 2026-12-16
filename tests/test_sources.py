@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import httpx
@@ -434,12 +435,13 @@ async def test_github_search_partial_failure_returns_partial_results() -> None:
             },
         )
 
+    diagnostics: dict[str, Any] = {}
     with patch.object(src._client, "get", new_callable=AsyncMock) as mock_get:
         mock_get.side_effect = fake_get
-        results = await src.search(["good", "bad"], limit=5)
+        results = await src.search(["good", "bad"], limit=5, diagnostics=diagnostics)
 
     assert len(results) == 1
-    diagnostics = src.consume_last_search_diagnostics()
+
     assert diagnostics["partial_failure"] is True
     assert diagnostics["failed_queries"] == ["bad"]
 
@@ -711,12 +713,13 @@ async def test_tavily_search_partial_failure_returns_partial_results() -> None:
             ]
         }
 
+    diagnostics: dict[str, Any] = {}
     with patch.object(src._client, "search", new_callable=AsyncMock) as mock_search:
         mock_search.side_effect = fake_search
-        results = await src.search(["good", "bad"], limit=5)
+        results = await src.search(["good", "bad"], limit=5, diagnostics=diagnostics)
 
     assert len(results) == 1
-    diagnostics = src.consume_last_search_diagnostics()
+
     assert diagnostics["partial_failure"] is True
     assert diagnostics["failed_queries"] == ["bad"]
 
@@ -1323,10 +1326,11 @@ def test_reddit_not_available_without_credentials() -> None:
 @pytest.mark.asyncio
 async def test_reddit_search_without_credentials_returns_empty_by_default() -> None:
     src = RedditSource()
-    results = await src.search(["test"])
+    diagnostics: dict[str, Any] = {}
+    results = await src.search(["test"], diagnostics=diagnostics)
 
     assert results == []
-    diagnostics = src.consume_last_search_diagnostics()
+
     assert diagnostics["used_public_fallback"] is False
     assert diagnostics["fallback_reason"] == "disabled_by_config"
 
@@ -1336,9 +1340,10 @@ async def test_reddit_search_without_credentials_returns_empty_when_fallback_dis
     None
 ):
     src = RedditSource(enable_public_fallback=False)
-    results = await src.search(["test"])
+    diagnostics: dict[str, Any] = {}
+    results = await src.search(["test"], diagnostics=diagnostics)
     assert results == []
-    diagnostics = src.consume_last_search_diagnostics()
+
     assert diagnostics["used_public_fallback"] is False
     assert diagnostics["fallback_reason"] == "disabled_by_config"
 
@@ -1465,15 +1470,16 @@ async def test_reddit_search_partial_failure_returns_partial_results() -> None:
             },
         )
 
+    diagnostics: dict[str, Any] = {}
     with (
         _patch_token(src),
         patch.object(src._client, "get", new_callable=AsyncMock) as mock_get,
     ):
         mock_get.side_effect = fake_get
-        results = await src.search(["good", "bad"], limit=5)
+        results = await src.search(["good", "bad"], limit=5, diagnostics=diagnostics)
 
     assert len(results) == 1
-    diagnostics = src.consume_last_search_diagnostics()
+
     assert diagnostics["partial_failure"] is True
     assert diagnostics["failed_queries"] == ["bad"]
     assert diagnostics["timed_out_queries"] == ["bad"]
@@ -1491,12 +1497,13 @@ async def test_reddit_public_fallback_partial_failure_marks_diagnostics() -> Non
             raise httpx.ReadTimeout("timeout")
         return httpx.Response(200, json=MOCK_REDDIT_RESPONSE)
 
+    diagnostics: dict[str, Any] = {}
     with patch.object(src._public_client, "get", new_callable=AsyncMock) as mock_get:
         mock_get.side_effect = fake_get
-        results = await src.search(["good", "bad"], limit=5)
+        results = await src.search(["good", "bad"], limit=5, diagnostics=diagnostics)
 
     assert len(results) == 2
-    diagnostics = src.consume_last_search_diagnostics()
+
     assert diagnostics["partial_failure"] is True
     assert diagnostics["used_public_fallback"] is True
     assert diagnostics["fallback_reason"] == "missing_credentials"
@@ -1721,3 +1728,44 @@ class TestRedditPublicFallbackBreaker:
                 await src.search(["a", "b", "c"])
 
         assert get.await_count == 3
+
+
+@pytest.mark.asyncio
+async def test_concurrent_searches_on_one_source_keep_their_own_state() -> None:
+    from ideago.sources.base import QuerySource
+    from ideago.sources.query import ResolvedQuery
+
+    class SharedSource(QuerySource):
+        def __init__(self) -> None:
+            super().__init__(max_concurrent_queries=4)
+
+        @property
+        def platform(self) -> Platform:
+            return Platform.GITHUB
+
+        async def _search_single_query(
+            self, query: ResolvedQuery, limit: int
+        ) -> list[RawResult]:
+            await asyncio.sleep(0.01)
+            if query.text == "a-bad":
+                raise SourceSearchError("github", "boom")
+            return [
+                RawResult(
+                    title=query.text,
+                    url=f"https://example.com/{query.text}",
+                    platform=Platform.GITHUB,
+                )
+            ]
+
+    source = SharedSource()
+    run_a: dict[str, Any] = {}
+    run_b: dict[str, Any] = {}
+    await asyncio.gather(
+        source.search(["a-1", "a-bad"], diagnostics=run_a, max_concurrency=1),
+        source.search(["b-1", "b-2"], diagnostics=run_b),
+    )
+
+    assert run_a["partial_failure"] is True
+    assert run_a["failed_queries"] == ["a-bad"]
+    assert run_b["partial_failure"] is False
+    assert run_b["failed_queries"] == []

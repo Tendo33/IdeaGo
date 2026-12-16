@@ -45,7 +45,7 @@ no known violations.
 | Settings / env vars | `config/settings.py` | `tests/test_architecture.py` |
 | API error codes | `api/errors.py` `ErrorCode` | frontend contract test |
 | Upstream-unavailable error | `http/errors.py` `DependencyUnavailableError` | layering test |
-| Source contract and query fan-out | `sources/base.py` (`DataSource`, `QuerySource`) | mypy at registration |
+| Source contract and query fan-out | `sources/base.py` (`DataSource`, `QuerySource`); per-run concurrency and diagnostics are `search()` arguments, never instance state | mypy at registration; concurrent-search test |
 | Query text/family resolution | `sources/query.py` (`resolve_query`, `infer_query_family`) | layering test |
 | Pipeline progress callback | `pipeline/events.py` `ProgressCallback` | mypy |
 

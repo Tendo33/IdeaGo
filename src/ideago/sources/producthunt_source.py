@@ -237,11 +237,18 @@ class ProductHuntSource(QuerySource):
             after = after_value
         return collected
 
-    async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
+    async def search(
+        self,
+        queries: list[str],
+        limit: int = 10,
+        *,
+        max_concurrency: int | None = None,
+        diagnostics: dict[str, Any] | None = None,
+    ) -> list[RawResult]:
         """Search Product Hunt and return deduplicated raw posts."""
         if not self.is_available() or not queries:
             return []
-        self._reset_diagnostics()
+        search_diagnostics = self._start_diagnostics(diagnostics)
 
         resolved_queries = resolve_queries(queries)
         if not resolved_queries:
@@ -250,7 +257,7 @@ class ProductHuntSource(QuerySource):
             resolved_query.text for resolved_query in resolved_queries
         ]
 
-        max_concurrency = self._concurrency()
+        max_concurrency = self._concurrency(max_concurrency)
         query_semaphore = asyncio.Semaphore(max_concurrency)
         unique_slugs: list[str] = []
         seen_slugs: set[str] = set()
@@ -406,7 +413,7 @@ class ProductHuntSource(QuerySource):
         upper_bound = max(1, limit) * max(1, len(normalized_queries))
         final_results = [item[0] for item in sorted_candidates[:upper_bound]]
         if (failed_queries or failed_slugs) and final_results:
-            self._last_search_diagnostics.update(
+            search_diagnostics.update(
                 partial_failure=True,
                 failed_queries=[*failed_queries, *failed_slugs],
             )

@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
 from urllib.parse import urlsplit
 
 from tavily import AsyncTavilyClient
@@ -111,10 +111,19 @@ class TavilySource(QuerySource):
             )
             raise SourceSearchError(self.platform.value, str(exc)) from exc
 
-    async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
+    async def search(
+        self,
+        queries: list[str],
+        limit: int = 10,
+        *,
+        max_concurrency: int | None = None,
+        diagnostics: dict[str, Any] | None = None,
+    ) -> list[RawResult]:
         if self._client is None:
             return []
-        return await super().search(queries, limit)
+        return await super().search(
+            queries, limit, max_concurrency=max_concurrency, diagnostics=diagnostics
+        )
 
 
 def _tavily_result_rank(item: dict[str, object]) -> tuple[int, float]:

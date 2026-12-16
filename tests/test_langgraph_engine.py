@@ -790,12 +790,6 @@ class StubSource:
     def max_concurrent_queries(self) -> int:
         return 2
 
-    def set_runtime_max_concurrent_queries(self, value: int | None) -> None:
-        return None
-
-    def consume_last_search_diagnostics(self) -> dict[str, Any]:
-        return {}
-
     async def close(self) -> None:
         return None
 
@@ -811,7 +805,9 @@ class MockSource(StubSource):
     def is_available(self) -> bool:
         return True
 
-    async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
+    async def search(
+        self, queries: list[str], limit: int = 10, **kwargs: Any
+    ) -> list[RawResult]:
         return MOCK_RAW_RESULTS
 
 
@@ -821,7 +817,9 @@ class CapturingSource(MockSource):
         self.last_queries: list[str] = []
         self.last_limit: int | None = None
 
-    async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
+    async def search(
+        self, queries: list[str], limit: int = 10, **kwargs: Any
+    ) -> list[RawResult]:
         self.last_queries = list(queries)
         self.last_limit = limit
         return MOCK_RAW_RESULTS
@@ -835,7 +833,9 @@ class HtmlSource(StubSource):
     def is_available(self) -> bool:
         return True
 
-    async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
+    async def search(
+        self, queries: list[str], limit: int = 10, **kwargs: Any
+    ) -> list[RawResult]:
         return [
             RawResult(
                 title="Show HN: API monitor",
@@ -857,7 +857,9 @@ class FailingSource(StubSource):
     def is_available(self) -> bool:
         return True
 
-    async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
+    async def search(
+        self, queries: list[str], limit: int = 10, **kwargs: Any
+    ) -> list[RawResult]:
         raise ConnectionError("API down")
 
 
@@ -870,7 +872,6 @@ class RecordingSource(StubSource):
         self._delay_s = delay_s
         self.in_flight = 0
         self.max_in_flight = 0
-        self.last_runtime_concurrency: int | None = None
         self.last_queries_count = 0
         self._should_fail = False
 
@@ -881,20 +882,12 @@ class RecordingSource(StubSource):
     def is_available(self) -> bool:
         return True
 
-    def set_runtime_max_concurrent_queries(self, value: int | None) -> None:
-        self.last_runtime_concurrency = value
-
     def set_should_fail(self, value: bool) -> None:
         self._should_fail = value
 
-    def consume_last_search_diagnostics(self) -> dict:
-        return {
-            "partial_failure": False,
-            "failed_queries": [],
-            "timed_out_queries": [],
-        }
-
-    async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
+    async def search(
+        self, queries: list[str], limit: int = 10, **kwargs: Any
+    ) -> list[RawResult]:
         self.last_queries_count = len(queries)
         self.in_flight += 1
         self.max_in_flight = max(self.max_in_flight, self.in_flight)
@@ -921,14 +914,13 @@ class PublicFallbackSource(MockSource):
     def platform(self) -> Platform:
         return Platform.REDDIT
 
-    def consume_last_search_diagnostics(self) -> dict:
-        return {
-            "partial_failure": False,
-            "failed_queries": [],
-            "timed_out_queries": [],
-            "used_public_fallback": True,
-            "fallback_reason": "missing_credentials",
-        }
+    async def search(
+        self, queries: list[str], limit: int = 10, **kwargs: Any
+    ) -> list[RawResult]:
+        kwargs["diagnostics"].update(
+            used_public_fallback=True, fallback_reason="missing_credentials"
+        )
+        return await super().search(queries, limit)
 
 
 class EmptySource(StubSource):
@@ -939,13 +931,16 @@ class EmptySource(StubSource):
     def is_available(self) -> bool:
         return True
 
-    async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
+    async def search(
+        self, queries: list[str], limit: int = 10, **kwargs: Any
+    ) -> list[RawResult]:
         return []
 
 
 class SetterFailureSource(MockSource):
-    def set_runtime_max_concurrent_queries(self, value: int | None) -> None:
-        raise RuntimeError("runtime concurrency update failed")
+    @property
+    def max_concurrent_queries(self) -> int:
+        raise RuntimeError("source configuration failed")
 
 
 class EventCollector:
@@ -1685,7 +1680,9 @@ async def test_langgraph_engine_confidence_reflects_trust_factors(
         def is_available(self) -> bool:
             return True
 
-        async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
+        async def search(
+            self, queries: list[str], limit: int = 10, **kwargs: Any
+        ) -> list[RawResult]:
             return [
                 RawResult(
                     title=f"{self.platform.value}-signal",
@@ -1695,14 +1692,13 @@ async def test_langgraph_engine_confidence_reflects_trust_factors(
             ]
 
     class DegradedPlatformSource(PlatformSpecificSource):
-        def consume_last_search_diagnostics(self) -> dict[str, Any]:
-            return {
-                "partial_failure": False,
-                "failed_queries": [],
-                "timed_out_queries": [],
-                "used_public_fallback": True,
-                "fallback_reason": "missing_credentials",
-            }
+        async def search(
+            self, queries: list[str], limit: int = 10, **kwargs: Any
+        ) -> list[RawResult]:
+            kwargs["diagnostics"].update(
+                used_public_fallback=True, fallback_reason="missing_credentials"
+            )
+            return await super().search(queries, limit)
 
     class SourceAwareExtractor:
         def __init__(self, *, stale: bool) -> None:
@@ -1895,7 +1891,9 @@ async def test_langgraph_engine_complementary_cross_platform_signals_do_not_coun
         def is_available(self) -> bool:
             return True
 
-        async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
+        async def search(
+            self, queries: list[str], limit: int = 10, **kwargs: Any
+        ) -> list[RawResult]:
             return [
                 RawResult(
                     title=f"{self.platform.value}-signal",
@@ -2036,7 +2034,9 @@ async def test_langgraph_engine_evidence_summary_surfaces_trust_fields(
         def is_available(self) -> bool:
             return True
 
-        async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
+        async def search(
+            self, queries: list[str], limit: int = 10, **kwargs: Any
+        ) -> list[RawResult]:
             return [
                 RawResult(
                     title="github-signal",
@@ -2134,7 +2134,12 @@ async def test_langgraph_engine_evidence_summary_surfaces_trust_fields(
         def platform(self) -> Platform:
             return Platform.REDDIT
 
-        async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
+        async def search(
+            self, queries: list[str], limit: int = 10, **kwargs: Any
+        ) -> list[RawResult]:
+            kwargs["diagnostics"].update(
+                used_public_fallback=True, fallback_reason="missing_credentials"
+            )
             return [
                 RawResult(
                     title="reddit-signal",
@@ -2142,15 +2147,6 @@ async def test_langgraph_engine_evidence_summary_surfaces_trust_fields(
                     platform=Platform.REDDIT,
                 )
             ]
-
-        def consume_last_search_diagnostics(self) -> dict[str, Any]:
-            return {
-                "partial_failure": False,
-                "failed_queries": [],
-                "timed_out_queries": [],
-                "used_public_fallback": True,
-                "fallback_reason": "missing_credentials",
-            }
 
     engine, _, _, _ = _build_engine(
         tmp_path,

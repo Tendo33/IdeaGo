@@ -405,17 +405,21 @@ class PipelineNodes:
                 "default_query_concurrency": default_query_concurrency,
                 "runtime_query_concurrency": runtime_query_concurrency,
             }
-            source.set_runtime_max_concurrent_queries(runtime_query_concurrency)
+            diagnostics: dict[str, Any] = {}
 
             try:
                 async with self._source_semaphore:
                     results = await asyncio.wait_for(
-                        source.search(queries, limit=self._fetch_max_results),
+                        source.search(
+                            queries,
+                            limit=self._fetch_max_results,
+                            max_concurrency=runtime_query_concurrency,
+                            diagnostics=diagnostics,
+                        ),
                         timeout=self._source_timeout,
                     )
                 duration_ms = int((time.monotonic() - start) * 1000)
                 raw_by_source[platform_name] = results
-                diagnostics = source.consume_last_search_diagnostics()
                 has_partial_failure = bool(diagnostics.get("partial_failure", False))
                 used_public_fallback = bool(
                     diagnostics.get("used_public_fallback", False)

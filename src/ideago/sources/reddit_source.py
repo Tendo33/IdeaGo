@@ -354,7 +354,14 @@ class RedditSource(QuerySource):
                 self.platform.value, "Invalid JSON response"
             ) from exc
 
-    async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
+    async def search(
+        self,
+        queries: list[str],
+        limit: int = 10,
+        *,
+        max_concurrency: int | None = None,
+        diagnostics: dict[str, Any] | None = None,
+    ) -> list[RawResult]:
         """Search Reddit posts for each query and return combined, deduplicated results."""
         resolved_queries = resolve_queries(queries)
         if not resolved_queries:
@@ -362,7 +369,7 @@ class RedditSource(QuerySource):
 
         use_public_fallback, fallback_reason = self._should_use_public_fallback()
         if not self.is_available() and not use_public_fallback:
-            self._reset_diagnostics(fallback_reason=fallback_reason)
+            self._start_diagnostics(diagnostics, fallback_reason=fallback_reason)
             if fallback_reason == "disabled_by_config":
                 logger.info(
                     "Reddit search skipped because OAuth credentials are missing "
@@ -374,7 +381,8 @@ class RedditSource(QuerySource):
                 )
             return []
 
-        self._reset_diagnostics(
+        search_diagnostics = self._start_diagnostics(
+            diagnostics,
             used_public_fallback=use_public_fallback,
             fallback_reason=fallback_reason,
         )
@@ -410,7 +418,8 @@ class RedditSource(QuerySource):
         return await self._search_all(
             resolved_queries,
             search_one,
-            1 if use_public_fallback else self._concurrency(),
+            1 if use_public_fallback else self._concurrency(max_concurrency),
+            search_diagnostics,
         )
 
     def _dedup_key(self, result: RawResult) -> Hashable | None:

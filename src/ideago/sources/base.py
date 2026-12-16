@@ -1,10 +1,14 @@
 """What the pipeline needs from a source, and the shared query fan-out.
 
 ``DataSource`` is the contract the pipeline programs against. ``QuerySource``
-implements the parts every concrete source shares: per-run concurrency, the
-partial-failure diagnostics the pipeline reports, and running many queries
-concurrently with per-query failure isolation and result de-duplication.
-A source normally only implements ``platform`` and ``_search_single_query``.
+implements the parts every concrete source shares: running many queries
+concurrently with per-query failure isolation and result de-duplication, and
+filling the caller's partial-failure diagnostics. A source normally only
+implements ``platform`` and ``_search_single_query``.
+
+Sources are shared by concurrent analyses, so everything that belongs to one
+search (concurrency override, diagnostics) is passed per call, never stored on
+the instance.
 """
 
 from __future__ import annotations
@@ -36,11 +40,16 @@ class DataSource(Protocol):
 
     def is_available(self) -> bool: ...
 
-    async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]: ...
-
-    def set_runtime_max_concurrent_queries(self, value: int | None) -> None: ...
-
-    def consume_last_search_diagnostics(self) -> dict[str, Any]: ...
+    async def search(
+        self,
+        queries: list[str],
+        limit: int = 10,
+        *,
+        max_concurrency: int | None = None,
+        diagnostics: dict[str, Any] | None = None,
+    ) -> list[RawResult]:
+        """Search; ``diagnostics`` (if given) receives partial-failure details."""
+        ...
 
     async def close(self) -> None: ...
 
@@ -58,8 +67,6 @@ class QuerySource(ABC):
 
     def __init__(self, *, max_concurrent_queries: int) -> None:
         self._max_concurrent_queries = max(1, max_concurrent_queries)
-        self._runtime_max_concurrent_queries: int | None = None
-        self._last_search_diagnostics = self._new_diagnostics()
 
     @property
     @abstractmethod
@@ -72,29 +79,26 @@ class QuerySource(ABC):
     def is_available(self) -> bool:
         return True
 
-    def set_runtime_max_concurrent_queries(self, value: int | None) -> None:
-        """Let the pipeline lower concurrency for one run (``None`` restores it)."""
-        self._runtime_max_concurrent_queries = max(1, int(value)) if value else None
-
-    def consume_last_search_diagnostics(self) -> dict[str, Any]:
-        """Return diagnostics of the last search and reset them."""
-        payload = self._last_search_diagnostics
-        self._last_search_diagnostics = self._new_diagnostics()
-        return payload
-
     async def close(self) -> None:
         """Release network clients; sources without any keep the default."""
         return None
 
-    async def search(self, queries: list[str], limit: int = 10) -> list[RawResult]:
+    async def search(
+        self,
+        queries: list[str],
+        limit: int = 10,
+        *,
+        max_concurrency: int | None = None,
+        diagnostics: dict[str, Any] | None = None,
+    ) -> list[RawResult]:
         resolved = resolve_queries(queries)
         if not resolved:
             return []
-        self._reset_diagnostics()
         return await self._search_all(
             resolved,
             lambda query: self._search_single_query(query, limit),
-            self._concurrency(),
+            self._concurrency(max_concurrency),
+            self._start_diagnostics(diagnostics),
         )
 
     async def _search_single_query(
@@ -109,17 +113,24 @@ class QuerySource(ABC):
     def _new_diagnostics(self) -> dict[str, Any]:
         return {"partial_failure": False, "failed_queries": [], "timed_out_queries": []}
 
-    def _reset_diagnostics(self, **extra: object) -> None:
-        self._last_search_diagnostics = {**self._new_diagnostics(), **extra}
+    def _start_diagnostics(
+        self, diagnostics: dict[str, Any] | None, **extra: object
+    ) -> dict[str, Any]:
+        """Reset the caller's diagnostics dict (or a throwaway one) for a search."""
+        target = diagnostics if diagnostics is not None else {}
+        target.clear()
+        target.update(self._new_diagnostics(), **extra)
+        return target
 
-    def _concurrency(self) -> int:
-        return self._runtime_max_concurrent_queries or self._max_concurrent_queries
+    def _concurrency(self, override: int | None) -> int:
+        return max(1, int(override)) if override else self._max_concurrent_queries
 
     async def _search_all(
         self,
         queries: list[ResolvedQuery],
         search_one: Callable[[ResolvedQuery], Awaitable[list[RawResult]]],
         max_concurrency: int,
+        diagnostics: dict[str, Any],
     ) -> list[RawResult]:
         """Run ``search_one`` per query, merge de-duplicated results.
 
@@ -158,7 +169,7 @@ class QuerySource(ABC):
                 seen.add(key)
                 results.append(result)
         if failed_queries and results:
-            self._last_search_diagnostics.update(
+            diagnostics.update(
                 partial_failure=True,
                 failed_queries=failed_queries,
                 timed_out_queries=timed_out_queries,

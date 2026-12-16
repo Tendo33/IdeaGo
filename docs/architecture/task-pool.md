@@ -14,13 +14,6 @@ changes visuals, so it needs a browser pass per screen. The app and landing
 top bars differ on purpose (blur, hover motion, pricing colour); unifying them
 is a design call. Arbitrary `text-[10px]` sizes belong to the same pass.
 
-### T14 Per-run source diagnostics
-Search diagnostics are stored on the shared source instance and read back via
-`consume_last_search_diagnostics()`, so concurrent analyses can swap
-partial-failure diagnostics. End state: `search()` returns results plus
-diagnostics (or diagnostics keyed per task). Touches every source and the
-pipeline fetch node; do with characterization tests.
-
 ## Pending decision
 
 ### D01 Pricing flag vs. billing stubs (product)

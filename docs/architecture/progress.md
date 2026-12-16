@@ -244,3 +244,16 @@ risks were fixed:
   `App.tsx` and `ProtectedRoute.tsx`). Markup is unchanged.
 - Remaining design-system work needs visual review: T13b.
 - Result: frontend lint/typecheck/build green, 255 tests passed.
+
+## Batch 16 — Per-run source state (T14)
+
+- Sources are shared across concurrent analyses, but the pipeline set the
+  query concurrency with a setter and read partial-failure diagnostics back
+  with `consume_last_search_diagnostics()`, so two runs could swap each
+  other's concurrency and diagnostics.
+- `search(queries, limit, *, max_concurrency=None, diagnostics=None)` now
+  takes both per call; the fetch node passes a fresh dict per source. The
+  setter, the consume method and the two instance fields are deleted.
+- Guard: a test runs two searches on one source concurrently and checks each
+  run sees only its own failures.
+- Result: ruff/mypy clean, backend 772 passed.
