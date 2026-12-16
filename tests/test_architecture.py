@@ -261,3 +261,28 @@ def test_value_coercion_lives_in_utils_coerce() -> None:
     assert not offenders, (
         f"Use ideago.utils.coerce instead of a private converter: {offenders}"
     )
+
+
+# Settings are the only reader of environment variables (README, canonical table).
+_SETTINGS_MODULE = "config/settings.py"
+
+
+def test_environment_is_only_read_by_settings() -> None:
+    offenders: list[str] = []
+    for path in _modules():
+        rel = _rel(path)
+        if rel == _SETTINGS_MODULE:
+            continue
+        for node in ast.walk(ast.parse(path.read_text())):
+            chain = (
+                _attribute_chain(node.func)
+                if isinstance(node, ast.Call)
+                else _attribute_chain(node)
+                if isinstance(node, ast.Attribute)
+                else ""
+            )
+            if chain in {"os.environ", "os.getenv", "os.environ.get", "getenv"}:
+                offenders.append(f"{rel}:{node.lineno}")
+    assert not offenders, (
+        f"Add a field to config/settings.py instead of reading env: {offenders}"
+    )

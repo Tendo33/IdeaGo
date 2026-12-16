@@ -42,7 +42,7 @@ no known violations.
 | Supabase service-role access (tables, RPC, auth admin, URL, headers, redaction) | `http/supabase.py` | `tests/test_architecture.py` |
 | Outbound HTTP pools | `http/clients.py` (`supabase`, `external`); sources own scraping clients | `tests/test_architecture.py` |
 | Retention / cleanup RPCs | `observability/retention.py` | `tests/test_retention.py` |
-| Settings / env vars | `config/settings.py` | none yet (no `os.getenv` elsewhere today) |
+| Settings / env vars | `config/settings.py` | `tests/test_architecture.py` |
 | API error codes | `api/errors.py` `ErrorCode` | frontend contract test |
 | Upstream-unavailable error | `http/errors.py` `DependencyUnavailableError` | layering test |
 | Source contract and query fan-out | `sources/base.py` (`DataSource`, `QuerySource`) | mypy at registration |
