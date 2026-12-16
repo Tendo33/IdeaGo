@@ -420,3 +420,10 @@ in the batches below.
   guards only the decode and raises `SourceSearchError`; five sources use it
   and the two broad `except ValueError` blocks are gone.
 - Result: backend 778 passed.
+
+## Batch 26 — Frontend dead code
+
+- `REPORT_DETAIL_V2_FIELD_ORDER` was production code read only by one test
+  that compared it with the same literal; it now lives in that contract test.
+- Deleted `clearErrors` from the report status hook (returned, never called).
+- Result: frontend lint/typecheck green, 258 tests passed.

@@ -1,5 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { REPORT_DETAIL_V2_FIELD_ORDER, type ResearchReport } from './research'
+import type { ResearchReport } from './research'
+
+// Mirrors the backend ReportDetailV2 field order (tests/test_api.py pins the same list).
+const REPORT_DETAIL_V2_FIELD_ORDER = [
+  'id',
+  'query',
+  'created_at',
+  'updated_at',
+  'intent',
+  'recommendation_type',
+  'go_no_go',
+  'market_summary',
+  'pain_signals',
+  'commercial_signals',
+  'whitespace_opportunities',
+  'opportunity_score',
+  'competitors',
+  'differentiation_angles',
+  'evidence_summary',
+  'confidence',
+  'source_results',
+  'cost_breakdown',
+  'report_meta',
+] as const
+
 
 describe('ResearchReport contract', () => {
   it('keeps the frontend report-detail field order aligned with the hosted contract', () => {
@@ -78,27 +102,6 @@ describe('ResearchReport contract', () => {
       },
     }
 
-    expect(REPORT_DETAIL_V2_FIELD_ORDER).toEqual([
-      'id',
-      'query',
-      'created_at',
-      'updated_at',
-      'intent',
-      'recommendation_type',
-      'go_no_go',
-      'market_summary',
-      'pain_signals',
-      'commercial_signals',
-      'whitespace_opportunities',
-      'opportunity_score',
-      'competitors',
-      'differentiation_angles',
-      'evidence_summary',
-      'confidence',
-      'source_results',
-      'cost_breakdown',
-      'report_meta',
-    ])
     expect(Object.keys(report)).toEqual(REPORT_DETAIL_V2_FIELD_ORDER)
   })
 })

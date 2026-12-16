@@ -194,7 +194,6 @@ function useRevealReport(dispatch: Dispatch<ResolutionAction>) {
 export interface ReportStatusResolutionResult extends ResolutionState {
   retryQuery: string | null
   setSystemError: (message: string) => void
-  clearErrors: () => void
   checkCurrentStatus: () => void
   refreshCurrentReport: (options?: { onProcessing?: () => void }) => void
   reconcileAfterStreamComplete: (signal?: AbortSignal) => Promise<void>
@@ -451,7 +450,6 @@ export function useReportStatusResolution(id: string | undefined): ReportStatusR
     ...state,
     retryQuery: state.retryQuery,
     setSystemError,
-    clearErrors: () => dispatch({ type: 'clear_errors' }),
     checkCurrentStatus,
     refreshCurrentReport,
     reconcileAfterStreamComplete,
