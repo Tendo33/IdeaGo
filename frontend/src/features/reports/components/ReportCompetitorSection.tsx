@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { CompetitorCard } from '@/features/reports/components/CompetitorCard'
 import { CompetitorRow } from '@/features/reports/components/CompetitorRow'
 import { VirtualizedCompetitorList } from '@/features/reports/components/VirtualizedCompetitorList'
-import { getCompetitorDomIdFromId, getCompetitorId } from '@/features/reports/competitor'
+import { getCompetitorDomIdFromId, getCompetitorId } from '@/features/reports/model/competitor'
 import type { Platform, ResearchReport } from '@/lib/types/research'
-import type { SortKey, ViewMode } from './useCompetitorFilters'
-import { PLATFORM_OPTIONS, SORT_OPTIONS } from './useCompetitorFilters'
+import type { SortKey, ViewMode } from '@/features/reports/hooks/useCompetitorFilters'
+import { PLATFORM_OPTIONS, SORT_OPTIONS } from '@/features/reports/hooks/useCompetitorFilters'
 
 const cardStagger = {
   hidden: { opacity: 0, y: 16 },

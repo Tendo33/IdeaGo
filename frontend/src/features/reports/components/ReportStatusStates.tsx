@@ -6,16 +6,20 @@ import { useTranslation } from 'react-i18next'
 import type { ResearchReport } from '@/lib/types/research'
 import { normalizeSourceErrorMessage } from '@/lib/utils/sourceErrorMessage'
 import { buttonVariants } from '@/components/ui/buttonVariants'
-import { broadenQuery } from './query'
-import { useCreateAnalysis } from '@/features/reports/hooks/useCreateAnalysis'
+import { broadenQuery } from '@/features/reports/model/query'
 
-export function BlueOceanState({ query }: { query: string }) {
+export function BlueOceanState({
+  query,
+  createAnalysis,
+}: {
+  query: string
+  createAnalysis: (query: string) => Promise<{ report_id: string }>
+}) {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const [broadenError, setBroadenError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const reduceMotion = useReducedMotion()
-  const { createAnalysis } = useCreateAnalysis()
 
   const handleBroaden = async () => {
     if (isSubmitting) return

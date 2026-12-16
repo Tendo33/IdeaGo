@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getCompetitorDomId } from '@/features/reports/competitor'
+import { getCompetitorDomId } from '@/features/reports/model/competitor'
 import type { Competitor } from '@/lib/types/research'
 import { LandscapeChart } from '@/features/reports/components/LandscapeChart'
 

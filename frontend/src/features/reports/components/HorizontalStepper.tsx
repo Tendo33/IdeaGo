@@ -3,7 +3,7 @@ import { Check, Loader2, WifiOff, Clock, AlertCircle, Pause } from 'lucide-react
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PipelineEvent } from '@/lib/types/research'
-import { deriveProgressModel, type ProgressStepStatus } from './progressModel'
+import { deriveProgressModel, type ProgressStepStatus } from '@/features/reports/model/progressModel'
 
 function useElapsed(running: boolean) {
   const [elapsed, setElapsed] = useState(0)

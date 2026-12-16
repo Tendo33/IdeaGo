@@ -69,6 +69,24 @@ export default defineConfig([
     },
   },
   {
+    // One analysis launcher owns quota state: ReportPage -> useCreateAnalysis.
+    files: ['src/features/**/*.{ts,tsx}', 'src/app/**/*.{ts,tsx}'],
+    ignores: [
+      'src/features/reports/hooks/useCreateAnalysis.ts',
+      'src/**/*.test.{ts,tsx}',
+      'src/**/__tests__/**',
+    ],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [{
+          name: '@/lib/api/client',
+          importNames: ['startAnalysis'],
+          message: 'Start analyses through the createAnalysis passed down from ReportPage (useCreateAnalysis).',
+        }],
+      }],
+    },
+  },
+  {
     files: ['src/lib/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
     ignores: ['src/**/*.test.{ts,tsx}', 'src/**/__tests__/**'],
     rules: {

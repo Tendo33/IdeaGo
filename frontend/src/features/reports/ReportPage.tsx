@@ -5,9 +5,9 @@ import { CompetitorCardSkeleton, Skeleton } from '@/components/ui/Skeleton'
 import { Alert } from '@/components/ui/Alert'
 import { ReportErrorBanner } from '@/features/reports/components/ReportErrorBanner'
 import { ReportProgressPane } from '@/features/reports/components/ReportProgressPane'
-import { useCompetitorFilters } from '@/features/reports/components/useCompetitorFilters'
-import { useReportLifecycle } from '@/features/reports/components/useReportLifecycle'
-import { useReportCreateFlow } from '@/features/reports/components/useReportCreateFlow'
+import { useCompetitorFilters } from '@/features/reports/hooks/useCompetitorFilters'
+import { useReportLifecycle } from '@/features/reports/hooks/useReportLifecycle'
+import { useReportCreateFlow } from '@/features/reports/hooks/useReportCreateFlow'
 import { useCreateAnalysis } from '@/features/reports/hooks/useCreateAnalysis'
 
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -278,6 +278,7 @@ export function ReportPage() {
               setViewMode={setViewMode}
               toggleCompare={toggleCompare}
               cancelledMessage={cancelled}
+              createAnalysis={createAnalysis}
             />
           </Suspense>
         )}

@@ -128,7 +128,7 @@ describe('useReportLifecycle', () => {
       query: 'Find AI meeting assistant',
     })
 
-    const { result } = renderHook(() => useReportLifecycle('r-failed', navigate))
+    const { result } = renderHook(() => useReportLifecycle('r-failed', navigate, { createAnalysis: startAnalysis }))
 
     await waitFor(() => {
       expect(result.current.loadPhase).toBe('ready')
@@ -149,7 +149,7 @@ describe('useReportLifecycle', () => {
     })
     vi.mocked(startAnalysis).mockResolvedValue({ report_id: 'r-retry' })
 
-    const { result } = renderHook(() => useReportLifecycle('r-cancelled', navigate))
+    const { result } = renderHook(() => useReportLifecycle('r-cancelled', navigate, { createAnalysis: startAnalysis }))
 
     await waitFor(() => {
       expect(result.current.runtimeStatus?.status).toBe('cancelled')
@@ -175,7 +175,7 @@ describe('useReportLifecycle', () => {
       query: null,
     })
 
-    const { result } = renderHook(() => useReportLifecycle('r-failed-no-query', navigate))
+    const { result } = renderHook(() => useReportLifecycle('r-failed-no-query', navigate, { createAnalysis: startAnalysis }))
 
     await waitFor(() => {
       expect(result.current.runtimeStatus?.status).toBe('failed')
@@ -215,7 +215,7 @@ describe('useReportLifecycle', () => {
         query: reportFixture.query,
       })
 
-    const { result } = renderHook(() => useReportLifecycle('r-ready', navigate))
+    const { result } = renderHook(() => useReportLifecycle('r-ready', navigate, { createAnalysis: startAnalysis }))
 
     await waitFor(() => {
       expect(result.current.loadPhase).toBe('ready')
@@ -257,7 +257,7 @@ describe('useReportLifecycle', () => {
       })
     vi.mocked(startAnalysis).mockResolvedValue({ report_id: 'r-regenerated' })
 
-    const { result } = renderHook(() => useReportLifecycle('r-unavailable', navigate))
+    const { result } = renderHook(() => useReportLifecycle('r-unavailable', navigate, { createAnalysis: startAnalysis }))
 
     await waitFor(() => {
       expect(result.current.loadPhase).toBe('ready')
@@ -289,7 +289,7 @@ describe('useReportLifecycle', () => {
       .mockResolvedValueOnce({ status: 'processing' })
       .mockRejectedValueOnce(new Error('Status fetch failed'))
 
-    const { result } = renderHook(() => useReportLifecycle('r-processing-refresh', navigate))
+    const { result } = renderHook(() => useReportLifecycle('r-processing-refresh', navigate, { createAnalysis: startAnalysis }))
 
     await waitFor(() => {
       expect(result.current.loadPhase).toBe('processing')
@@ -317,7 +317,7 @@ describe('useReportLifecycle', () => {
     })
     vi.mocked(getReportWithStatus).mockResolvedValue({ status: 'processing' })
 
-    const { result } = renderHook(() => useReportLifecycle('r-processing', navigate))
+    const { result } = renderHook(() => useReportLifecycle('r-processing', navigate, { createAnalysis: startAnalysis }))
 
     await waitFor(() => {
       expect(result.current.sseError).toBe('Connection lost')
@@ -342,7 +342,7 @@ describe('useReportLifecycle', () => {
       .mockResolvedValueOnce({ status: 'processing' })
       .mockResolvedValueOnce({ status: 'ready', report: reportFixture })
 
-    const { result } = renderHook(() => useReportLifecycle('r-ready', navigate))
+    const { result } = renderHook(() => useReportLifecycle('r-ready', navigate, { createAnalysis: startAnalysis }))
 
     await waitFor(() => {
       expect(result.current.sseError).toBe('Connection lost')
@@ -373,7 +373,7 @@ describe('useReportLifecycle', () => {
     })
     vi.mocked(startAnalysis).mockReturnValue(restartRequest.promise)
 
-    const { result } = renderHook(() => useReportLifecycle('r-failed-in-flight', navigate))
+    const { result } = renderHook(() => useReportLifecycle('r-failed-in-flight', navigate, { createAnalysis: startAnalysis }))
 
     await waitFor(() => {
       expect(result.current.runtimeStatus?.status).toBe('failed')

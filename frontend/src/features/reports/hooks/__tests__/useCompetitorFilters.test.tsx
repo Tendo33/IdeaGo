@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { getCompetitorId } from '@/features/reports/competitor'
+import { getCompetitorId } from '@/features/reports/model/competitor'
 import { useCompetitorFilters } from '../useCompetitorFilters'
 import type { ResearchReport } from '@/lib/types/research'
 

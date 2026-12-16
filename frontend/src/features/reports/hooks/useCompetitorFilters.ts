@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type SetStateAction } from 'react'
-import { getCompetitorId } from '@/features/reports/competitor'
+import { getCompetitorId } from '@/features/reports/model/competitor'
 import type { Platform, ResearchReport } from '@/lib/types/research'
 
 export type SortKey = 'relevance' | 'name' | 'sources'

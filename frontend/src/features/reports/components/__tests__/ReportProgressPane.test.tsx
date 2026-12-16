@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ReportProgressPane } from '../ReportProgressPane'
-import { deriveProgressModel } from '../progressModel'
+import { deriveProgressModel } from '@/features/reports/model/progressModel'
 import type { PipelineEvent } from '@/lib/types/research'
 import i18n from '@/lib/i18n/i18n'
 

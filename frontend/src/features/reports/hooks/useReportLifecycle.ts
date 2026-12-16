@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { cancelAnalysis, startAnalysis } from '@/lib/api/client'
+import { cancelAnalysis } from '@/lib/api/client'
 import { useSSE } from '@/lib/api/useSSE'
 import type { ReportRuntimeStatus, ResearchReport } from '@/lib/types/research'
 import {
@@ -35,18 +35,17 @@ export interface ReportLifecycleState {
 }
 
 interface ReportLifecycleOptions {
-  createAnalysis?: (query: string) => Promise<{ report_id: string }>
+  createAnalysis: (query: string) => Promise<{ report_id: string }>
 }
 
 export function useReportLifecycle(
   id: string | undefined,
   navigate: NavigateFunction,
-  options?: ReportLifecycleOptions,
+  { createAnalysis }: ReportLifecycleOptions,
 ): ReportLifecycleState {
   const { t } = useTranslation()
   const [isRetryingAnalysis, setIsRetryingAnalysis] = useState(false)
   const restartInFlightRef = useRef(false)
-  const createAnalysis = options?.createAnalysis ?? startAnalysis
   const {
     loadPhase,
     report,

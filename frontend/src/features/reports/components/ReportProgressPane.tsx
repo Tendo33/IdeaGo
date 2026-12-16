@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { HorizontalStepper } from '@/features/reports/components/HorizontalStepper'
 import { PlatformIcon } from '@/features/reports/components/PlatformIcons'
 import type { PipelineEvent, Platform } from '@/lib/types/research'
-import { deriveProgressModel, type ProgressStepStatus } from './progressModel'
-import type { LoadPhase } from './useReportLifecycle'
+import { deriveProgressModel, type ProgressStepStatus } from '@/features/reports/model/progressModel'
+import type { LoadPhase } from '@/features/reports/hooks/useReportLifecycle'
 
 function isKnownPlatform(platform: string): platform is Platform {
   return platform in PlatformIcon

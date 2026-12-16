@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getCompetitorDomIdFromId, getCompetitorId } from '../competitor'
+import { getCompetitorDomIdFromId, getCompetitorId } from '@/features/reports/model/competitor'
 import type { Competitor } from '@/lib/types/research'
 import { CompetitorCard } from './CompetitorCard'
 import { CompetitorRow } from './CompetitorRow'

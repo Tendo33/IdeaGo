@@ -69,7 +69,11 @@ no known violations.
 | Shared UI | `components/ui/` | Design-system primitives (`Button`, `Dialog`, `Badge`, ...) |
 | Platform | `lib/api`, `lib/auth`, `lib/config`, `lib/i18n`, `lib/types`, `lib/utils`, `lib/supabase` | API client, session, runtime config, i18n, shared types |
 
-`lib/*` must not import from `features/*`; today it does (tracked).
+Inside a feature: `components/` for React components, `hooks/` for hooks,
+`model/` for pure data logic (see `features/reports`). `lib/` and
+`components/` never import `features/` or `app/` (ESLint, ADR-004).
+Backend calls go through `lib/api/core.request`; analyses start only through
+`features/reports/hooks/useCreateAnalysis`, owned by `ReportPage`.
 
 ## Verification
 

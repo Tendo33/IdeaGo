@@ -7,11 +7,6 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T11 Frontend report feature layout
-Hooks and models under `features/reports/components/`; four code paths create
-an analysis (quota state dropped in one). End state: `features/reports/{hooks,model}`,
-one launcher hook owning quota state.
-
 ### T12 Value coercion helpers with diverging semantics
 `_safe_int`/`_to_int` x5 disagree on booleans; `_safe_str` x2; ISO parsing x3;
 positive-int coercion x4. Behaviour-sensitive: add characterization tests first.

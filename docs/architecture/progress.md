@@ -201,3 +201,15 @@ risks were fixed:
   `useSSE.ts`, `config/runtime.ts`; regression test for the error code.
 - Not done: a shared `Paginated<T>` type (two list shapes, low value).
 - Result: frontend lint/typecheck/build green, 255 tests passed.
+
+## Batch 13 — One analysis launcher, report feature layout (T11)
+
+- Bug: the "try a broader search" button (`BlueOceanState`) created its own
+  `useCreateAnalysis` instance, so on `QUOTA_EXCEEDED` the quota panel never
+  appeared. It now uses the page's launcher; `useReportLifecycle` requires the
+  launcher instead of silently falling back to raw `startAnalysis`.
+- Guard: ESLint forbids importing `startAnalysis` in features/app outside
+  `useCreateAnalysis`.
+- Layout: report hooks moved to `features/reports/hooks/`, pure modules
+  (`progressModel`, `query`, `competitor`) to `features/reports/model/`.
+- Result: frontend lint/typecheck green, 255 tests passed.

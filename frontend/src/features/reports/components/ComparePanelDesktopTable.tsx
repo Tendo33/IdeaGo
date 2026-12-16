@@ -1,7 +1,7 @@
 import { Check, Globe, Minus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/Badge'
-import { getCompetitorId } from '../competitor'
+import { getCompetitorId } from '@/features/reports/model/competitor'
 import { PlatformIcon, platformColors } from './PlatformIcons'
 import { RelevanceRing } from './RelevanceRing'
 import type { Competitor } from '@/lib/types/research'

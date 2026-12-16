@@ -10,9 +10,9 @@ import { ReportHeader } from '@/features/reports/components/ReportHeader'
 import { SectionNav } from '@/features/reports/components/SectionNav'
 import { WhitespaceOpportunityCard } from '@/features/reports/components/WhitespaceOpportunityCard'
 import { AllFailedState, BlueOceanState } from '@/features/reports/components/ReportStatusStates'
-import { getCompetitorId } from '@/features/reports/competitor'
+import { getCompetitorId } from '@/features/reports/model/competitor'
 import type { Platform, ResearchReport } from '@/lib/types/research'
-import type { SortKey, ViewMode } from './useCompetitorFilters'
+import type { SortKey, ViewMode } from '@/features/reports/hooks/useCompetitorFilters'
 import { buttonVariants } from '@/components/ui/buttonVariants'
 
 const LandscapeChart = lazy(async () => {
@@ -51,6 +51,8 @@ interface ReportContentPaneProps {
   setViewMode: (mode: ViewMode) => void
   toggleCompare: (competitorId: string) => void
   cancelledMessage: string | null
+  /** The page's analysis launcher, so quota errors surface in one place. */
+  createAnalysis: (query: string) => Promise<{ report_id: string }>
 }
 
 type SectionNavItem = {
@@ -123,6 +125,7 @@ export function ReportContentPane({
   setViewMode,
   toggleCompare,
   cancelledMessage,
+  createAnalysis,
 }: ReportContentPaneProps) {
   const { t } = useTranslation()
   const competitorRankById = useMemo(() => {
@@ -287,7 +290,7 @@ export function ReportContentPane({
         )}
 
         {!hasCompetitorSection && !allFailed && (
-          <BlueOceanState query={report.query} />
+          <BlueOceanState query={report.query} createAnalysis={createAnalysis} />
         )}
       </div>
 

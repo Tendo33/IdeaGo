@@ -2,7 +2,7 @@ import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceL
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { getCompetitorDomId } from '../competitor'
+import { getCompetitorDomId } from '@/features/reports/model/competitor'
 import type { Competitor } from '@/lib/types/research'
 import { buttonVariants } from '@/components/ui/buttonVariants'
 
