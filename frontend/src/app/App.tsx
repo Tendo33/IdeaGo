@@ -9,8 +9,15 @@ import { AuthProvider } from '@/lib/auth/AuthProvider'
 import { ProtectedRoute, AdminRoute } from '@/lib/auth/ProtectedRoute'
 import { useAuth } from '@/lib/auth/useAuth'
 import { isPricingEnabled } from '@/lib/featureFlags'
+import { onSessionEnd } from '@/lib/auth/token'
 import { UserMenu } from '@/features/auth/components/UserMenu'
+import { clearHistoryCache } from '@/features/history/historyCache'
 import { ThemeModeMenu, type ThemeMode } from './ThemeModeMenu'
+
+// User-scoped feature state is wiped whenever the session ends. Registered in
+// the shell (not the feature) so it applies even if the feature's chunk was
+// never loaded in this page view.
+onSessionEnd(clearHistoryCache)
 
 const HomePage = lazy(async () => {
   const page = await import('@/features/home/HomePage')

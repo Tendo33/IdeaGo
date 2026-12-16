@@ -10,7 +10,6 @@ const redirects: string[] = []
 vi.mock('@/lib/supabase/client', () => ({
   supabase: { auth: { signOut: vi.fn().mockResolvedValue({ error: null }) } },
 }))
-vi.mock('@/features/history/historyCache', () => ({ clearHistoryCache: vi.fn() }))
 
 import {
   fetchWithTimeout,

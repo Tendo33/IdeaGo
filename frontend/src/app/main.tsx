@@ -2,20 +2,17 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import * as Sentry from '@sentry/react'
 import '../styles/globals.css'
-import { API_BASE } from '@/lib/api/core'
-import { loadRuntimeConfig, type RuntimeConfig } from '@/lib/config/runtime'
+import { API_BASE, loadRuntimeConfig, type RuntimeConfig } from '@/lib/config/runtime'
 
 /**
  * Bootstrap order matters here.
  *
  * Public config (Supabase URL / anon key, Turnstile site key, Sentry DSN) is
  * fetched from the backend rather than baked into the bundle, so one image
- * works for any deployment. Modules that read that config do so while they are
- * being evaluated — `lib/supabase/client.ts` calls `createClient` at module
- * scope — which means the whole app module graph must be imported *after* the
- * config resolves. Hence the dynamic imports below: a static
- * `import App from './App'` would evaluate the Supabase client before the
- * fetch completes and permanently pin it to the empty fallback.
+ * works for any deployment. Config consumers read it lazily (the Supabase
+ * client is created on first use), and the app graph is still imported only
+ * after the config resolves so the first render already sees final values.
+ * This module imports nothing but `lib/config/runtime` statically.
  *
  * `loadRuntimeConfig` never rejects; it falls back to build-time `VITE_*`
  * values so local `pnpm dev` and older deployments keep working.

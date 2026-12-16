@@ -55,3 +55,14 @@ risks were fixed:
 - Deleted the wrappers, lazy-init global, JSON variant, second project-root
   computation and the forwarding `observability/__init__` barrel.
 - Result: backend 747 passed, coverage 84.1%.
+
+## Batch 4 — Frontend bootstrap, session expiry, layering (ADR-004)
+
+- Bug fixed: Supabase client was built before runtime config loaded.
+- Bug fixed: an SSE 401 logged the user out without trying the session
+  renewal fetch requests use; now both share `refreshSessionOnce` +
+  `expireSession`.
+- `lib/` no longer imports `features/`; `import.meta.env` read in one module;
+  `VITE_SENTRY_DSN` declared.
+- Guards: two ESLint architecture rules; 5 new regression tests.
+- Result: frontend lint/typecheck/build green, 254 tests passed.

@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session as SupabaseSession } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase/client'
-import { setAccessToken } from '@/lib/auth/token'
+import { notifySessionEnd, setAccessToken } from '@/lib/auth/token'
 import { AuthContext, type AuthSession } from './AuthContext'
 import { logoutAuthSession } from '@/lib/api/client'
-import { clearHistoryCache } from '@/features/history/historyCache'
 import {
   bootstrapSupabaseSession,
   hydrateProfileRole,
@@ -57,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRole('')
     setRoleLoading(false)
     setRoleError(null)
-    clearHistoryCache()
+    notifySessionEnd()
   }, [session])
 
   const patchUser = useCallback((updates: Partial<AuthSession['user']>) => {
@@ -114,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setRole('')
         setRoleLoading(false)
         setRoleError(null)
-        clearHistoryCache()
+        notifySessionEnd()
       } finally {
         if (!cancelled) {
           setLoading(false)
@@ -149,7 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const previousUserId = previousUserIdRef.current
     if (!userId || (previousUserId && previousUserId !== userId)) {
-      clearHistoryCache()
+      notifySessionEnd()
     }
     previousUserIdRef.current = userId ?? ''
   }, [userId])

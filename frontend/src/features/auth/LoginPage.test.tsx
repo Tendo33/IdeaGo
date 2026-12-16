@@ -89,6 +89,8 @@ vi.mock('@/lib/auth/useAuth', () => ({
 
 vi.mock('@/lib/auth/token', () => ({
   setAccessToken: vi.fn(),
+  // The app shell subscribes clearHistoryCache to session end.
+  notifySessionEnd: () => clearHistoryCacheMock(),
 }))
 
 vi.mock('@/lib/supabase/client', () => ({
@@ -111,10 +113,6 @@ vi.mock('@/lib/api/client', () => ({
   getMe: (...args: unknown[]) => getMeMock(...args),
   startLinuxDoAuth: (...args: unknown[]) => startLinuxDoAuthMock(...args),
   logoutAuthSession: (...args: unknown[]) => logoutAuthSessionMock(...args),
-}))
-
-vi.mock('@/features/history/historyCache', () => ({
-  clearHistoryCache: () => clearHistoryCacheMock(),
 }))
 
 function AuthStateProbe() {

@@ -41,4 +41,27 @@ export default defineConfig([
       }],
     },
   },
+  // Architecture: see docs/architecture/decisions.md (ADR-004).
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/config/runtime.ts', 'src/**/*.test.{ts,tsx}', 'src/**/__tests__/**'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: "MemberExpression[object.type='MetaProperty'][property.name='env']",
+        message: 'Read build-time env only in src/lib/config/runtime.ts.',
+      }],
+    },
+  },
+  {
+    files: ['src/lib/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['@/features/*', '@/app/*', '**/features/**', '**/app/**'],
+          message: 'lib/ and components/ are below features/ and app/; invert the dependency (e.g. lib/auth/token onSessionEnd).',
+        }],
+      }],
+    },
+  },
 ])

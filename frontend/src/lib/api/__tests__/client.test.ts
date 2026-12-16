@@ -13,13 +13,11 @@ import {
   startLinuxDoAuth,
   deleteAccount,
 } from '../client'
-import { setAccessToken } from '@/lib/auth/token'
+import { onSessionEnd, setAccessToken } from '@/lib/auth/token'
 
 const clearHistoryCacheMock = vi.fn()
-
-vi.mock('@/features/history/historyCache', () => ({
-  clearHistoryCache: () => clearHistoryCacheMock(),
-}))
+// The app shell subscribes the history cache to session end the same way.
+onSessionEnd(() => clearHistoryCacheMock())
 
 const NativeURL = globalThis.URL
 const mockFetch = vi.fn()

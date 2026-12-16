@@ -1,12 +1,13 @@
 import {
   getAccessToken,
+  notifySessionEnd,
   setAccessToken,
 } from '../auth/token'
 import { readCurrentReturnTo } from '../auth/redirect'
+import { API_BASE } from '../config/runtime'
 import { supabase } from '../supabase/client'
-import { clearHistoryCache } from '@/features/history/historyCache'
 
-export const API_BASE = `${import.meta.env.VITE_API_BASE_URL ?? ''}/api/v1`
+export { API_BASE }
 export const DEFAULT_TIMEOUT_MS = 15000
 export const ANALYSIS_TIMEOUT_MS = 30000
 
@@ -178,12 +179,21 @@ export function resetSessionRefreshState(): void {
   inFlightRefresh = null
 }
 
-function endSession(): never {
+/**
+ * The session is gone and could not be renewed: drop local credentials and
+ * user-scoped state, then send the user to login with a way back. Shared by
+ * fetch requests and the SSE stream.
+ */
+export function expireSession(): void {
   setAccessToken(null)
-  clearHistoryCache()
+  notifySessionEnd()
   supabase.auth.signOut().catch(() => {})
   const returnTo = encodeURIComponent(readCurrentReturnTo())
   window.location.href = `/login?returnTo=${returnTo}`
+}
+
+function endSession(): never {
+  expireSession()
   throw new Error('Session expired. Redirecting to login.')
 }
 

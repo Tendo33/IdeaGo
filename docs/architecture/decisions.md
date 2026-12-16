@@ -70,3 +70,31 @@ four catalog entries outlived their emitters.
 code passed to `log_error_event` with an explicit level, and nothing else.
 
 **Enforced by** `tests/test_architecture.py::test_log_error_event_codes_match_the_catalog`.
+
+## ADR-004 Frontend layering, runtime config and one session-expiry path
+
+Status: accepted (batch 4)
+
+**Context.** `main.tsx` statically imported `lib/api/core`, which imported
+`lib/supabase/client`, which called `createClient` at module scope — before
+bootstrap fetched `/api/v1/config`. Images built without `VITE_SUPABASE_*`
+therefore always got the fallback client, the exact failure the bootstrap
+comment warned about. Separately, the SSE stream had its own copy of the
+logout redirect and skipped the silent session renewal that fetch requests
+use, and three `lib/` modules imported `features/history`.
+
+**Decision.**
+- The Supabase client is created on first `supabase.auth` access, so import
+  order cannot pin stale config.
+- `lib/config/runtime.ts` is the only reader of `import.meta.env`; it owns
+  `API_BASE`.
+- `lib/api/core.expireSession` is the single "session is gone" path; fetch and
+  SSE both renew once via `refreshSessionOnce` before calling it.
+- Dependency direction: `app/` -> `features/` -> `components/`, `lib/`.
+  `lib/` signals session end through `lib/auth/token.onSessionEnd`; the app
+  shell subscribes feature state (history cache) to it.
+
+**Enforced by** `frontend/eslint.config.js`: `no-restricted-syntax` on
+`import.meta.env` outside `lib/config/runtime.ts`; `no-restricted-imports`
+forbidding `features/` and `app/` from `lib/` and `components/`. Regression
+tests: `lib/supabase/client.test.ts`, `lib/api/__tests__/useSSE.auth.test.tsx`.

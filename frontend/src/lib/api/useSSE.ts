@@ -2,10 +2,7 @@ import { useCallback, useEffect, useReducer, useRef } from 'react'
 import i18n from '@/lib/i18n/i18n'
 import { parsePipelineEvent, type PipelineEvent } from '@/lib/types/research'
 import { getStreamUrl } from '@/lib/api/client'
-import { readCurrentReturnTo } from '@/lib/auth/redirect'
-import { getAccessToken, setAccessToken } from '@/lib/auth/token'
-import { supabase } from '@/lib/supabase/client'
-import { clearHistoryCache } from '@/features/history/historyCache'
+import { authHeaders, expireSession, refreshSessionOnce } from '@/lib/api/core'
 import { findLastSseBoundary, parseSseChunk, shouldRetrySseStatus } from '@/lib/api/sse/parser'
 import { sseReducer } from '@/lib/api/sse/reducer'
 import { recordClientMetric } from '@/lib/telemetry/clientMetrics'
@@ -48,14 +45,6 @@ function clearReconnectTimer(timerRef: React.RefObject<ReturnType<typeof setTime
   }
 }
 
-function redirectToLogin(): void {
-  setAccessToken(null)
-  clearHistoryCache()
-  supabase.auth.signOut().catch(() => {})
-  const returnTo = encodeURIComponent(readCurrentReturnTo())
-  window.location.href = `/login?returnTo=${returnTo}`
-}
-
 function parseBufferedEvents(buffer: string): Array<{ eventType: string; data: string }> {
   if (!buffer.trim()) {
     return []
@@ -79,6 +68,8 @@ export function useSSE(reportId: string | null): UseSSEResult {
   const reconnectAttemptsRef = useRef(0)
   const lastFailureReasonRef = useRef<string | null>(null)
   const isCompleteRef = useRef(false)
+  // One silent session renewal per connection, mirroring fetchWithTimeout.
+  const authRenewalTriedRef = useRef(false)
   const connectRef = useRef<((id: string) => void) | null>(null)
 
   useEffect(() => {
@@ -114,6 +105,7 @@ export function useSSE(reportId: string | null): UseSSEResult {
 
       const confirmConnection = () => {
         attemptRef.current = 0
+        authRenewalTriedRef.current = false
         if (!hasConfirmedConnection) {
           hasConfirmedConnection = true
           reconnectAttemptsRef.current = 0
@@ -123,19 +115,24 @@ export function useSSE(reportId: string | null): UseSSEResult {
       }
 
       try {
-        const headers: Record<string, string> = { Accept: 'text/event-stream' }
-        const token = getAccessToken()
-        if (token) headers.Authorization = `Bearer ${token}`
-
         const response = await fetch(url, {
-          headers,
+          headers: { Accept: 'text/event-stream', ...authHeaders() },
           signal: controller.signal,
           credentials: 'include',
         })
 
         if (!response.ok || !response.body) {
           if (response.status === 401) {
-            redirectToLogin()
+            if (!authRenewalTriedRef.current) {
+              authRenewalTriedRef.current = true
+              const renewed = await refreshSessionOnce()
+              if (renewed && !controller.signal.aborted) {
+                connectRef.current?.(id)
+                return
+              }
+              if (controller.signal.aborted) return
+            }
+            expireSession()
             return
           }
           if (!response.ok && !shouldRetrySseStatus(response.status)) {

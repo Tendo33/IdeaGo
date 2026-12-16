@@ -7,16 +7,11 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T04 Frontend: runtime config, auth and SSE correctness
-- `lib/supabase/client.ts` builds the client at import time, before
-  `main.tsx` awaits `/api/v1/config` (static import chain via `lib/api/core.ts`).
-- `useSSE.ts` re-implements `redirectToLogin`/auth headers and skips
-  `refreshSessionOnce` on 401.
-- `lib/*` imports `features/history/historyCache` (dependency inversion).
-- `AuthContext.session.access_token` is written but never read; `token.ts` is the real owner.
-End state: lazy Supabase client, one request/refresh path shared by fetch and
-SSE, `lib/auth` emits session-ended to subscribers. Guard: ESLint
-`no-restricted-imports` forbidding `@/features/*` from `lib/`.
+### T04b Auth session state has two owners
+`AuthContext.session.access_token` is written but never read; `lib/auth/token.ts`
+is the real owner and is updated after refresh while the context copy goes
+stale. `AuthCallback.tsx:61-75` re-implements `sessionBootstrap.recoverCookieSession`.
+End state: drop `access_token` from `AuthSession`; reuse `recoverCookieSession`.
 
 ### T05 Source adapters: one base, honest protocol
 Six byte-identical copies of `_resolve_query`, `_extract_query_*`,

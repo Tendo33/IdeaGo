@@ -21,6 +21,9 @@
  * (the single-container default) leave it empty and need nothing at build time.
  */
 
+/** Backend API root. Build-time only: it locates `/config` itself. */
+export const API_BASE = `${import.meta.env.VITE_API_BASE_URL ?? ''}/api/v1`
+
 export interface RuntimeConfig {
   supabaseUrl: string
   supabaseAnonKey: string
