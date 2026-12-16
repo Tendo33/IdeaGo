@@ -278,10 +278,7 @@ frontend/src/
 
 ### Documentation Map
 
-- Trellis spec entrypoint: [.trellis/spec/README.md](.trellis/spec/README.md)
-- Backend conventions: [.trellis/spec/backend/index.md](.trellis/spec/backend/index.md)
-- Frontend conventions: [.trellis/spec/frontend/index.md](.trellis/spec/frontend/index.md)
-- Settings & logging: [.trellis/spec/backend/config-logging.md](.trellis/spec/backend/config-logging.md)
+- Developer & agent guide: [AGENTS.md](AGENTS.md)
 - Deployment runbook: [DEPLOYMENT.md](DEPLOYMENT.md)
 
 ### Verification Commands

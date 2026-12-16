@@ -67,7 +67,7 @@ test = [
 [project.urls]
 Homepage = "https://github.com/Tendo33/ideago"
 Repository = "https://github.com/Tendo33/ideago"
-Documentation = "https://github.com/Tendo33/ideago/tree/main/.trellis/spec"
+Documentation = "https://github.com/Tendo33/ideago#readme"
 Changelog = "https://github.com/Tendo33/ideago/blob/main/CHANGELOG.md"
 "Bug Tracker" = "https://github.com/Tendo33/ideago/issues"
 
@@ -95,7 +95,6 @@ exclude = [
     ".ruff_cache",
     ".svn",
     ".tox",
-    ".trellis",
     ".venv",
     ".vscode",
     "__pypackages__",

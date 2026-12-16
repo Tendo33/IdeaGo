@@ -278,10 +278,7 @@ frontend/src/
 
 ### 文档导航
 
-- Trellis spec 入口：[.trellis/spec/README.md](.trellis/spec/README.md)
-- 后端约定：[.trellis/spec/backend/index.md](.trellis/spec/backend/index.md)
-- 前端约定：[.trellis/spec/frontend/index.md](.trellis/spec/frontend/index.md)
-- 配置与日志说明：[.trellis/spec/backend/config-logging.md](.trellis/spec/backend/config-logging.md)
+- 开发与 Agent 入口：[AGENTS.md](AGENTS.md)
 - 部署说明：[DEPLOYMENT.md](DEPLOYMENT.md)
 
 ### 验证命令

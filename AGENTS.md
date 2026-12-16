@@ -1,27 +1,40 @@
-# Codex Project Instructions
+# IdeaGo
 
-Use this file as the Codex entrypoint for IdeaGo on the `main` branch.
+AI 驱动的创业点子竞品调研产品：FastAPI 后端 + React/Vite 前端。本文件是唯一入口，`CLAUDE.md` 只做指针。
 
-## Read Order
+## 双版本分支
 
-1. Start with [.trellis/spec/README.md](.trellis/spec/README.md).
-2. Read [.trellis/spec/shared/index.md](.trellis/spec/shared/index.md) and [.trellis/spec/shared/verification.md](.trellis/spec/shared/verification.md).
-3. For backend work, read [.trellis/spec/backend/index.md](.trellis/spec/backend/index.md).
-4. For frontend work, read [.trellis/spec/frontend/index.md](.trellis/spec/frontend/index.md).
-5. For non-trivial changes, read [.trellis/spec/guides/pre-implementation-checklist.md](.trellis/spec/guides/pre-implementation-checklist.md).
+- `main`：匿名 / 个人部署版。
+- `saas`：托管 / 商业版，含认证、计费、Supabase、配额与后台。
+- 共享的产品改动优先落 `main`，再合到 `saas`。
+- **不要把 `saas` 专有的运行时依赖（auth、billing、Supabase、Stripe、LinuxDo、quota、admin）搬回 `main`。**
+- 动手前先看当前分支，改动要落在正确的版本上。
 
-## Branch Guardrails
+## 结构
 
-- `main` is the anonymous/personal deployment edition.
-- `saas` is the hosted/commercial edition built on top of `main`.
-- Shared product work flows `main -> saas` when practical.
-- Do not add hosted runtime dependencies, auth, Supabase, Stripe, LinuxDo,
-  profile, admin, quota, or billing requirements to `main`.
+- `src/ideago/`：后端包。`api/app.py` 是 FastAPI 入口，按 `api/`、`cache/`、`config/`、`contracts/`、`core/`、`http/`、`llm/`、`models/`、`observability/`、`pipeline/`、`sources/`、`utils/` 分层。
+- `frontend/`：React + Vite，包管理固定 pnpm（`frontend/pnpm-lock.yaml`）。
+- `docs/`：设计文档。`DEPLOYMENT.md`：部署说明。
 
-## Working Rules
+## 命令
 
-- Treat `.trellis/spec/` as the only detailed AI collaboration source of truth.
-- Keep changes small, typed, and branch-correct.
-- Update `.trellis/spec/` whenever behavior, structure, scripts, adapters, public APIs, verification commands, or stack choices change.
-- Use `pnpm` for the frontend and `uv` for Python.
-- Do not claim completion without running the checks that match the changed surface.
+```bash
+uv sync                                        # 后端依赖
+uv run python -m ideago                        # 本地起后端
+uv run ruff check src tests scripts
+uv run ruff format --check src tests scripts
+uv run mypy src
+uv run pytest                                  # 全量测试，带覆盖率
+pnpm --prefix frontend install
+pnpm --prefix frontend run dev
+pnpm --prefix frontend run lint
+pnpm --prefix frontend run typecheck
+pnpm --prefix frontend run test
+pnpm --prefix frontend run build
+```
+
+Python `>=3.10`。
+
+## 验证
+
+改了哪一层就跑到哪一层：后端改动跑 ruff、mypy 与 pytest，前端改动跑 lint、typecheck、test 与 build。没跑过对应检查不要说完成。
