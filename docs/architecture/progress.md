@@ -703,3 +703,23 @@ against the code; this batch and the next fix what it found.
 - The report header menu's button item is a `<Button>`; only its download
   link keeps `buttonVariants`. The chart placeholder is written once.
 - Result: frontend lint/typecheck/build green, 260 tests passed.
+
+## Batch 43 — Guard gaps and doc corrections from the per-area check
+
+- Guards: the env rule also rejects `from os import environ/getenv`; the
+  feature-isolation lint rule also catches relative imports that climb into a
+  sibling feature (checked with an `admin → ../reports` import).
+- pre-commit ran ruff from a pinned hook repo (`v0.15.8`) next to the
+  `uv.lock` pin; ruff and ruff format now run through `uv run` like mypy, so
+  one lock decides the version. `pre-commit run --all-files` passes.
+- `supabase_admin._coerce_plan_limit` (a converter the name rule missed)
+  accepted `True` as a limit of 1; it is now `_effective_plan_limit` on top
+  of `non_negative_int`.
+- README state table lists the three small module-level caches it was
+  missing (dev auth sessions, readiness probe, quota-warning de-dup).
+- `areas.md` corrected where the verifier showed it was wrong: two
+  documented `fetch` exceptions, route-local schemas and client-local DTOs,
+  `json_body` scope, the 401 refresh-and-replay retry, and area 2/4/11 open
+  items. New decision D09: the default daily quota has two sources (SQL
+  `get_plan_limit` returns 5; display uses `DAILY_ANALYSIS_LIMIT`).
+- Result: backend 787 passed, mypy clean; frontend lint green.

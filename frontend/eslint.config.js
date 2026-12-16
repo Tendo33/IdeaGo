@@ -30,7 +30,8 @@ const FEATURES = readdirSync(new URL('./src/features', import.meta.url), { withF
   .filter(entry => entry.isDirectory())
   .map(entry => entry.name)
 const otherFeatures = feature => ({
-  regex: `^@/features/(?!${feature}/)(?!history/useReportsList$)`,
+  // Alias imports, plus relative imports that climb into a sibling feature.
+  regex: `^(@/features/|(\\.\\./)+)(?!${feature}/)(?!history/useReportsList$)(${FEATURES.join('|')})(/|$)`,
   message: 'Features must not import other features; move the shared piece to components/ or lib/.',
 })
 // One analysis launcher owns quota state: ReportPage -> useCreateAnalysis.

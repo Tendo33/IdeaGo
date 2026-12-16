@@ -14,20 +14,20 @@ repos:
       - id: check-merge-conflict
       - id: debug-statements
 
-  # Ruff for linting and formatting
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.8
-    hooks:
-      # Ruff linter
-      - id: ruff
-        args: [--fix, --exit-non-zero-on-fix]
-      # Ruff formatter (this is what formats the code)
-      - id: ruff-format
-
-  # mypy runs from the project environment so it sees the installed packages
-  # and the [tool.mypy] settings in pyproject.toml.
+  # ruff and mypy run from the project environment, so their versions come
+  # from uv.lock (the same ones CI uses) and they read pyproject.toml.
   - repo: local
     hooks:
+      - id: ruff
+        name: ruff
+        entry: uv run ruff check --fix --exit-non-zero-on-fix
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types: [python]
       - id: mypy
         name: mypy
         entry: uv run mypy

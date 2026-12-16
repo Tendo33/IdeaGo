@@ -73,3 +73,11 @@ removed them, but saas `AGENTS.md` says not to delete them casually.
 icon map and `lib/types/research.ts` handle it, but no source has ever
 produced it. Deleting it changes the public `Platform` enum in the report
 contract; decide whether stored reports or clients can carry it first.
+
+### D09 Default daily quota has two sources (data + deployment)
+Enforcement uses `public.get_plan_limit()`, which returns a hard-coded `5`
+(`supabase/migrations/002_quota_functions.sql`), while display paths and
+admin views fall back to `settings.daily_analysis_limit`. Changing
+`DAILY_ANALYSIS_LIMIT` alone makes the shown limit disagree with the enforced
+one. One source means either a migration that reads a config table or
+removing the setting; both change operator-facing behaviour.

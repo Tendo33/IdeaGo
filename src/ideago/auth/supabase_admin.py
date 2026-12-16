@@ -18,6 +18,7 @@ from ideago.http.errors import DependencyUnavailableError
 from ideago.observability.error_catalog import log_error_event
 from ideago.observability.log_config import get_logger
 from ideago.observability.metrics import metrics as app_metrics
+from ideago.utils.coerce import non_negative_int
 
 logger = get_logger(__name__)
 _DAILY_PLAN_NAME = "daily"
@@ -41,10 +42,10 @@ class BillingProfileLookupError(RuntimeError):
         self.detail = detail
 
 
-def _coerce_plan_limit(override: object) -> int:
-    if isinstance(override, int) and override >= 0:
-        return override
-    return _daily_analysis_limit()
+def _effective_plan_limit(override: object) -> int:
+    """A per-user override when it is a valid count, else the default."""
+    limit = non_negative_int(override)
+    return _daily_analysis_limit() if limit is None else limit
 
 
 @dataclass
@@ -477,7 +478,7 @@ async def list_profiles(
             payload = dict(row)
             payload.setdefault("deletion_pending", False)
             payload.setdefault("deleted_at", None)
-            payload["plan_limit"] = _coerce_plan_limit(
+            payload["plan_limit"] = _effective_plan_limit(
                 payload.pop("plan_limit_override", None)
             )
             normalized.append(payload)
@@ -535,7 +536,7 @@ async def set_user_quota(
         rows = resp.json()
         if isinstance(rows, list) and rows:
             updated = dict(rows[0])
-            updated["plan_limit"] = _coerce_plan_limit(
+            updated["plan_limit"] = _effective_plan_limit(
                 updated.pop("plan_limit_override", None)
             )
             return updated

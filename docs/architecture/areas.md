@@ -21,20 +21,26 @@ guard that keeps it that way, and what is still open. Paths are relative to
 
 - **Owner:** report and research models in `models/research.py`; pipeline
   stages in `pipeline/` (intent → query planning → sources → extraction →
-  aggregation → assembly); quota and plan rules in the database
+  aggregation → assembly); quota enforcement in the database
   (`get_plan_limit`, quota RPCs) behind `auth/supabase_admin.py`.
 - **Guards:** layer ranks (`test_packages_only_import_lower_layers`);
   contract tests on the report shape (`research.contract.test.ts`).
-- **Open:** D02 (two query-family vocabularies), D08 (phantom
-  `Platform.GOOGLE_TRENDS`).
+- **Open:** D02 (two query-family vocabularies, including two `_slugify`
+  helpers), D08 (phantom `Platform.GOOGLE_TRENDS`), D09 (the default daily
+  quota lives in both SQL and settings).
 
 ## 3. API and data contracts
 
-- **Owner:** routes in `api/routes/`, schemas in `api/schemas.py`, error
-  codes in `api/errors.py`; frontend types in `lib/types/`, requests through
-  `lib/api/core.request`.
+- **Owner:** routes in `api/routes/`; shared request/response models in
+  `api/schemas.py`, route-local ones next to their route (config, auth,
+  billing, admin); error codes and the one error envelope
+  (`error_response`) in `api/errors.py`. Frontend: domain types in
+  `lib/types/`, endpoint DTOs next to their client in `lib/api/*Client.ts`,
+  requests through `lib/api/core.request`.
 - **Guards:** `test_every_error_code_is_raised`; ESLint blocks raw `fetch`
-  outside `lib/api/core`; report field-order contract test.
+  outside `lib/api/core`, except the SSE stream (`lib/api/useSSE.ts`) and
+  the runtime-config bootstrap (`lib/config/runtime.ts`), which run before or
+  beside the request helper; report field-order contract test.
 - **Open:** D04 (auth profile failures map to 503, 400 or 403 depending on
   the route).
 
@@ -44,8 +50,10 @@ guard that keeps it that way, and what is still open. Paths are relative to
   client state: session in `lib/auth` (`AuthProvider`, `token.ts` as the one
   access-token owner), theme in `ThemeProvider`, history pages in
   `features/history/historyCache`, run progress in `lib/api/useSSE` and
-  `features/reports/hooks/*`; backend process state in `api/runtime_state.py`
-  behind `api/dependencies.py`.
+  `features/reports/hooks/*` (run-over check: `isSettledRuntimeStatus`);
+  backend process state: run registries in `api/runtime_state.py` behind
+  `api/dependencies.py`, plus three small module caches listed in the
+  README state table.
 - **Guards:** single-launcher ESLint rule (`startAnalysis` only via
   `useCreateAnalysis`); state ownership table in the README.
 - **Open:** none.
@@ -54,9 +62,11 @@ guard that keeps it that way, and what is still open. Paths are relative to
 
 - **Owner:** reports through `cache/base.ReportRepository` (Supabase in
   hosted, `FileCache` in dev); every service-role Supabase call through
-  `http/supabase.py`; caches: `auth/session_cache.py`, JWKS in
+  `http/supabase.py`; user-facing Auth URLs (issuer, JWKS, `/auth/v1/user`)
+  derive from the normalised `SUPABASE_URL` in `Settings`; caches: `auth/session_cache.py`, JWKS in
   `auth/dependencies.py`, `features/history/historyCache.ts`.
-- **Guards:** `test_postgrest_urls_are_only_built_by_the_gateway`,
+- **Guards:** `test_postgrest_urls_are_only_built_by_the_gateway` (also
+  rejects `auth/v1` literals outside the gateway and settings),
   `test_service_role_key_is_only_read_by_the_gateway`,
   `test_async_clients_are_only_created_by_shared_pools_or_sources`.
 - **Open:** none.
@@ -66,8 +76,9 @@ guard that keeps it that way, and what is still open. Paths are relative to
 - **Owner:** backend `config/settings.py` (the only env reader); frontend
   `lib/config/runtime.ts` (the only `import.meta.env` reader) plus the
   public config served by `GET /api/v1/config`.
-- **Guards:** `test_environment_is_only_read_by_settings`; ESLint
-  `no-restricted-syntax` on `import.meta.env` outside `runtime.ts`.
+- **Guards:** `test_environment_is_only_read_by_settings` (attribute reads
+  and `from os import environ/getenv`); ESLint `no-restricted-syntax` on
+  `import.meta.env` outside `runtime.ts`.
 - **Open:** D03 (settings restructuring; orchestration profiles validated
   twice), D06 (container defaults).
 
@@ -75,14 +86,17 @@ guard that keeps it that way, and what is still open. Paths are relative to
 
 - **Owner:** upstream outages are `http/errors.DependencyUnavailableError`,
   mapped once to 503 in `api/exception_handlers.py` (ADR-007); malformed
-  upstream JSON is `sources/errors.json_body`; frontend errors are
-  `lib/api/core.ApiError`.
+  JSON from search sources is `sources/errors.json_body` (Supabase responses
+  are parsed directly; a bad body there surfaces as 500, and changing that to
+  503 is a contract change); frontend errors are `lib/api/core.ApiError`.
 - **Retries:** each is a different policy on purpose: LLM calls retry with
   jittered exponential backoff and endpoint failover (`llm/chat_model.py`);
   Product Hunt retries a rate limit once if it fits the budget; Reddit
   refreshes an expired token once; Stripe relies on webhook redelivery;
   status polling backs off (`api/routes/analyze.py`, frontend
-  `useReportStatusResolution`); SSE reconnects through `useSSE`.
+  `useReportStatusResolution`); SSE reconnects through `useSSE`; a 401
+  refreshes the session once and replays the request (`lib/api/core`,
+  `useSSE`).
 - **Guards:** `test_routes_do_not_remap_dependency_errors`.
 - **Open:** none.
 
@@ -98,9 +112,11 @@ guard that keeps it that way, and what is still open. Paths are relative to
 
 ## 9. Auth and permissions
 
-- **Owner:** session tokens in `auth/session.py`; request identity in
+- **Owner:** session tokens and OAuth `state` tokens in `auth/session.py`
+  (the only `jwt.encode`); request identity in
   `auth/dependencies.py`; admin role only from `profiles.role`; report
-  ownership in `api/report_access.py`; frontend session in `lib/auth`.
+  ownership in `api/report_access.py`; frontend session in `lib/auth`
+  (`isUsableSession` decides whether a Supabase session can be used).
 - **Guards:** `test_session_tokens_have_one_owner`; route tests for
   ownership.
 - **Open:** D04; billing vs auth redirect check (with D01, billing routes
@@ -111,9 +127,9 @@ guard that keeps it that way, and what is still open. Paths are relative to
 - **Owner:** ADR-004 (frontend layers: `app` > `features` > `components` >
   `lib`), ADR-005 (backend package ranks); the public surface table in the
   README.
-- **Guards:** layer test; ESLint layering, feature isolation (only
-  `history/useReportsList` crosses features); private names never imported
-  across modules.
+- **Guards:** layer test; ESLint layering, feature isolation for alias and
+  relative imports (only `history/useReportsList` crosses features); private
+  names never imported across modules.
 - **Open:** D07 (stale `.cursor/` and `.agents/` rule files).
 
 ## 11. Utilities and shared infrastructure
@@ -122,7 +138,9 @@ guard that keeps it that way, and what is still open. Paths are relative to
   `utils/text_utils.py`, `pipeline/text.py` (pipeline string helpers),
   `http/clients.py` (HTTP pools); frontend `lib/utils/` (`text`,
   `dateLocale`, `safeUrl`, `useDocumentTitle`, `useSearchPaging`),
-  `lib/i18n/language.ts`.
+  `lib/i18n/language.ts`; reduced motion through framer-motion's
+  `useReducedMotion` (the landing page reads the media query itself to keep
+  framer-motion out of its chunk).
 - **Guards:** `test_value_coercion_lives_in_utils_coerce`; i18n key test.
 - **Open:** none.
 
@@ -134,11 +152,13 @@ guard that keeps it that way, and what is still open. Paths are relative to
   Dockerfile); `.github/workflows/` (CI, image, release); shared test
   helpers in `tests/conftest.py` and `tests/support.py`.
 - **Guards:** CI runs ruff, format, mypy, pytest, frontend lint, typecheck,
-  test and build; pre-commit hooks.
+  test and build; pre-commit runs ruff, ruff format and mypy through `uv run`,
+  so hook versions come from `uv.lock` like CI's.
 - **Image check:** no container runtime on the governance machine. Batch 41
   reproduced the Dockerfile stages by hand instead: corepack resolved
   pnpm 10.17.1 from `package.json`, `uv sync --no-dev --frozen` on Python
   3.13 installed no dev packages, and `python -m ideago` served
   `/api/v1/health`, `/` and `/api/v1/config` with 200 and shut down cleanly.
 - **Open:** D05 (Python support range), D06 (tag runs CI twice, migration
-  snapshot mismatch).
+  snapshot mismatch, `HEALTHCHECK` reads `PORT` from the process env while the
+  app also reads `.env`).

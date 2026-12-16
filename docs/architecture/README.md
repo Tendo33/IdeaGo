@@ -102,6 +102,9 @@ names starting with `_` never cross a module boundary
 | Session liveness cache | `auth/session_cache.py` | TTL |
 | JWKS cache | `auth/dependencies.py` | TTL |
 | HTTP pools | `http/clients.py` | Process, closed in lifespan |
+| Dev-mode auth sessions (no Supabase) | `auth/session_store.py` `_memory_sessions` | Process |
+| Readiness probe result | `api/routes/health.py` `_probe_cache` | Short TTL |
+| "Quota warning sent today" per user | `api/routes/analyze.py` `_quota_warning_sent` (bounded) | Day |
 
 ## Frontend (`frontend/src`)
 

@@ -285,6 +285,12 @@ def test_environment_is_only_read_by_settings() -> None:
             )
             if chain in {"os.environ", "os.getenv", "os.environ.get", "getenv"}:
                 offenders.append(f"{rel}:{node.lineno}")
+            elif (
+                isinstance(node, ast.ImportFrom)
+                and node.module == "os"
+                and {alias.name for alias in node.names} & {"environ", "getenv"}
+            ):
+                offenders.append(f"{rel}:{node.lineno} imports os.environ/getenv")
     assert not offenders, (
         f"Add a field to config/settings.py instead of reading env: {offenders}"
     )
