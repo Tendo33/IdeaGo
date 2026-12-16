@@ -466,3 +466,11 @@ in the batches below.
   `frontend/package.json`.
 - Removed the `slow`/`integration`/`unit` pytest markers; no test used them.
 - Result: backend 778 passed; full checks on both stacks green (see Status).
+
+## Review of batches 25–28
+
+An independent reviewer found no regressions. Visible differences that are
+intended: App Store, GitHub and Hacker News now raise `SourceSearchError`
+for bad JSON (handled the same as before by `QuerySource`); the Product Hunt
+message is the shared "Invalid JSON response"; ArrowDown from the menu
+container now lands on the first item.
