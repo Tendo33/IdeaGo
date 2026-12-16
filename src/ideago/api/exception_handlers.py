@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from ideago.api.errors import AppError, ErrorCode
+from ideago.http.errors import DependencyUnavailableError
 from ideago.observability.error_catalog import AlertLevel, log_error_event
 
 if TYPE_CHECKING:
@@ -21,6 +22,7 @@ _STATUS_TO_ERROR_CODE = {
     404: ErrorCode.NOT_FOUND,
     503: ErrorCode.DEPENDENCY_UNAVAILABLE,
 }
+_DEPENDENCY_UNAVAILABLE_MESSAGE = "Service temporarily unavailable. Please retry."
 
 
 def register_exception_handlers(
@@ -44,6 +46,28 @@ def register_exception_handlers(
         return JSONResponse(
             status_code=exc.status_code,
             content={"error": exc.detail},
+        )
+
+    @app.exception_handler(DependencyUnavailableError)
+    async def _dependency_error_handler(
+        request: Request, exc: DependencyUnavailableError
+    ) -> JSONResponse:
+        log_error_event_fn(
+            logger,
+            error_code=ErrorCode.DEPENDENCY_UNAVAILABLE.value,
+            subsystem="api",
+            trace_id=getattr(request.state, "trace_id", ""),
+            message="upstream dependency unavailable",
+            details={"dependency": exc.dependency, "error": str(exc)},
+        )
+        return JSONResponse(
+            status_code=503,
+            content={
+                "error": {
+                    "code": ErrorCode.DEPENDENCY_UNAVAILABLE.value,
+                    "message": _DEPENDENCY_UNAVAILABLE_MESSAGE,
+                }
+            },
         )
 
     @app.exception_handler(RequestValidationError)

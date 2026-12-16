@@ -17,7 +17,6 @@ from fastapi import APIRouter, Depends
 from sse_starlette.sse import EventSourceResponse
 
 from ideago.api.dependencies import (
-    DedupReservationUnavailableError,
     active_analysis_count,
     active_analysis_count_for_user,
     cleanup_report_runs,
@@ -395,15 +394,11 @@ async def start_analysis(
                 "Detected stale dedup reservation for report {}. Retrying reserve.",
                 existing_report_id,
             )
-    except DedupReservationUnavailableError as exc:
+    except DependencyUnavailableError:
         app_metrics.increment_event(
             "analysis_start_failed", reason="reservation_unavailable"
         )
-        raise AppError(
-            503,
-            ErrorCode.INTERNAL_ERROR,
-            "Unable to reserve analysis slot. Please retry.",
-        ) from exc
+        raise
 
     if not report_id:
         app_metrics.increment_event(
@@ -418,7 +413,12 @@ async def start_analysis(
     # One atomic check-and-increment. A separate read beforehand cost an extra
     # round trip and opened a race window: the read could pass, concurrent
     # requests could exhaust the quota, and this request would still charge.
-    charged_quota = await check_and_increment_quota(user.id)
+    try:
+        charged_quota = await check_and_increment_quota(user.id)
+    except DependencyUnavailableError:
+        app_metrics.increment_event("analysis_start_failed", reason="quota_unavailable")
+        await release_processing_report(report_id)
+        raise
     if not charged_quota.allowed:
         app_metrics.increment_event(
             "analysis_start_failed",

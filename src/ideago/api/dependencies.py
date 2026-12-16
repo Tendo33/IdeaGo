@@ -20,6 +20,7 @@ from ideago.api.runtime_state import (
 from ideago.cache.base import ReportRepository
 from ideago.config.settings import get_settings
 from ideago.http import supabase
+from ideago.http.errors import DependencyUnavailableError
 from ideago.llm.chat_model import ChatModelClient
 from ideago.observability.error_catalog import log_error_event
 from ideago.observability.log_config import get_logger
@@ -47,11 +48,8 @@ _report_run_registry = ReportRunRegistry(
     lock=_runtime_state_lock,
 )
 _processing_dedup_registry = ProcessingDedupRegistry(_runtime_state_lock)
+_DEDUP_DEPENDENCY = "supabase_processing_dedup"
 _pipeline_task_registry = PipelineTaskRegistry(_runtime_state_lock)
-
-
-class DedupReservationUnavailableError(RuntimeError):
-    """Raised when the distributed processing dedup store is unavailable."""
 
 
 def get_cache() -> ReportRepository:
@@ -202,8 +200,10 @@ async def _pg_reserve(key: str, report_id: str, user_id: str) -> str | None:
             details={"status_code": resp.status_code},
             message="reserve_processing_slot RPC returned non-200",
         )
-        raise DedupReservationUnavailableError("dedup reservation unavailable")
-    except DedupReservationUnavailableError:
+        raise DependencyUnavailableError(
+            "dedup reservation unavailable", dependency=_DEDUP_DEPENDENCY
+        )
+    except DependencyUnavailableError:
         raise
     except httpx.TimeoutException:
         log_error_event(
@@ -212,8 +212,8 @@ async def _pg_reserve(key: str, report_id: str, user_id: str) -> str | None:
             subsystem="processing_dedup",
             message="reserve_processing_slot RPC timeout",
         )
-        raise DedupReservationUnavailableError(
-            "dedup reservation unavailable"
+        raise DependencyUnavailableError(
+            "dedup reservation unavailable", dependency=_DEDUP_DEPENDENCY
         ) from None
     except httpx.HTTPError:
         log_error_event(
@@ -223,8 +223,8 @@ async def _pg_reserve(key: str, report_id: str, user_id: str) -> str | None:
             message="reserve_processing_slot RPC HTTP error",
             include_exception=True,
         )
-        raise DedupReservationUnavailableError(
-            "dedup reservation unavailable"
+        raise DependencyUnavailableError(
+            "dedup reservation unavailable", dependency=_DEDUP_DEPENDENCY
         ) from None
     except Exception:
         log_error_event(
@@ -234,8 +234,8 @@ async def _pg_reserve(key: str, report_id: str, user_id: str) -> str | None:
             message="reserve_processing_slot RPC unexpected error",
             include_exception=True,
         )
-        raise DedupReservationUnavailableError(
-            "dedup reservation unavailable"
+        raise DependencyUnavailableError(
+            "dedup reservation unavailable", dependency=_DEDUP_DEPENDENCY
         ) from None
 
 

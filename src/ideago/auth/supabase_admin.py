@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import Any
 
 from ideago.auth import session_cache
 from ideago.config.settings import get_settings
@@ -55,12 +56,39 @@ class QuotaResult:
     error: str = ""
 
 
+_QUOTA_DEPENDENCY = "supabase_quota"
+
+
+async def _quota_rpc(function: str, user_id: str) -> dict[str, Any]:
+    """Call a quota RPC; any failure means quota state is unknown (fail closed)."""
+    try:
+        resp = await supabase.rpc(function, payload={"p_user_id": user_id})
+        data = resp.json() if resp.status_code == 200 else None
+    except Exception as exc:
+        raise DependencyUnavailableError(
+            f"{function} RPC failed", dependency=_QUOTA_DEPENDENCY
+        ) from exc
+    if resp.status_code != 200:
+        raise DependencyUnavailableError(
+            f"{function} RPC returned {resp.status_code}: "
+            f"{supabase.safe_error_detail(resp)}",
+            dependency=_QUOTA_DEPENDENCY,
+        )
+    if not isinstance(data, dict):
+        raise DependencyUnavailableError(
+            f"{function} RPC returned an invalid payload",
+            dependency=_QUOTA_DEPENDENCY,
+        )
+    return data
+
+
 async def check_and_increment_quota(user_id: str) -> QuotaResult:
     """Call the DB function to atomically check + increment quota.
 
     Returns a QuotaResult. If Supabase is not configured, allows by default
     (graceful degradation for local dev without Supabase).
-    When configured but the RPC fails, denies by default to prevent abuse.
+    When configured but the RPC fails, raises ``DependencyUnavailableError``
+    so the request fails closed with 503 instead of reporting an exhausted quota.
     """
     if not supabase.is_configured():
         logger.debug("Supabase not configured; skipping quota check")
@@ -71,66 +99,13 @@ async def check_and_increment_quota(user_id: str) -> QuotaResult:
             plan=_DAILY_PLAN_NAME,
         )
 
-    try:
-        resp = await supabase.rpc(
-            "check_and_increment_quota",
-            payload={"p_user_id": user_id},
-        )
-        if resp.status_code != 200:
-            logger.warning(
-                "Quota RPC failed: {} {}",
-                resp.status_code,
-                supabase.safe_error_detail(resp),
-            )
-            return QuotaResult(
-                allowed=False,
-                usage_count=0,
-                plan_limit=0,
-                plan="unknown",
-                error="quota_check_failed",
-            )
-        data = resp.json()
-        return QuotaResult(
-            allowed=data.get("allowed", True),
-            usage_count=data.get("usage_count", 0),
-            plan_limit=data.get("plan_limit", 0),
-            plan=data.get("plan", "free"),
-            error=data.get("error", ""),
-        )
-    except Exception:
-        logger.opt(exception=True).warning("Quota check error")
-        return QuotaResult(
-            allowed=False,
-            usage_count=0,
-            plan_limit=0,
-            plan="unknown",
-            error="quota_check_error",
-        )
-
-
-async def check_quota_available(user_id: str) -> QuotaResult:
-    """Read quota without consuming usage and evaluate whether work is allowed."""
-    info = await get_quota_info(user_id)
-    if info.get("error"):
-        error = str(info["error"])
-        return QuotaResult(
-            allowed=False,
-            usage_count=0,
-            plan_limit=0,
-            plan="unknown",
-            error=error,
-        )
-
-    usage_count = int(info.get("usage_count", 0) or 0)
-    plan_limit = int(info.get("plan_limit", 0) or 0)
-    plan = str(info.get("plan", _DAILY_PLAN_NAME) or _DAILY_PLAN_NAME)
-    allowed = plan_limit <= 0 or usage_count < plan_limit
+    data = await _quota_rpc("check_and_increment_quota", user_id)
     return QuotaResult(
-        allowed=allowed,
-        usage_count=usage_count,
-        plan_limit=plan_limit,
-        plan=plan,
-        error="" if allowed else "quota_exceeded",
+        allowed=data.get("allowed", True),
+        usage_count=data.get("usage_count", 0),
+        plan_limit=data.get("plan_limit", 0),
+        plan=data.get("plan", "free"),
+        error=data.get("error", ""),
     )
 
 
@@ -184,22 +159,7 @@ async def get_quota_info(user_id: str) -> dict:
             "reset_at": "",
         }
 
-    try:
-        resp = await supabase.rpc(
-            "get_quota_info",
-            payload={"p_user_id": user_id},
-        )
-        if resp.status_code != 200:
-            logger.warning(
-                "Quota info RPC failed: {} {}",
-                resp.status_code,
-                supabase.safe_error_detail(resp),
-            )
-            return {"error": "rpc_failed"}
-        return resp.json()
-    except Exception:
-        logger.opt(exception=True).warning("Quota info error")
-        return {"error": "network_error"}
+    return await _quota_rpc("get_quota_info", user_id)
 
 
 async def ensure_profile_exists(

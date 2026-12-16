@@ -44,7 +44,7 @@ no known violations.
 | Retention / cleanup RPCs | `observability/retention.py` | `tests/test_retention.py` |
 | Settings / env vars | `config/settings.py` | `tests/test_architecture.py` |
 | API error codes | `api/errors.py` `ErrorCode` | frontend contract test |
-| Upstream-unavailable error | `http/errors.py` `DependencyUnavailableError` | layering test |
+| Upstream-unavailable error | `http/errors.py` `DependencyUnavailableError`, mapped to 503 `DEPENDENCY_UNAVAILABLE` only in `api/exception_handlers.py` (ADR-007) | layering test; `test_routes_do_not_remap_dependency_errors` |
 | Source contract and query fan-out | `sources/base.py` (`DataSource`, `QuerySource`); per-run concurrency and diagnostics are `search()` arguments, never instance state | mypy at registration; concurrent-search test |
 | Query text/family resolution | `sources/query.py` (`resolve_query`, `infer_query_family`) | layering test |
 | Pipeline progress callback | `pipeline/events.py` `ProgressCallback` | mypy |

@@ -274,3 +274,26 @@ risks were fixed:
 - Review: no regressions. The first version of the test only failed on the
   old code because of the signature; it now asserts the race itself.
 - Result: ruff/mypy clean, backend 772 passed.
+
+## Convergence audit
+
+Three independent read-only audits covered what the batches had not gone deep
+on: API contracts, error handling and auth (backend); state, data flow and
+components (frontend); config, caching, observability and toolchain. Their
+verified findings are in [task-pool.md](task-pool.md); the safe ones are done
+in the batches below.
+
+## Batch 17 — One mapping for upstream outages (ADR-007)
+
+- Added the `DependencyUnavailableError` handler; deleted 7 route-level
+  re-mappings in `reports.py`/`admin.py`. Paths that used to leak a 500
+  (`get_report` last status read, owner lookup for stream/cancel) now get 503.
+- Deleted `DedupReservationUnavailableError`; dedup raises the shared error
+  tagged `supabase_processing_dedup`.
+- Quota RPCs share one fail-closed helper that raises instead of returning
+  `allowed=False`/`{"error": ...}`; `start_analysis` releases its reservation
+  first. Deleted `check_quota_available` (no production caller) and the dead
+  tuple-or-list branch in the admin user list.
+- Guards: AST rule against pure re-mapping in routes; handler test; release
+  test.
+- Result: ruff/mypy clean, backend 774 passed, coverage 86.1%.

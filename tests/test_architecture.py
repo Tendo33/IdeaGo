@@ -286,3 +286,27 @@ def test_environment_is_only_read_by_settings() -> None:
     assert not offenders, (
         f"Add a field to config/settings.py instead of reading env: {offenders}"
     )
+
+
+# Upstream outages map to 503 DEPENDENCY_UNAVAILABLE in one handler
+# (api/exception_handlers.py). A route may catch DependencyUnavailableError only
+# to compensate (refund, release, log) — never just to re-raise it as AppError.
+def test_routes_do_not_remap_dependency_errors() -> None:
+    offenders: list[str] = []
+    for path in _modules():
+        rel = _rel(path)
+        if not rel.startswith("api/routes/"):
+            continue
+        for node in ast.walk(ast.parse(path.read_text())):
+            if not (
+                isinstance(node, ast.ExceptHandler)
+                and isinstance(node.type, ast.Name)
+                and node.type.id == "DependencyUnavailableError"
+            ):
+                continue
+            only_raises = len(node.body) == 1 and isinstance(node.body[0], ast.Raise)
+            if only_raises and node.body[0].exc is not None:  # type: ignore[attr-defined]
+                offenders.append(f"{rel}:{node.lineno}")
+    assert not offenders, (
+        f"Let the shared handler map DependencyUnavailableError: {offenders}"
+    )

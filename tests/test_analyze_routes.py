@@ -8,6 +8,7 @@ from ideago.api import dependencies as deps
 from ideago.api.errors import AppError
 from ideago.api.routes import analyze as analyze_route
 from ideago.cache.file_cache import FileCache
+from ideago.http.errors import DependencyUnavailableError
 from ideago.observability.metrics import metrics as app_metrics
 from tests.test_api import reset_runtime_state  # noqa: F401
 
@@ -154,17 +155,44 @@ async def test_start_analysis_fails_closed_when_dedup_store_is_unavailable() -> 
         patch(
             "ideago.api.routes.analyze.reserve_processing_report",
             new=AsyncMock(
-                side_effect=deps.DedupReservationUnavailableError("dedup unavailable")
+                side_effect=DependencyUnavailableError(
+                    "dedup unavailable", dependency="supabase_processing_dedup"
+                )
             ),
         ),
         patch(
             "ideago.api.routes.analyze.check_and_increment_quota",
             new=quota_check,
         ),
-        pytest.raises(AppError) as exc,
+        pytest.raises(DependencyUnavailableError),
     ):
         await analyze_route.start_analysis(request, user)
 
-    assert exc.value.status_code == 503
-    assert "reserve analysis slot" in exc.value.detail["message"].lower()
     quota_check.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_start_analysis_releases_reservation_when_quota_is_unknown() -> None:
+    user = analyze_route.AuthUser(id="user-1", email="user@example.com")
+    request = analyze_route.AnalyzeRequest(query="build a useful app")
+    release = AsyncMock()
+
+    with (
+        patch(
+            "ideago.api.routes.analyze.reserve_processing_report",
+            new=AsyncMock(return_value=None),
+        ),
+        patch(
+            "ideago.api.routes.analyze.check_and_increment_quota",
+            new=AsyncMock(
+                side_effect=DependencyUnavailableError(
+                    "quota down", dependency="supabase_quota"
+                )
+            ),
+        ),
+        patch("ideago.api.routes.analyze.release_processing_report", new=release),
+        pytest.raises(DependencyUnavailableError),
+    ):
+        await analyze_route.start_analysis(request, user)
+
+    release.assert_awaited_once()

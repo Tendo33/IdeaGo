@@ -2489,6 +2489,17 @@ def test_sentry_and_exception_handlers_cover_remaining_branches(tmp_path) -> Non
     assert internal_error_response.status_code == 418
     assert json.loads(internal_error_response.body)["error"]["code"] == "INTERNAL_ERROR"
 
+    dependency_response = asyncio.run(
+        app.exception_handlers[DependencyUnavailableError](
+            starlette_request,
+            DependencyUnavailableError("rpc 500 body", dependency="supabase_quota"),
+        )
+    )
+    assert dependency_response.status_code == 503
+    dependency_error = json.loads(dependency_response.body)["error"]
+    assert dependency_error["code"] == "DEPENDENCY_UNAVAILABLE"
+    assert "rpc 500 body" not in dependency_error["message"]
+
     class _EmptyValidationError:
         def errors(self) -> list[dict[str, object]]:
             return []
@@ -3429,9 +3440,9 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
         patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
     ):
         assert await deps._pg_reserve("k", "r1", "u1") == "existing-report"
-        with pytest.raises(deps.DedupReservationUnavailableError, match="dedup"):
+        with pytest.raises(DependencyUnavailableError, match="dedup"):
             await deps._pg_reserve("k", "r1", "u1")
-        with pytest.raises(deps.DedupReservationUnavailableError, match="dedup"):
+        with pytest.raises(DependencyUnavailableError, match="dedup"):
             await deps._pg_reserve("k", "r1", "u1")
         assert await deps._pg_is_processing("r1") is True
         assert await deps._pg_is_processing("r1") is False
@@ -3502,7 +3513,7 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
         _patch_settings("ideago.api.dependencies", failing_settings),
         patch("ideago.http.supabase.get_supabase_client", return_value=failing_client),
     ):
-        with pytest.raises(deps.DedupReservationUnavailableError, match="dedup"):
+        with pytest.raises(DependencyUnavailableError, match="dedup"):
             await deps.reserve_processing_report("hash", "report-4", user_id="u3")
         assert deps.get_processing_reports() == {}
 
@@ -3646,12 +3657,12 @@ async def test_supabase_admin_quota_success_and_errors() -> None:
         patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
     ):
         ok = await supabase_admin.check_and_increment_quota("uid")
-        rpc_fail = await supabase_admin.check_and_increment_quota("uid")
-        network_fail = await supabase_admin.check_and_increment_quota("uid")
+        for _ in range(2):
+            with pytest.raises(DependencyUnavailableError) as failure:
+                await supabase_admin.check_and_increment_quota("uid")
+            assert failure.value.dependency == "supabase_quota"
 
     assert ok.allowed is True and ok.plan_limit == 5
-    assert rpc_fail.error == "quota_check_failed"
-    assert network_fail.error == "quota_check_error"
 
 
 @pytest.mark.asyncio
@@ -4146,8 +4157,9 @@ async def test_supabase_admin_remaining_edge_paths() -> None:
         _patch_settings("ideago.auth.supabase_admin", fake_settings),
         patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
     ):
-        quota_rpc_fail = await supabase_admin.get_quota_info("uid")
-        quota_network_fail = await supabase_admin.get_quota_info("uid")
+        for _ in range(2):
+            with pytest.raises(DependencyUnavailableError):
+                await supabase_admin.get_quota_info("uid")
         upsert_network_fail = await supabase_admin.ensure_profile_exists("uid")
         profile_missing = await supabase_admin.get_profile("uid")
         update_missing = await supabase_admin.update_profile(
@@ -4165,8 +4177,6 @@ async def test_supabase_admin_remaining_edge_paths() -> None:
     ):
         await supabase_admin.list_profiles()
 
-    assert quota_rpc_fail["error"] == "rpc_failed"
-    assert quota_network_fail["error"] == "network_error"
     assert upsert_network_fail is False
     assert profile_missing["error"] == "profile_not_found"
     assert update_missing["error"] == "profile_not_found"
@@ -5121,7 +5131,7 @@ async def test_admin_routes_and_notifications() -> None:
     with (
         patch(
             "ideago.api.routes.admin.list_profiles",
-            new=AsyncMock(return_value=[{"id": "u1"}]),
+            new=AsyncMock(return_value=([{"id": "u1"}], 1)),
         ),
         patch(
             "ideago.api.routes.admin.set_user_quota",
@@ -5172,7 +5182,7 @@ async def test_admin_routes_and_notifications() -> None:
             "ideago.api.routes.admin.list_profiles",
             new=AsyncMock(side_effect=DependencyUnavailableError("profiles_down")),
         ),
-        pytest.raises(AppError) as users_exc,
+        pytest.raises(DependencyUnavailableError),
     ):
         await admin_route.admin_list_users(limit=10, offset=0, _admin=admin_user)
 
@@ -5181,7 +5191,7 @@ async def test_admin_routes_and_notifications() -> None:
             "ideago.api.routes.admin.set_user_quota",
             new=AsyncMock(side_effect=DependencyUnavailableError("quota_down")),
         ),
-        pytest.raises(AppError) as quota_dependency_exc,
+        pytest.raises(DependencyUnavailableError),
     ):
         await admin_route.admin_set_quota(
             "u1",
@@ -5254,10 +5264,6 @@ async def test_admin_routes_and_notifications() -> None:
     assert metrics == {"requests": 1}
     assert health == {"status": "ok"}
     assert quota_exc.value.status_code == 400
-    assert users_exc.value.status_code == 503
-    assert users_exc.value.detail["code"] == "DEPENDENCY_UNAVAILABLE"
-    assert quota_dependency_exc.value.status_code == 503
-    assert quota_dependency_exc.value.detail["code"] == "DEPENDENCY_UNAVAILABLE"
     assert degraded_stats.total_users is None
     assert degraded_stats.total_reports is None
     assert degraded_stats.active_processing is None
@@ -5521,7 +5527,7 @@ def test_open_redirect_blocked_when_frontend_url_empty() -> None:
 
 
 def test_quota_fails_closed_on_rpc_error() -> None:
-    """Quota check must deny when the RPC endpoint returns an error."""
+    """An RPC error means quota is unknown: fail closed as dependency-unavailable."""
     fake_settings = type(
         "Settings",
         (),
@@ -5539,7 +5545,6 @@ def test_quota_fails_closed_on_rpc_error() -> None:
         patch("ideago.http.supabase.is_configured", return_value=True),
         _patch_settings("ideago.auth.supabase_admin", fake_settings),
         patch("ideago.http.supabase.get_supabase_client", return_value=_FakeClient()),
+        pytest.raises(DependencyUnavailableError),
     ):
-        result = asyncio.run(supabase_admin.check_and_increment_quota("uid"))
-    assert result.allowed is False
-    assert result.error == "quota_check_failed"
+        asyncio.run(supabase_admin.check_and_increment_quota("uid"))

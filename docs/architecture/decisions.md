@@ -141,3 +141,28 @@ domain.
 **Enforced by** `tests/test_architecture.py::test_value_coercion_lives_in_utils_coerce`
 (private `_safe_/_to_/_parse_/_normalize_` int/float/str/iso/datetime helpers
 elsewhere fail) and the table in `tests/test_coerce.py`.
+
+## ADR-007 Upstream outages are one error, mapped once
+
+**Context.** Seven route handlers caught `DependencyUnavailableError` only to
+re-raise the same 503; three paths forgot and returned 500 `INTERNAL_ERROR`.
+The dedup store had its own exception class mapped to 503 `INTERNAL_ERROR`, and
+a failed quota RPC returned `allowed=False`, so an outage was reported as
+429 "Daily limit reached (0 analyses per day)" and `/auth/quota` answered 200
+with `{"error": "rpc_failed"}`.
+
+**Decision.** Every upstream outage raises `DependencyUnavailableError` (with a
+`dependency` tag). One handler in `api/exception_handlers.py` logs it and
+returns 503 `DEPENDENCY_UNAVAILABLE` with a generic message. Routes catch it
+only to compensate (refund, release a reservation, record a metric) and then
+re-raise. Quota RPCs fail closed by raising, never by pretending the quota is
+exhausted.
+
+**Contract change.** Outage responses that used to be 500, 503
+`INTERNAL_ERROR`, 429 `QUOTA_EXCEEDED` or 200-with-error are now 503
+`DEPENDENCY_UNAVAILABLE`. The frontend keys only on `QUOTA_EXCEEDED`, which
+now means a real exhausted quota; the profile page already treats a failed
+quota request as "no quota shown".
+
+**Enforced by** `tests/test_architecture.py::test_routes_do_not_remap_dependency_errors`
+and the handler test in `tests/test_api.py`.

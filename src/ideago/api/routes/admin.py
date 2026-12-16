@@ -12,7 +12,6 @@ from ideago.auth.dependencies import require_admin
 from ideago.auth.models import AuthUser
 from ideago.auth.supabase_admin import list_profiles, set_user_quota
 from ideago.http import supabase
-from ideago.http.errors import DependencyUnavailableError
 from ideago.observability.audit import log_audit_event
 from ideago.observability.log_config import get_logger
 from ideago.observability.metrics import metrics as app_metrics
@@ -97,26 +96,14 @@ async def admin_list_users(
     _admin: AuthUser = Depends(require_admin),
 ) -> dict:
     """Paginated user list with quota/plan info."""
-    try:
-        listed = await list_profiles(limit=limit, offset=offset, q=q)
-        if isinstance(listed, tuple):
-            items, total = listed
-        else:
-            items = listed
-            total = len(items)
-        return {
-            "items": items,
-            "total": total,
-            "has_next": offset + len(items) < total,
-            "limit": limit,
-            "offset": offset,
-        }
-    except DependencyUnavailableError:
-        raise AppError(
-            503,
-            ErrorCode.DEPENDENCY_UNAVAILABLE,
-            "Admin data unavailable",
-        ) from None
+    items, total = await list_profiles(limit=limit, offset=offset, q=q)
+    return {
+        "items": items,
+        "total": total,
+        "has_next": offset + len(items) < total,
+        "limit": limit,
+        "offset": offset,
+    }
 
 
 class QuotaAdjustment(BaseModel):
@@ -131,18 +118,11 @@ async def admin_set_quota(
     _admin: AuthUser = Depends(require_admin),
 ) -> dict:
     """Adjust a user's quota limit or usage count."""
-    try:
-        result = await set_user_quota(
-            user_id,
-            plan_limit=body.plan_limit,
-            usage_count=body.usage_count,
-        )
-    except DependencyUnavailableError:
-        raise AppError(
-            503,
-            ErrorCode.DEPENDENCY_UNAVAILABLE,
-            "Admin data unavailable",
-        ) from None
+    result = await set_user_quota(
+        user_id,
+        plan_limit=body.plan_limit,
+        usage_count=body.usage_count,
+    )
     if result.get("error"):
         raise AppError(400, ErrorCode.VALIDATION_ERROR, result["error"])
     await log_audit_event(

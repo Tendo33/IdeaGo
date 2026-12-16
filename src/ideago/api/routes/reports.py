@@ -136,19 +136,12 @@ async def list_reports(
     """List research reports belonging to the authenticated user."""
     cache = get_cache()
     capped_limit = min(limit, _MAX_LIST_LIMIT)
-    try:
-        entries, has_next, total = await cache.list_reports(
-            limit=capped_limit,
-            offset=offset,
-            user_id=user.id,
-            q=q.strip(),
-        )
-    except DependencyUnavailableError:
-        raise AppError(
-            503,
-            ErrorCode.DEPENDENCY_UNAVAILABLE,
-            "Report store unavailable",
-        ) from None
+    entries, has_next, total = await cache.list_reports(
+        limit=capped_limit,
+        offset=offset,
+        user_id=user.id,
+        q=q.strip(),
+    )
     return PaginatedReportList(
         items=[
             ReportListItem(
@@ -177,15 +170,8 @@ async def get_report(
 ) -> ReportDetailV2 | JSONResponse:
     """Get a completed report by ID. Returns 202 if still processing, 404 if not found."""
     cache = get_cache()
-    try:
-        await _assert_report_owner(cache, report_id, user.id)
-        report = await cache.get_by_id(report_id, user_id=user.id)
-    except DependencyUnavailableError:
-        raise AppError(
-            503,
-            ErrorCode.DEPENDENCY_UNAVAILABLE,
-            "Report store unavailable",
-        ) from None
+    await _assert_report_owner(cache, report_id, user.id)
+    report = await cache.get_by_id(report_id, user_id=user.id)
     if report is not None:
         return _report_to_detail_v2(report)
 
@@ -217,65 +203,52 @@ async def get_report_status(
 ) -> ReportRuntimeStatus:
     """Get report runtime status for processing/failed/cancelled/complete/not_found."""
     cache = get_cache()
-    try:
-        owner_id = await cache.get_report_user_id(report_id)
-        if not owner_id:
-            status_payload = await cache.get_status(report_id)
-            if status_payload:
-                owner_id = status_payload.get("user_id", "") or ""
-        if not owner_id:
-            app_metrics.increment_event(
-                "report_status_not_found", reason="missing_owner"
-            )
-            return ReportRuntimeStatus(status="not_found", report_id=report_id)
-        if owner_id != user.id:
-            app_metrics.increment_event(
-                "report_status_not_found", reason="missing_owner"
-            )
-            return ReportRuntimeStatus(status="not_found", report_id=report_id)
-
-        report = await cache.get_by_id(report_id, user_id=user.id)
-        if report is not None:
-            return ReportRuntimeStatus(
-                status="complete",
-                report_id=report_id,
-                updated_at=report.updated_at,
-                query=report.query,
-            )
-
-        if is_report_id_processing(report_id):
-            status_payload = await _get_status_for_processing_context(cache, report_id)
-            return _processing_status_from_payload(report_id, status_payload)
-
+    owner_id = await cache.get_report_user_id(report_id)
+    if not owner_id:
         status_payload = await cache.get_status(report_id)
         if status_payload:
-            status_value = status_payload.get("status")
-            if isinstance(status_value, str) and status_value in {
-                "processing",
-                "failed",
-                "cancelled",
-                "complete",
-            }:
-                runtime_status = cast(
-                    Literal["processing", "failed", "cancelled", "complete"],
-                    status_value,
-                )
-                return ReportRuntimeStatus(
-                    status=runtime_status,
-                    report_id=report_id,
-                    error_code=status_payload.get("error_code"),
-                    message=status_payload.get("message"),
-                    updated_at=_parse_status_updated_at(
-                        status_payload.get("updated_at")
-                    ),
-                    query=status_payload.get("query"),
-                )
-    except DependencyUnavailableError:
-        raise AppError(
-            503,
-            ErrorCode.DEPENDENCY_UNAVAILABLE,
-            "Report store unavailable",
-        ) from None
+            owner_id = status_payload.get("user_id", "") or ""
+    if not owner_id:
+        app_metrics.increment_event("report_status_not_found", reason="missing_owner")
+        return ReportRuntimeStatus(status="not_found", report_id=report_id)
+    if owner_id != user.id:
+        app_metrics.increment_event("report_status_not_found", reason="missing_owner")
+        return ReportRuntimeStatus(status="not_found", report_id=report_id)
+
+    report = await cache.get_by_id(report_id, user_id=user.id)
+    if report is not None:
+        return ReportRuntimeStatus(
+            status="complete",
+            report_id=report_id,
+            updated_at=report.updated_at,
+            query=report.query,
+        )
+
+    if is_report_id_processing(report_id):
+        status_payload = await _get_status_for_processing_context(cache, report_id)
+        return _processing_status_from_payload(report_id, status_payload)
+
+    status_payload = await cache.get_status(report_id)
+    if status_payload:
+        status_value = status_payload.get("status")
+        if isinstance(status_value, str) and status_value in {
+            "processing",
+            "failed",
+            "cancelled",
+            "complete",
+        }:
+            runtime_status = cast(
+                Literal["processing", "failed", "cancelled", "complete"],
+                status_value,
+            )
+            return ReportRuntimeStatus(
+                status=runtime_status,
+                report_id=report_id,
+                error_code=status_payload.get("error_code"),
+                message=status_payload.get("message"),
+                updated_at=_parse_status_updated_at(status_payload.get("updated_at")),
+                query=status_payload.get("query"),
+            )
 
     app_metrics.increment_event("report_status_not_found", reason="missing_status")
     return ReportRuntimeStatus(status="not_found", report_id=report_id)
@@ -289,15 +262,8 @@ async def delete_report(
 ) -> dict:
     """Delete a cached report owned by the authenticated user."""
     cache = get_cache()
-    try:
-        await _assert_report_owner(cache, report_id, user.id)
-        deleted = await cache.delete(report_id, user_id=user.id)
-    except DependencyUnavailableError:
-        raise AppError(
-            503,
-            ErrorCode.DEPENDENCY_UNAVAILABLE,
-            "Report store unavailable",
-        ) from None
+    await _assert_report_owner(cache, report_id, user.id)
+    deleted = await cache.delete(report_id, user_id=user.id)
     if not deleted:
         raise AppError(404, ErrorCode.REPORT_NOT_FOUND, "Report not found")
     with suppress(DependencyUnavailableError):
@@ -320,15 +286,8 @@ async def export_report(
 ) -> PlainTextResponse:
     """Export a report as Markdown."""
     cache = get_cache()
-    try:
-        await _assert_report_owner(cache, report_id, user.id)
-        report = await cache.get_by_id(report_id, user_id=user.id)
-    except DependencyUnavailableError:
-        raise AppError(
-            503,
-            ErrorCode.DEPENDENCY_UNAVAILABLE,
-            "Report store unavailable",
-        ) from None
+    await _assert_report_owner(cache, report_id, user.id)
+    report = await cache.get_by_id(report_id, user_id=user.id)
     if report is None:
         raise AppError(404, ErrorCode.REPORT_NOT_FOUND, "Report not found")
 
