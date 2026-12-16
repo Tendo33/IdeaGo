@@ -107,3 +107,12 @@ risks were fixed:
 - `AuthCallback` reuses `sessionBootstrap.recoverCookieSession` instead of a
   hand-built copy; `recoverCookieSession` no longer claims to return `null`.
 - Result: frontend lint/typecheck green, 255 tests passed.
+
+## Batch 8 — Package layering (T08, ADR-005)
+
+- Moved `DependencyUnavailableError` to `ideago.http.errors`, removing the
+  `auth -> api` and `cache -> api` cycles.
+- Guard: ranked package layering test; verified it fails on a reintroduced
+  `cache -> api` import. Known debts `sources/contracts -> pipeline` are
+  listed for T05. (The error-code catalog half of T08 shipped as ADR-003.)
+- Result: backend 749 passed, coverage 84.3%.

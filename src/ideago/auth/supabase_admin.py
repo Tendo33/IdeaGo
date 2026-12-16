@@ -10,10 +10,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from ideago.api.errors import DependencyUnavailableError
 from ideago.auth import session_cache
 from ideago.config.settings import get_settings
 from ideago.http import supabase
+from ideago.http.errors import DependencyUnavailableError
 from ideago.observability.error_catalog import log_error_event
 from ideago.observability.log_config import get_logger
 from ideago.observability.metrics import metrics as app_metrics

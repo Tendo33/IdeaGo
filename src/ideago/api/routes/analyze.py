@@ -32,7 +32,7 @@ from ideago.api.dependencies import (
     remove_pipeline_task,
     reserve_processing_report,
 )
-from ideago.api.errors import AppError, DependencyUnavailableError, ErrorCode
+from ideago.api.errors import AppError, ErrorCode
 from ideago.api.runtime_state import ReportRunState
 from ideago.api.schemas import AnalyzeRequest, AnalyzeResponse
 from ideago.auth.dependencies import get_current_user
@@ -42,6 +42,7 @@ from ideago.auth.supabase_admin import (
     refund_quota_charge,
 )
 from ideago.config.settings import get_settings
+from ideago.http.errors import DependencyUnavailableError
 from ideago.notifications.service import notify_quota_warning, notify_report_ready
 from ideago.observability.error_catalog import log_error_event
 from ideago.observability.log_config import get_logger

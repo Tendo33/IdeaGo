@@ -22,13 +22,6 @@ End state: `sources/base.py` with the shared behaviour, widened protocol,
 End state: one `pipeline/_text.py` (or similar) plus one metrics recorder.
 Note: `_slugify` has two **different** behaviours; keep both semantics explicit.
 
-### T08 Error types in the right layer
-`DependencyUnavailableError` lives in `api/errors.py` but is raised by
-`auth/` and `cache/`. `observability/error_catalog` codes are untyped strings;
-8 used codes are missing from `ERROR_LEVEL_BY_CODE`. End state: neutral
-`ideago/errors.py` for domain errors; catalog covers every emitted code
-(test scans `error_code="..."` literals).
-
 ### T09 Frontend API client: one request helper
 18 endpoints repeat `fetchWithTimeout + buildErrorMessage`; 16 lose the error
 `code`. `client.ts` is a forwarding barrel with unused exports. Pagination

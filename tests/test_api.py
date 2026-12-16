@@ -30,7 +30,7 @@ from ideago.api import app as app_module
 from ideago.api import dependencies as deps
 from ideago.api import rate_limit as rate_limit_module
 from ideago.api.app import create_app
-from ideago.api.errors import AppError, DependencyUnavailableError, ErrorCode
+from ideago.api.errors import AppError, ErrorCode
 from ideago.api.routes import admin as admin_route
 from ideago.api.routes import analyze as analyze_route
 from ideago.api.routes import auth as auth_route
@@ -50,6 +50,7 @@ from ideago.cache.base import ReportIndex
 from ideago.cache.file_cache import FileCache
 from ideago.config.settings import Settings
 from ideago.http import clients as http_clients
+from ideago.http.errors import DependencyUnavailableError
 from ideago.models.research import (
     CommercialSignal,
     Competitor,

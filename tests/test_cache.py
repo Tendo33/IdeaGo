@@ -11,9 +11,9 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from ideago.api.errors import DependencyUnavailableError
 from ideago.cache.file_cache import FileCache
 from ideago.cache.supabase_cache import SupabaseReportRepository
+from ideago.http.errors import DependencyUnavailableError
 from ideago.models.research import Intent, Platform, ResearchReport, SearchQuery
 
 

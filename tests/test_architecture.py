@@ -158,6 +158,56 @@ def test_every_module_is_reachable_from_an_entrypoint() -> None:
     )
 
 
+# ADR-005: top-level packages form layers; imports only point downwards.
+_LAYER_RANK = {
+    "config": 0,
+    "models": 0,
+    "utils": 0,
+    "http": 1,
+    "observability": 2,
+    "billing": 3,
+    "cache": 3,
+    "contracts": 3,
+    "llm": 3,
+    "notifications": 3,
+    "auth": 4,
+    "sources": 4,
+    "pipeline": 5,
+    "api": 6,
+    "__main__": 7,
+}
+# Upward imports still to remove (docs/architecture/task-pool.md T05). The test
+# fails once one disappears so the list only shrinks.
+_KNOWN_UPWARD_IMPORTS = {("sources", "pipeline"), ("contracts", "pipeline")}
+
+
+def _top_package(module: str) -> str:
+    parts = module.split(".")
+    return parts[1] if len(parts) > 1 else ""
+
+
+def test_packages_only_import_lower_layers() -> None:
+    paths = {_module_name(p): p for p in _modules()}
+    known = set(paths)
+    unranked = sorted({_top_package(m) for m in known} - set(_LAYER_RANK) - {""})
+    assert not unranked, f"Give new top-level packages a layer rank: {unranked}"
+    upward: dict[tuple[str, str], list[str]] = {}
+    for module, path in paths.items():
+        src = _top_package(module)
+        for target in _imported_modules(path, known):
+            dst = _top_package(target)
+            if not src or not dst or dst == src:
+                continue
+            if _LAYER_RANK[dst] >= _LAYER_RANK[src]:
+                upward.setdefault((src, dst), []).append(module)
+    unexpected = {k: v for k, v in upward.items() if k not in _KNOWN_UPWARD_IMPORTS}
+    assert not unexpected, (
+        f"Import only from lower layers (move shared code down instead): {unexpected}"
+    )
+    resolved = _KNOWN_UPWARD_IMPORTS - set(upward)
+    assert not resolved, f"Remove fixed entries from _KNOWN_UPWARD_IMPORTS: {resolved}"
+
+
 @pytest.mark.parametrize("path", _modules(), ids=_rel)
 def test_modules_parse(path: Path) -> None:
     """Guard the scans above against silently skipping unparsable files."""

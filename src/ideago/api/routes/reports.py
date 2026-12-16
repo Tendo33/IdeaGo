@@ -17,7 +17,7 @@ from ideago.api.dependencies import (
     is_report_id_processing,
     release_processing_report,
 )
-from ideago.api.errors import AppError, DependencyUnavailableError, ErrorCode
+from ideago.api.errors import AppError, ErrorCode
 from ideago.api.schemas import (
     PaginatedReportList,
     ReportDetailV2,
@@ -27,6 +27,7 @@ from ideago.api.schemas import (
 from ideago.auth.dependencies import get_current_user
 from ideago.auth.models import AuthUser
 from ideago.cache.base import ReportRepository
+from ideago.http.errors import DependencyUnavailableError
 from ideago.models.research import ResearchReport
 from ideago.observability.audit import log_audit_event
 from ideago.observability.metrics import metrics as app_metrics

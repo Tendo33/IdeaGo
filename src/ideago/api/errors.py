@@ -61,11 +61,3 @@ class AppError(HTTPException):
             detail=detail,
         )
         self.code = code
-
-
-class DependencyUnavailableError(RuntimeError):
-    """Raised when an upstream dependency is unavailable or returns an invalid response."""
-
-    def __init__(self, message: str, *, dependency: str = "") -> None:
-        super().__init__(message)
-        self.dependency = dependency

@@ -7,11 +7,12 @@ import time
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
-from ideago.api.errors import AppError, DependencyUnavailableError, ErrorCode
+from ideago.api.errors import AppError, ErrorCode
 from ideago.auth.dependencies import require_admin
 from ideago.auth.models import AuthUser
 from ideago.auth.supabase_admin import list_profiles, set_user_quota
 from ideago.http import supabase
+from ideago.http.errors import DependencyUnavailableError
 from ideago.observability.audit import log_audit_event
 from ideago.observability.log_config import get_logger
 from ideago.observability.metrics import metrics as app_metrics

@@ -4,8 +4,9 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from ideago.api.errors import AppError, DependencyUnavailableError
+from ideago.api.errors import AppError
 from ideago.api.routes import analyze as analyze_route
+from ideago.http.errors import DependencyUnavailableError
 from ideago.observability.metrics import metrics as app_metrics
 
 

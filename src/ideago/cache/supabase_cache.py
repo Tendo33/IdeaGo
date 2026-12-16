@@ -5,10 +5,10 @@
 
 from __future__ import annotations
 
-from ideago.api.errors import DependencyUnavailableError
 from ideago.cache.base import ReportIndex
 from ideago.config.settings import get_settings
 from ideago.http import supabase
+from ideago.http.errors import DependencyUnavailableError
 from ideago.models.research import ResearchReport
 from ideago.observability.log_config import get_logger
 

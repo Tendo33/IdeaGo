@@ -98,3 +98,20 @@ use, and three `lib/` modules imported `features/history`.
 `import.meta.env` outside `lib/config/runtime.ts`; `no-restricted-imports`
 forbidding `features/` and `app/` from `lib/` and `components/`. Regression
 tests: `lib/supabase/client.test.ts`, `lib/api/__tests__/useSSE.auth.test.tsx`.
+
+## ADR-005 Backend packages are layered
+
+**Context.** `auth/` and `cache/` imported `DependencyUnavailableError` from
+`api/errors.py`, creating `auth -> api -> auth` and `cache -> api` cycles; the
+package graph had no stated direction, so nothing stopped new ones.
+
+**Decision.** Top-level packages have a rank and import only lower ranks:
+`config`/`models`/`utils` (0) < `http` (1) < `observability` (2) <
+`billing`/`cache`/`contracts`/`llm`/`notifications` (3) < `auth`/`sources` (4)
+< `pipeline` (5) < `api` (6) < `__main__` (7). Errors raised by upstream-calling
+modules live in `ideago.http.errors`; `api/errors.py` keeps only HTTP-facing
+`ErrorCode`/`AppError`. Remaining inversions (`sources -> pipeline`,
+`contracts -> pipeline`) are listed as debt in the guard and removed by T05.
+
+**Enforced by** `tests/test_architecture.py::test_packages_only_import_lower_layers`
+(new packages must be ranked; fixed debts must be deleted from the list).
