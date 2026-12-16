@@ -52,6 +52,29 @@ observability -> config, http
 http          -> config
 ```
 
+### Public surface
+
+What other packages actually import from each package (generated at batch
+40 from absolute imports). Everything else is internal to its package, and
+names starting with `_` never cross a module boundary
+(`test_modules_do_not_import_private_names_from_other_modules`).
+
+| Package | Used by other packages |
+| --- | --- |
+| `api` | `app.create_app` (entry point only) |
+| `auth` | `dependencies` (`get_current_user`, `get_optional_user`, `require_admin`), `session` (token and cookie helpers), `session_store`, `session_cache`, `supabase_admin` (profiles, quota), `account_deletion.delete_user_account`, `models.AuthUser` |
+| `billing` | `stripe_service` (checkout, portal, webhook, customer data) |
+| `cache` | `ReportRepository` and its two implementations |
+| `config` | `Settings`, `get_settings` |
+| `http` | `supabase` gateway, `clients` pools, `errors.DependencyUnavailableError` |
+| `llm` | `ChatModelClient`, `load_prompt` |
+| `models` | report/domain Pydantic models and enums |
+| `notifications` | `notify_quota_warning`, `notify_report_ready` |
+| `observability` | `get_logger`, `setup_logging`, `emit_observability_event`, `log_error_event`, `log_audit_event`, `metrics`, `run_retention_jobs` |
+| `pipeline` | `LangGraphEngine`, the stage classes (`IntentParser`, `QueryPlanner`, `Extractor`, `Aggregator`), `EventType`/`PipelineEvent` |
+| `sources` | the six source classes, `DataSource`, `SourceRegistry`, `query.infer_query_family` |
+| `utils` | `coerce` converters, `text_utils.decode_entities_and_strip_html` |
+
 ### Canonical implementations
 
 | Concern | The one place | Enforced by |

@@ -642,3 +642,12 @@ override as well as the cache, checked by a probe test run after
   rule found the eighth instance the first sweep missed.
 - The remaining raw buttons have their own looks; they stay in T13b.
 - Result: frontend lint/typecheck/build green, 260 tests passed.
+
+## Batch 40 — Public surface map
+
+Generated what each backend package exposes to the others and recorded it
+in the README. Every package's cross-package surface is a short list of
+capabilities (`api` exposes only `create_app`, `config` only
+`Settings`/`get_settings`, `pipeline` only the engine, stage classes and event
+types). No change to code was needed; the private-name rule from batch 34
+keeps the rest internal.
