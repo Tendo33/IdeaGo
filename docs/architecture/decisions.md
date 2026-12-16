@@ -100,9 +100,9 @@ use, and three `lib/` modules imported `features/history`.
   limited to `core.ts`, the SSE stream and the runtime-config bootstrap.
 
 **Enforced by** `frontend/eslint.config.js`: `no-restricted-syntax` on
-`no-restricted-globals` on `fetch` outside those three files;
-`import.meta.env` outside `lib/config/runtime.ts`; `no-restricted-imports`
-forbidding `features/` and `app/` from `lib/` and `components/`. Regression
+`import.meta.env` outside `lib/config/runtime.ts`; `no-restricted-globals` on
+`fetch` outside the three files above; `no-restricted-imports` forbidding
+`features/` and `app/` from `lib/` and `components/`. Regression
 tests: `lib/supabase/client.test.ts`, `lib/api/__tests__/useSSE.auth.test.tsx`.
 
 ## ADR-005 Backend packages are layered
