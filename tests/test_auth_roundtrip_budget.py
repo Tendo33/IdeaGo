@@ -219,7 +219,7 @@ class TestSessionCacheBounds:
         for index in range(session_cache._MAX_ENTRIES + 50):
             session_cache.put(f"s{index}", f"u{index}", state)
 
-        assert session_cache.size() <= session_cache._MAX_ENTRIES
+        assert len(session_cache._entries) <= session_cache._MAX_ENTRIES
 
         session_cache.clear()
         settings_module.get_settings.cache_clear()

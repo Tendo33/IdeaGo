@@ -224,19 +224,6 @@ class FileCache:
             reports = reports[:limit]
         return reports, has_next, total
 
-    async def update_report_user_id(self, report_id: str, user_id: str) -> None:
-        """Associate a report with a user in the index."""
-        await asyncio.to_thread(self._update_report_user_id_sync, report_id, user_id)
-
-    def _update_report_user_id_sync(self, report_id: str, user_id: str) -> None:
-        with self._index_lock:
-            entries = self._read_index()
-            for entry in entries:
-                if entry.report_id == report_id:
-                    entry.user_id = user_id
-                    break
-            self._write_index(entries)
-
     def _get_report_user_id_sync(self, report_id: str) -> str:
         """Return the user_id for a report, or empty string."""
         with self._index_lock:

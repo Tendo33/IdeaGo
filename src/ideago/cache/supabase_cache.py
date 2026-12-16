@@ -231,17 +231,6 @@ class SupabaseReportRepository:
 
     # ── User ownership ───────────────────────────────────────────
 
-    async def update_report_user_id(self, report_id: str, user_id: str) -> None:
-        resp = await supabase.rest(
-            "PATCH",
-            "reports",
-            prefer="return=minimal",
-            params={"id": f"eq.{report_id}"},
-            json={"user_id": user_id, "expires_at": None},
-        )
-        if resp.status_code not in (200, 204):
-            logger.warning("update_report_user_id failed: {}", resp.status_code)
-
     async def get_report_user_id(self, report_id: str) -> str:
         resp = await supabase.rest(
             "GET",

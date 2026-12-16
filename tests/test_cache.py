@@ -300,8 +300,7 @@ async def test_cache_eviction_update_owner_and_status_edge_cases(tmp_path) -> No
     assert has_next is False
     assert all(entry.report_id != first.id for entry in reports)
 
-    await cache.update_report_user_id(third.id, "new-owner")
-    assert await cache.get_report_user_id(third.id) == "new-owner"
+    assert await cache.get_report_user_id(second.id) == "owner"
     assert await cache.get_report_user_id("missing") == ""
 
     bad_status = tmp_path / "cache" / "bad-report.status.json"
@@ -639,7 +638,6 @@ async def test_supabase_repo_put_list_and_delete_error_paths() -> None:
 @pytest.mark.asyncio
 async def test_supabase_repo_user_and_status_and_cleanup() -> None:
     fake_client = AsyncMock()
-    fake_client.patch = AsyncMock(return_value=_FakeResponse(204))
     fake_client.post = AsyncMock(
         side_effect=[
             _FakeResponse(201),
@@ -676,7 +674,6 @@ async def test_supabase_repo_user_and_status_and_cleanup() -> None:
     repo = SupabaseReportRepository(ttl_hours=24)
 
     with _supabase_env(fake_settings, fake_client):
-        await repo.update_report_user_id("r-1", "user-42")
         owner = await repo.get_report_user_id("r-1")
         assert owner == "user-42"
 
@@ -693,7 +690,6 @@ async def test_supabase_repo_user_and_status_and_cleanup() -> None:
 @pytest.mark.asyncio
 async def test_supabase_repo_user_status_cleanup_and_close_edge_paths() -> None:
     fake_client = AsyncMock()
-    fake_client.patch = AsyncMock(return_value=_FakeResponse(500))
     fake_client.post = AsyncMock(
         side_effect=[
             _FakeResponse(500, text="fail"),
@@ -720,7 +716,6 @@ async def test_supabase_repo_user_status_cleanup_and_close_edge_paths() -> None:
     )()
     with _supabase_env(fake_settings, fake_client):
         repo = SupabaseReportRepository(ttl_hours=24)
-        await repo.update_report_user_id("r-2", "user-9")
         with pytest.raises(DependencyUnavailableError):
             await repo.get_report_user_id("r-2")
         assert await repo.get_report_user_id("r-2") == ""

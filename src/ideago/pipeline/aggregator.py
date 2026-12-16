@@ -229,23 +229,6 @@ class Aggregator(TaskLLMMetrics):
         except Exception as exc:
             raise AggregationError(f"Failed to analyze: {exc}") from exc
 
-    def build_failure_result(
-        self,
-        *,
-        competitors: list[Competitor],
-        output_language: str,
-        pain_signals: list[PainSignal] | None = None,
-        commercial_signals: list[CommercialSignal] | None = None,
-        evidence_items: list[EvidenceItem] | None = None,
-    ) -> AggregationResult:
-        return build_failed_aggregation_result(
-            competitors=competitors,
-            output_language=output_language,
-            pain_signals=pain_signals,
-            commercial_signals=commercial_signals,
-            evidence_items=evidence_items,
-        )
-
 
 def build_failed_aggregation_result(
     *,

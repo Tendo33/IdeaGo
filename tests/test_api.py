@@ -176,7 +176,7 @@ async def test_shutdown_runtime_state_cancels_tasks_and_clears_maps() -> None:
         await asyncio.sleep(10)
 
     task = asyncio.create_task(never_finishes())
-    deps.set_pipeline_task("shutdown-report", task)
+    deps._pipeline_task_registry.register("shutdown-report", task)
     deps._processing_dedup_registry.reservations["shutdown-query"] = "shutdown-report"
     deps.get_or_create_report_run("shutdown-report")
 
@@ -195,7 +195,7 @@ def test_shutdown_runtime_state_handles_tasks_from_different_event_loop() -> Non
     foreign_loop = asyncio.new_event_loop()
     task = foreign_loop.create_task(never_finishes())
     foreign_loop.run_until_complete(asyncio.sleep(0))
-    deps.set_pipeline_task("foreign-loop-report", task)
+    deps._pipeline_task_registry.register("foreign-loop-report", task)
 
     try:
         asyncio.run(deps.shutdown_runtime_state())
@@ -1763,7 +1763,7 @@ async def test_cancel_analysis_cancels_task_and_marks_status(tmp_path) -> None:
         task = asyncio.create_task(
             analyze_route._run_pipeline(query, report_id, user_id)
         )
-        deps.set_pipeline_task(report_id, task)
+        deps._pipeline_task_registry.register(report_id, task)
 
         result = await analyze_route.cancel_analysis(report_id, user=mock_user)
         assert result["status"] == "cancelled"
@@ -3487,10 +3487,10 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
             await deps.reserve_processing_report("hash", "report-3", user_id="u2")
             is None
         )
-        assert deps.get_processing_reports() == {"u2:hash": "report-3"}
+        assert deps._processing_dedup_registry.snapshot() == {"u2:hash": "report-3"}
         assert await deps.is_processing_report("report-x") is True
         await deps.release_processing_report("report-3")
-        assert deps.get_processing_reports() == {}
+        assert deps._processing_dedup_registry.snapshot() == {}
 
     deps._processing_dedup_registry.reservations.clear()
     failing_settings = type(
@@ -3524,13 +3524,13 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
     ):
         with pytest.raises(DependencyUnavailableError, match="dedup"):
             await deps.reserve_processing_report("hash", "report-4", user_id="u3")
-        assert deps.get_processing_reports() == {}
+        assert deps._processing_dedup_registry.snapshot() == {}
 
     task = asyncio.create_task(asyncio.sleep(0))
     await deps.register_pipeline_task("report-task", task)
     assert await deps.get_pipeline_task_for_report("report-task") is task
     assert await deps.remove_pipeline_task("report-task") is task
-    deps.set_pipeline_task("report-task-2", task)
+    deps._pipeline_task_registry.register("report-task-2", task)
     assert deps.is_report_id_processing("missing") is False
     await task
     deps._cache = None
@@ -5233,13 +5233,10 @@ async def test_admin_routes_and_notifications() -> None:
         "ideago.notifications.service.get_notification_sender", return_value=_Sender()
     ):
         assert (
-            await notification_service.notify_welcome("u@example.com", "Alice") is True
-        )
-        assert (
             await notification_service.notify_quota_warning("u@example.com", 4, 5)
             is True
         )
-        assert "4 of 5 analyses today" in sent_messages[1]["body_text"]
+        assert "4 of 5 analyses today" in sent_messages[0]["body_text"]
         assert (
             await notification_service.notify_report_ready(
                 "u@example.com", "report-1", "A very long query"

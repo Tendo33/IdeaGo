@@ -77,10 +77,6 @@ class ReportRepository(Protocol):
 
     # ── User ownership ───────────────────────────────────────────
 
-    async def update_report_user_id(self, report_id: str, user_id: str) -> None:
-        """Associate a report with a user."""
-        ...
-
     async def get_report_user_id(self, report_id: str) -> str:
         """Return the owning user_id for a report, or empty string."""
         ...

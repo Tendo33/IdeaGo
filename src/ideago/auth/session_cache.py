@@ -120,8 +120,3 @@ def clear() -> None:
     """Drop everything (shutdown, tests)."""
     with _lock:
         _entries.clear()
-
-
-def size() -> int:
-    with _lock:
-        return len(_entries)

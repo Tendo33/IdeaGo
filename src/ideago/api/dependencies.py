@@ -371,10 +371,6 @@ async def is_processing_report(report_id: str) -> bool:
     return False
 
 
-def set_pipeline_task(report_id: str, task: asyncio.Task[None]) -> None:
-    _pipeline_task_registry.register(report_id, task)
-
-
 async def shutdown_runtime_state() -> None:
     """Cancel running pipeline tasks and clear in-memory runtime state."""
     tasks = _pipeline_task_registry.snapshot()
@@ -401,14 +397,6 @@ async def shutdown_runtime_state() -> None:
     _pipeline_task_registry.clear()
     _processing_dedup_registry.clear()
     _report_run_registry.clear()
-
-
-def get_processing_reports() -> dict[str, str]:
-    """Snapshot of query-hash → report_id for deduplication.
-
-    Returns a shallow copy so callers never mutate the live dict.
-    """
-    return _processing_dedup_registry.snapshot()
 
 
 def is_report_id_processing(report_id: str) -> bool:

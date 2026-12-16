@@ -39,7 +39,6 @@ class TavilySource(QuerySource):
         max_age_days: int = 0,
     ) -> None:
         self._api_key = api_key
-        self._base_url = base_url
         self._timeout = timeout
         super().__init__(max_concurrent_queries=max_concurrent_queries)
         self._max_age_days = max(0, max_age_days)

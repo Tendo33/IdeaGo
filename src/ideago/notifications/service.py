@@ -34,9 +34,8 @@ class NotificationSender(Protocol):
 class LogNotificationSender:
     """Logs notifications instead of sending them.
 
-    Used as a safe default when no email service is configured. Replace
-    with a real implementation by setting ``NOTIFICATION_PROVIDER`` in
-    the environment.
+    The only sender today: no email provider is wired, so
+    ``get_notification_sender`` always returns this.
     """
 
     async def send(
@@ -65,16 +64,6 @@ def get_notification_sender() -> NotificationSender:
     if _sender is None:
         _sender = LogNotificationSender()
     return _sender
-
-
-async def notify_welcome(email: str, display_name: str) -> bool:
-    """Send a welcome email to a new user."""
-    sender = get_notification_sender()
-    return await sender.send(
-        to=email,
-        subject="Welcome to IdeaGo!",
-        body_text=f"Hi {display_name},\n\nWelcome to IdeaGo. Start by describing your startup idea.",
-    )
 
 
 async def notify_quota_warning(email: str, usage: int, limit: int) -> bool:

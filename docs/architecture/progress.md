@@ -487,7 +487,6 @@ container now lands on the first item.
 - Result: backend 778 passed, mypy clean; frontend lint/typecheck green,
   258 tests passed.
 
-
 ## Batch 30 — Real dependency map, `lib` below `components`
 
 - Generated the actual backend package graph and frontend unit graph into
@@ -501,3 +500,19 @@ container now lands on the first item.
 - `features/home -> features/history` is the one cross-feature edge (home
   shows the recent-reports list); it is documented, not removed.
 - Result: frontend lint/typecheck green, 258 tests passed.
+
+## Batch 31 — Backend dead code (sweep finding 1)
+
+A second whole-codebase audit after batch 28 listed ten findings; this and
+the following batches work through them.
+
+- Deleted, each with zero `src`/`scripts` callers: `Aggregator.build_failure_result`
+  (the node calls the module function), `graph_state.merge_graph_state`,
+  `session_cache.size`, `ReportRepository.update_report_user_id` and both
+  implementations, `dependencies.set_pipeline_task` and
+  `get_processing_reports` (tests now use the registries directly, as other
+  tests already did), `notifications.notify_welcome`, and Tavily's write-only
+  `_base_url`.
+- The notification sender docstring no longer points at a
+  `NOTIFICATION_PROVIDER` variable that does not exist.
+- Result: backend 778 passed, coverage 86.3%, mypy clean.
