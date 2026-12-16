@@ -6,7 +6,7 @@ Baseline at the cut: backend 920 passed / 1 failed (`test_settings` asserted
 the checkout directory is named `IdeaGo`); ruff, mypy, frontend lint,
 249 frontend tests and the build all green.
 
-## Status: converged (37 batches)
+## Status: converged (40 batches)
 
 - One commit per batch on top of `e53fab2`.
 - Every concern listed under "Canonical implementations" in the
@@ -18,9 +18,10 @@ the checkout directory is named `IdeaGo`); ruff, mypy, frontend lint,
   batches: three area audits (batches 17–28) and one full sweep (batches
   29–36). Every confirmed finding is either done or recorded in the task
   pool. Each range had an independent regression review (17–18, 19–24,
-  25–28, 29–36); the last one found a test-isolation leak, fixed in batch 37.
-- Final check (batch 37): backend ruff/format/mypy clean, 787 passed,
-  coverage 86.5%; frontend lint/typecheck green, 258 tests passed, build
+  25–28, 29–36, 37–40); the 29–36 review found a test-isolation leak, fixed
+  in batch 37. Batches 38–39 took the non-visual parts of T24/T13b.
+- Final check (batch 40): backend ruff/format/mypy clean, 787 passed,
+  coverage 86.5%; frontend lint/typecheck green, 260 tests passed, build
   green. The Docker image was not built locally (no Docker on this machine).
 - What remains is in [task-pool.md](task-pool.md): T13b/T24 need per-screen
   visual review; D01–D08 need product, contract or deployment decisions.
@@ -651,3 +652,13 @@ capabilities (`api` exposes only `create_app`, `config` only
 `Settings`/`get_settings`, `pipeline` only the engine, stage classes and event
 types). No change to code was needed; the private-name rule from batch 34
 keeps the rest internal.
+
+## Review of batches 37–40
+
+No regressions. Settings isolation, the render-time page reset (History no
+longer fires one aborted fetch for the old page), the eight `<Button>`
+migrations (identical class strings, `type`, `ref` and ARIA) and the ESLint
+block layout were each checked. Known and accepted: the report header menu
+item builds `buttonVariants` into a variable shared by its `<a>` and
+`<button>` forms, which the syntax rule cannot see; that sharing is the
+point, so it stays.
