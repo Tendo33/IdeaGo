@@ -53,6 +53,22 @@ export default defineConfig([
     },
   },
   {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: [
+      'src/lib/api/core.ts',
+      'src/lib/api/useSSE.ts',
+      'src/lib/config/runtime.ts',
+      'src/**/*.test.{ts,tsx}',
+      'src/**/__tests__/**',
+    ],
+    rules: {
+      'no-restricted-globals': ['error', {
+        name: 'fetch',
+        message: 'Call the backend through request()/requestJson() in src/lib/api/core.ts.',
+      }],
+    },
+  },
+  {
     files: ['src/lib/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
     ignores: ['src/**/*.test.{ts,tsx}', 'src/**/__tests__/**'],
     rules: {

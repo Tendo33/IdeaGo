@@ -188,3 +188,16 @@ risks were fixed:
   over-deletion during this batch.
 - Pre-commit ruff hook pinned to the locked 0.15.8.
 - Result: frontend lint/typecheck/build green, 254 tests passed.
+
+## Batch 12 — One frontend request helper (T09)
+
+- `lib/api/core.request` / `requestJson` / `apiUrl` replace 18 hand-written
+  `fetchWithTimeout` + error blocks and two copies of query-string building.
+- Bug: 16 endpoints threw a plain `Error`, dropping the backend error `code`
+  and status (`isApiError` was false). All now throw `ApiError`; messages are
+  unchanged. `buildErrorMessage` deleted; the `client.ts` barrel forwards only
+  what callers use.
+- Guard: ESLint `no-restricted-globals` on `fetch` outside `core.ts`,
+  `useSSE.ts`, `config/runtime.ts`; regression test for the error code.
+- Not done: a shared `Paginated<T>` type (two list shapes, low value).
+- Result: frontend lint/typecheck/build green, 255 tests passed.

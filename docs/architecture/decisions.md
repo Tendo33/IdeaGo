@@ -94,7 +94,13 @@ use, and three `lib/` modules imported `features/history`.
   `lib/` signals session end through `lib/auth/token.onSessionEnd`; the app
   shell subscribes feature state (history cache) to it.
 
+- Endpoint functions call the backend only through `lib/api/core.request` /
+  `requestJson`, which pick read vs. write headers, renew the session on 401
+  and always throw `ApiError` with the backend error code. Raw `fetch` is
+  limited to `core.ts`, the SSE stream and the runtime-config bootstrap.
+
 **Enforced by** `frontend/eslint.config.js`: `no-restricted-syntax` on
+`no-restricted-globals` on `fetch` outside those three files;
 `import.meta.env` outside `lib/config/runtime.ts`; `no-restricted-imports`
 forbidding `features/` and `app/` from `lib/` and `components/`. Regression
 tests: `lib/supabase/client.test.ts`, `lib/api/__tests__/useSSE.auth.test.tsx`.

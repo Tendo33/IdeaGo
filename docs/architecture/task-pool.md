@@ -7,12 +7,6 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T09 Frontend API client: one request helper
-18 endpoints repeat `fetchWithTimeout + buildErrorMessage`; 16 lose the error
-`code`. `client.ts` is a forwarding barrel with unused exports. Pagination
-query building duplicated. Abort detection done three ways. End state:
-`request<T>()` always throwing `ApiError`, `Paginated<T>`, a lean barrel.
-
 ### T11 Frontend report feature layout
 Hooks and models under `features/reports/components/`; four code paths create
 an analysis (quota state dropped in one). End state: `features/reports/{hooks,model}`,

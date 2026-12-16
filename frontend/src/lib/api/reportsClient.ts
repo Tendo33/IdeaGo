@@ -1,12 +1,12 @@
 import type { PaginatedReportList, ReportRuntimeStatus, ResearchReport } from '../types/research'
 import {
   ANALYSIS_TIMEOUT_MS,
-  API_BASE,
   DEFAULT_TIMEOUT_MS,
+  apiUrl,
   authHeaders,
-  buildErrorMessage,
   fetchWithTimeout,
-  mutationHeaders,
+  request,
+  requestJson,
   type ListReportsOptions,
   type RequestOptions,
   throwApiError,
@@ -17,26 +17,20 @@ export interface StartAnalysisOptions extends RequestOptions {
   forceRefresh?: boolean
 }
 
-export async function startAnalysis(
+export function startAnalysis(
   query: string,
   options: StartAnalysisOptions = {},
 ): Promise<{ report_id: string }> {
-  const res = await fetchWithTimeout(`${API_BASE}/analyze`, {
+  return requestJson('/analyze', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...mutationHeaders() },
-    body: JSON.stringify({ query, force_refresh: options.forceRefresh ?? false }),
-  }, options, ANALYSIS_TIMEOUT_MS)
-  if (!res.ok) await throwApiError(res, 'Analysis failed')
-  return res.json()
+    body: { query, force_refresh: options.forceRefresh ?? false },
+    errorPrefix: 'Analysis failed',
+    timeoutMs: ANALYSIS_TIMEOUT_MS,
+  }, options)
 }
 
-export async function getReport(
-  id: string,
-  options: RequestOptions = {},
-): Promise<ResearchReport> {
-  const res = await fetchWithTimeout(`${API_BASE}/reports/${id}`, { headers: authHeaders() }, options, DEFAULT_TIMEOUT_MS)
-  if (!res.ok) throw new Error(await buildErrorMessage(res, 'Report not found'))
-  return res.json()
+export function getReport(id: string, options: RequestOptions = {}): Promise<ResearchReport> {
+  return requestJson(`/reports/${id}`, { errorPrefix: 'Report not found' }, options)
 }
 
 export type ReportFetchResult =
@@ -48,59 +42,38 @@ export async function getReportWithStatus(
   id: string,
   options: RequestOptions = {},
 ): Promise<ReportFetchResult> {
-  const res = await fetchWithTimeout(`${API_BASE}/reports/${id}`, { headers: authHeaders() }, options, DEFAULT_TIMEOUT_MS)
+  const res = await fetchWithTimeout(apiUrl(`/reports/${id}`), { headers: authHeaders() }, options, DEFAULT_TIMEOUT_MS)
   if (res.status === 202) return { status: 'processing' }
   if (res.status === 404) return { status: 'missing' }
-  if (!res.ok) throw new Error(await buildErrorMessage(res, 'Report not found'))
+  if (!res.ok) await throwApiError(res, 'Report not found')
   return { status: 'ready', report: await res.json() }
 }
 
-export async function getReportRuntimeStatus(
+export function getReportRuntimeStatus(
   id: string,
   options: RequestOptions = {},
 ): Promise<ReportRuntimeStatus> {
-  const res = await fetchWithTimeout(`${API_BASE}/reports/${id}/status`, { headers: authHeaders() }, options, DEFAULT_TIMEOUT_MS)
-  if (!res.ok) throw new Error(await buildErrorMessage(res, 'Failed to load report status'))
-  return res.json()
+  return requestJson(`/reports/${id}/status`, { errorPrefix: 'Failed to load report status' }, options)
 }
 
-export async function listReports(options: ListReportsOptions = {}): Promise<PaginatedReportList> {
+export function listReports(options: ListReportsOptions = {}): Promise<PaginatedReportList> {
   const { limit, offset, q, ...requestOptions } = options
-  const params = new URLSearchParams()
-  if (typeof limit === 'number') {
-    params.set('limit', String(limit))
-  }
-  if (typeof offset === 'number') {
-    params.set('offset', String(offset))
-  }
-  if (typeof q === 'string' && q.trim().length > 0) {
-    params.set('q', q.trim())
-  }
-  const query = params.toString()
-  const url = query ? `${API_BASE}/reports?${query}` : `${API_BASE}/reports`
-  const res = await fetchWithTimeout(url, { headers: authHeaders() }, requestOptions, DEFAULT_TIMEOUT_MS)
-  if (!res.ok) throw new Error(await buildErrorMessage(res, 'Failed to list reports'))
-  return res.json()
+  return requestJson('/reports', {
+    query: { limit, offset, q },
+    errorPrefix: 'Failed to list reports',
+  }, requestOptions)
 }
 
 export async function deleteReport(id: string, options: RequestOptions = {}): Promise<void> {
-  const res = await fetchWithTimeout(`${API_BASE}/reports/${id}`, { method: 'DELETE', headers: mutationHeaders() }, options, DEFAULT_TIMEOUT_MS)
-  if (!res.ok) throw new Error(await buildErrorMessage(res, 'Failed to delete report'))
+  await request(`/reports/${id}`, { method: 'DELETE', errorPrefix: 'Failed to delete report' }, options)
 }
 
 export async function cancelAnalysis(id: string, options: RequestOptions = {}): Promise<void> {
-  const res = await fetchWithTimeout(`${API_BASE}/reports/${id}/cancel`, { method: 'DELETE', headers: mutationHeaders() }, options, DEFAULT_TIMEOUT_MS)
-  if (!res.ok) throw new Error(await buildErrorMessage(res, 'Failed to cancel analysis'))
+  await request(`/reports/${id}/cancel`, { method: 'DELETE', errorPrefix: 'Failed to cancel analysis' }, options)
 }
 
 export async function exportReport(id: string, options: RequestOptions = {}): Promise<void> {
-  const res = await fetchWithTimeout(
-    `${API_BASE}/reports/${id}/export`,
-    { headers: authHeaders() },
-    options,
-    DEFAULT_TIMEOUT_MS,
-  )
-  if (!res.ok) throw new Error(await buildErrorMessage(res, 'Export failed'))
+  const res = await request(`/reports/${id}/export`, { errorPrefix: 'Export failed' }, options)
   const blob = await res.blob()
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -113,5 +86,5 @@ export async function exportReport(id: string, options: RequestOptions = {}): Pr
 }
 
 export function getStreamUrl(id: string): string {
-  return `${API_BASE}/reports/${id}/stream`
+  return apiUrl(`/reports/${id}/stream`)
 }

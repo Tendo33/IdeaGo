@@ -231,6 +231,22 @@ describe('deleteReport', () => {
   })
 })
 
+describe('error contract', () => {
+  it('keeps the backend error code on read endpoints too', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 429,
+      json: () => Promise.resolve({ error: { code: 'RATE_LIMITED', message: 'Slow down' } }),
+    })
+
+    const error = await listReports().catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).code).toBe('RATE_LIMITED')
+    expect((error as ApiError).message).toBe('Failed to list reports: Slow down')
+  })
+})
+
 describe('cancelAnalysis', () => {
   it('sends DELETE request to cancel endpoint', async () => {
     mockFetch.mockResolvedValueOnce({ ok: true })

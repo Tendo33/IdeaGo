@@ -119,17 +119,64 @@ export async function throwApiError(res: Response, prefix: string): Promise<neve
   throw new ApiError(msg, res.status, parsed.code, parsed.detail)
 }
 
-export async function buildErrorMessage(res: Response, prefix: string): Promise<string> {
-  let parsed: ParsedError = { message: null, code: '', detail: {} }
-  if (typeof res.json === 'function') {
-    try {
-      const payload = await res.json()
-      parsed = extractErrorDetail(payload)
-    } catch {
-      // fall back to status code
-    }
+type QueryParams = Record<string, string | number | undefined>
+
+export interface ApiRequest {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  query?: QueryParams
+  /** Sent as JSON. */
+  body?: unknown
+  /** Start of the thrown ApiError message, e.g. 'Failed to load quota'. */
+  errorPrefix: string
+  /** Default timeout when the caller passes none. */
+  timeoutMs?: number
+}
+
+/** `API_BASE + path`, plus numeric and non-blank string query params. */
+export function apiUrl(path: string, query: QueryParams = {}): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (typeof value === 'number') params.set(key, String(value))
+    else if (typeof value === 'string' && value.trim()) params.set(key, value.trim())
   }
-  return `${prefix}: ${parsed.message ?? res.status}`
+  const search = params.toString()
+  return search ? `${API_BASE}${path}?${search}` : `${API_BASE}${path}`
+}
+
+/**
+ * The one way endpoint functions call the backend: auth headers for reads,
+ * CSRF-marked headers for writes, session renewal on 401, and an `ApiError`
+ * carrying the backend error code on any non-2xx response.
+ */
+export async function request(
+  path: string,
+  req: ApiRequest,
+  options: RequestOptions = {},
+): Promise<Response> {
+  const method = req.method ?? 'GET'
+  const init: RequestInit =
+    method === 'GET' ? { headers: authHeaders() } : { method, headers: mutationHeaders() }
+  if (req.body !== undefined) {
+    init.headers = { 'Content-Type': 'application/json', ...init.headers }
+    init.body = JSON.stringify(req.body)
+  }
+  const res = await fetchWithTimeout(
+    apiUrl(path, req.query),
+    init,
+    options,
+    req.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+  )
+  if (!res.ok) await throwApiError(res, req.errorPrefix)
+  return res
+}
+
+export async function requestJson<T>(
+  path: string,
+  req: ApiRequest,
+  options: RequestOptions = {},
+): Promise<T> {
+  const res = await request(path, req, options)
+  return (await res.json()) as T
 }
 
 /**

@@ -1,13 +1,4 @@
-import {
-  API_BASE,
-  DEFAULT_TIMEOUT_MS,
-  authHeaders,
-  buildErrorMessage,
-  fetchWithTimeout,
-  mutationHeaders,
-  type RequestOptions,
-  throwApiError,
-} from './core'
+import { request, requestJson, type RequestOptions } from './core'
 
 export interface QuotaInfo {
   usage_count: number
@@ -49,25 +40,11 @@ export async function startLinuxDoAuth(
   { redirectTo, captchaToken }: StartLinuxDoAuthOptions,
   options: RequestOptions = {},
 ): Promise<string> {
-  const res = await fetchWithTimeout(
-    `${API_BASE}/auth/linuxdo/start`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...mutationHeaders(),
-      },
-      body: JSON.stringify({
-        redirect_to: redirectTo,
-        captcha_token: captchaToken,
-        prefetch: true,
-      }),
-    },
-    { ...options, allowUnauthorized: true },
-    DEFAULT_TIMEOUT_MS,
-  )
-  if (!res.ok) throw new Error(await buildErrorMessage(res, 'LinuxDo login failed'))
-  const data = await res.json()
+  const data = await requestJson<{ url?: unknown }>('/auth/linuxdo/start', {
+    method: 'POST',
+    body: { redirect_to: redirectTo, captcha_token: captchaToken, prefetch: true },
+    errorPrefix: 'LinuxDo login failed',
+  }, { ...options, allowUnauthorized: true })
   const url = typeof data?.url === 'string' ? data.url.trim() : ''
   if (!url) {
     throw new Error('LinuxDo login failed: Missing authorize URL')
@@ -75,59 +52,33 @@ export async function startLinuxDoAuth(
   return url
 }
 
-export async function getMe(options: RequestOptions = {}): Promise<CurrentUser> {
-  const res = await fetchWithTimeout(`${API_BASE}/auth/me`, { headers: authHeaders() }, options, DEFAULT_TIMEOUT_MS)
-  if (!res.ok) throw new Error(await buildErrorMessage(res, 'Failed to load current user'))
-  return res.json()
+export function getMe(options: RequestOptions = {}): Promise<CurrentUser> {
+  return requestJson('/auth/me', { errorPrefix: 'Failed to load current user' }, options)
 }
 
 export async function logoutAuthSession(options: RequestOptions = {}): Promise<void> {
-  const res = await fetchWithTimeout(
-    `${API_BASE}/auth/logout`,
-    { method: 'POST', headers: mutationHeaders() },
-    options,
-    DEFAULT_TIMEOUT_MS,
-  )
-  if (!res.ok) throw new Error(await buildErrorMessage(res, 'Failed to logout'))
+  await request('/auth/logout', { method: 'POST', errorPrefix: 'Failed to logout' }, options)
 }
 
-export async function getQuotaInfo(options: RequestOptions = {}): Promise<QuotaInfo> {
-  const res = await fetchWithTimeout(`${API_BASE}/auth/quota`, { headers: authHeaders() }, options, DEFAULT_TIMEOUT_MS)
-  if (!res.ok) throw new Error(await buildErrorMessage(res, 'Failed to load quota'))
-  return res.json()
+export function getQuotaInfo(options: RequestOptions = {}): Promise<QuotaInfo> {
+  return requestJson('/auth/quota', { errorPrefix: 'Failed to load quota' }, options)
 }
 
-export async function getMyProfile(options: RequestOptions = {}): Promise<UserProfile> {
-  const res = await fetchWithTimeout(`${API_BASE}/auth/profile`, { headers: authHeaders() }, options, DEFAULT_TIMEOUT_MS)
-  if (!res.ok) throw new Error(await buildErrorMessage(res, 'Failed to load profile'))
-  return res.json()
+export function getMyProfile(options: RequestOptions = {}): Promise<UserProfile> {
+  return requestJson('/auth/profile', { errorPrefix: 'Failed to load profile' }, options)
 }
 
-export async function updateMyProfile(
+export function updateMyProfile(
   payload: Pick<UserProfile, 'display_name' | 'bio'>,
   options: RequestOptions = {},
 ): Promise<UserProfile> {
-  const res = await fetchWithTimeout(
-    `${API_BASE}/auth/profile`,
-    {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', ...mutationHeaders() },
-      body: JSON.stringify(payload),
-    },
-    options,
-    DEFAULT_TIMEOUT_MS,
-  )
-  if (!res.ok) throw new Error(await buildErrorMessage(res, 'Failed to update profile'))
-  return res.json()
+  return requestJson('/auth/profile', {
+    method: 'PUT',
+    body: payload,
+    errorPrefix: 'Failed to update profile',
+  }, options)
 }
 
-export async function deleteAccount(options: RequestOptions = {}): Promise<DeleteAccountResult> {
-  const res = await fetchWithTimeout(
-    `${API_BASE}/auth/account`,
-    { method: 'DELETE', headers: mutationHeaders() },
-    options,
-    DEFAULT_TIMEOUT_MS,
-  )
-  if (!res.ok) await throwApiError(res, 'Failed to delete account')
-  return res.json()
+export function deleteAccount(options: RequestOptions = {}): Promise<DeleteAccountResult> {
+  return requestJson('/auth/account', { method: 'DELETE', errorPrefix: 'Failed to delete account' }, options)
 }
