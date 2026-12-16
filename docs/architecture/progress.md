@@ -784,3 +784,14 @@ Decisions (user): raise the floor; delete the stale rules.
   that no longer exist (main had already removed them); deleted, and the
   AGENTS.md line protecting them is gone.
 - Result: backend 785 passed, mypy clean.
+
+## Review — batches 44–46
+
+An independent review of 2d74075, 842b722 and 6a0333d found no regressions.
+- Nothing still refers to the removed setting, platform or builder.
+- No source ever produced `google_trends`, so stored reports load unchanged.
+- The builder table covers every `Platform`.
+- Dockerfile, CI and `uv.lock` all agree on 3.13.
+- The `TimeoutError`, `UTC` and `AsyncGenerator` rewrites behave the same as before.
+
+The `.cursor` exclude patterns in `.dockerignore` and `pyproject.toml` stay. They protect against local editor directories, not the deleted tracked files.
