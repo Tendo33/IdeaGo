@@ -9,7 +9,7 @@ import asyncio
 import contextlib
 import json
 import threading
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -41,7 +41,7 @@ class FileCache:
     def _is_expired(self, created_at: datetime, *, has_owner: bool = False) -> bool:
         if has_owner:
             return False
-        age = datetime.now(timezone.utc) - created_at
+        age = datetime.now(UTC) - created_at
         return age.total_seconds() > self._ttl_hours * 3600
 
     def _read_index(self) -> list[ReportIndex]:
@@ -302,7 +302,7 @@ class FileCache:
             "report_id": report_id,
             "status": status,
             "query": query,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(UTC).isoformat(),
         }
         if error_code:
             data["error_code"] = error_code
@@ -384,6 +384,6 @@ def _is_stale_status_file(status_path: Path, ttl_hours: int) -> bool:
         return True
 
     if updated_at.tzinfo is None:
-        updated_at = updated_at.replace(tzinfo=timezone.utc)
-    age_seconds = (datetime.now(timezone.utc) - updated_at).total_seconds()
+        updated_at = updated_at.replace(tzinfo=UTC)
+    age_seconds = (datetime.now(UTC) - updated_at).total_seconds()
     return age_seconds > ttl_hours * 3600

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -60,7 +60,7 @@ def test_to_str() -> None:
 
 
 def test_parse_utc_datetime() -> None:
-    utc = timezone.utc
+    utc = UTC
     assert parse_utc_datetime("2024-01-02T03:04:05Z") == datetime(
         2024, 1, 2, 3, 4, 5, tzinfo=utc
     )

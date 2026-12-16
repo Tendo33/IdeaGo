@@ -6,7 +6,7 @@ import asyncio
 import contextlib
 import json
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -105,7 +105,7 @@ async def test_cache_get_and_get_by_id_tenant_and_corrupt_paths(tmp_path) -> Non
 async def test_cache_expired_returns_none(tmp_path) -> None:
     cache = FileCache(str(tmp_path / "cache"), ttl_hours=1)
     report = _make_report()
-    report.created_at = datetime.now(timezone.utc) - timedelta(hours=2)
+    report.created_at = datetime.now(UTC) - timedelta(hours=2)
     await cache.put(report)
 
     result = await cache.get("test_key")
@@ -116,7 +116,7 @@ async def test_cache_expired_returns_none(tmp_path) -> None:
 async def test_cache_get_by_id_ignores_expired_report(tmp_path) -> None:
     cache = FileCache(str(tmp_path / "cache"), ttl_hours=1)
     report = _make_report()
-    report.created_at = datetime.now(timezone.utc) - timedelta(hours=2)
+    report.created_at = datetime.now(UTC) - timedelta(hours=2)
     await cache.put(report)
 
     result = await cache.get_by_id(report.id)
@@ -207,7 +207,7 @@ async def test_cache_cleanup_expired(tmp_path) -> None:
     await cache.put(fresh)
 
     old = _make_report("old_key", "old")
-    old.created_at = datetime.now(timezone.utc) - timedelta(hours=2)
+    old.created_at = datetime.now(UTC) - timedelta(hours=2)
     await cache.put(old)
 
     removed = await cache.cleanup_expired()
@@ -230,9 +230,7 @@ async def test_cache_cleanup_expired_removes_stale_orphan_status_files(
             {
                 "report_id": "orphan-report",
                 "status": "failed",
-                "updated_at": (
-                    datetime.now(timezone.utc) - timedelta(hours=2)
-                ).isoformat(),
+                "updated_at": (datetime.now(UTC) - timedelta(hours=2)).isoformat(),
             },
         ),
         encoding="utf-8",
@@ -248,7 +246,7 @@ async def test_cache_cleanup_expired_removes_stale_orphan_status_files(
 async def test_cache_cleanup_keeps_recent_or_invalid_owner_reports(tmp_path) -> None:
     cache = FileCache(str(tmp_path / "cache"), ttl_hours=1)
     owned = _make_report("owned-key", "owned")
-    owned.created_at = datetime.now(timezone.utc) - timedelta(hours=5)
+    owned.created_at = datetime.now(UTC) - timedelta(hours=5)
     await cache.put(owned, user_id="owner")
 
     status_path = tmp_path / "cache" / f"{owned.id}.status.json"
@@ -257,7 +255,7 @@ async def test_cache_cleanup_keeps_recent_or_invalid_owner_reports(tmp_path) -> 
             {
                 "report_id": owned.id,
                 "status": "processing",
-                "updated_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(UTC).isoformat(),
             }
         ),
         encoding="utf-8",
@@ -287,9 +285,9 @@ async def test_cache_eviction_update_owner_and_status_edge_cases(tmp_path) -> No
     first = _make_report("k1", "first")
     second = _make_report("k2", "second")
     third = _make_report("k3", "third")
-    first.created_at = datetime.now(timezone.utc) - timedelta(hours=3)
-    second.created_at = datetime.now(timezone.utc) - timedelta(hours=2)
-    third.created_at = datetime.now(timezone.utc) - timedelta(hours=1)
+    first.created_at = datetime.now(UTC) - timedelta(hours=3)
+    second.created_at = datetime.now(UTC) - timedelta(hours=2)
+    third.created_at = datetime.now(UTC) - timedelta(hours=1)
 
     await cache.put(first)
     await cache.put(second, user_id="owner")
@@ -656,7 +654,7 @@ async def test_supabase_repo_user_and_status_and_cleanup() -> None:
                         "query": "query",
                         "error_code": "PIPELINE_FAILURE",
                         "message": "Pipeline failed",
-                        "updated_at": datetime.now(timezone.utc).isoformat(),
+                        "updated_at": datetime.now(UTC).isoformat(),
                     }
                 ],
             ),

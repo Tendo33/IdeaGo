@@ -9,7 +9,7 @@ numbers here, even though ``bool`` subclasses ``int``.
 from __future__ import annotations
 
 import math
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 _ISO_UTC_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
@@ -78,8 +78,8 @@ def parse_utc_datetime(value: object) -> datetime | None:
     except ValueError:
         return None
     if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
 def to_utc_iso(value: object) -> str | None:
@@ -105,8 +105,6 @@ def unix_to_utc_iso(value: object) -> str | None:
     if timestamp is None:
         return None
     try:
-        return datetime.fromtimestamp(timestamp, tz=timezone.utc).strftime(
-            _ISO_UTC_FORMAT
-        )
+        return datetime.fromtimestamp(timestamp, tz=UTC).strftime(_ISO_UTC_FORMAT)
     except (OverflowError, OSError, ValueError):
         return None

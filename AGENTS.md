@@ -16,7 +16,6 @@ AI 驱动的创业点子竞品调研产品：FastAPI 后端 + React/Vite 前端�
 - `frontend/`：React + Vite，包管理固定 pnpm（`frontend/pnpm-lock.yaml`）。
 - `supabase/`：迁移与策略。`eval/`：评测。
 - `docs/architecture/`：架构地图、决策记录（ADR）、治理任务池与进度。改动模块边界或规范时同步更新。
-- `skills/`、`.agents/`：agent 技能目录，不要随手删。
 
 ## 架构规则
 

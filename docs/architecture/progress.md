@@ -768,3 +768,18 @@ Decision (user): delete it.
   loudly in tests. The two tests that exercised the phantom were removed.
 - Result: backend 785 passed, mypy clean; frontend lint/typecheck green,
   260 tests passed.
+
+## Batch 46 — Python 3.13 floor, stale agent rules (D05, D07, decided)
+
+Decisions (user): raise the floor; delete the stale rules.
+
+- `requires-python`, ruff `target-version` and mypy `python_version` are 3.13,
+  matching CI and the image; the 3.10–3.12 classifiers are gone. Ruff's
+  pyupgrade fixes were applied (`datetime.UTC`, builtin `TimeoutError`,
+  `AsyncGenerator[T]`). Two rewrites were declined and ignored in config:
+  `StrEnum` (changes `str()`/`format()` of every enum) and PEP 695 generics
+  (style only).
+- The 20 tracked `.cursor/` and `.agents/` files described template modules
+  that no longer exist (main had already removed them); deleted, and the
+  AGENTS.md line protecting them is gone.
+- Result: backend 785 passed, mypy clean.

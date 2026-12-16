@@ -131,7 +131,7 @@ guard that keeps it that way, and what is still open. Paths are relative to
 - **Guards:** layer test; ESLint layering, feature isolation for alias and
   relative imports (only `history/useReportsList` crosses features); private
   names never imported across modules.
-- **Open:** D07 (stale `.cursor/` and `.agents/` rule files).
+- **Open:** none.
 
 ## 11. Utilities and shared infrastructure
 
@@ -160,6 +160,6 @@ guard that keeps it that way, and what is still open. Paths are relative to
   pnpm 10.17.1 from `package.json`, `uv sync --no-dev --frozen` on Python
   3.13 installed no dev packages, and `python -m ideago` served
   `/api/v1/health`, `/` and `/api/v1/config` with 200 and shut down cleanly.
-- **Open:** D05 (Python support range), D06 (tag runs CI twice, migration
+- **Open:** D06 (tag runs CI twice, migration
   snapshot mismatch, `HEALTHCHECK` reads `PORT` from the process env while the
   app also reads `.env`).

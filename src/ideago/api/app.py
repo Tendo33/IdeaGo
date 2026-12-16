@@ -96,7 +96,7 @@ async def _periodic_cleanup() -> None:
 
 
 @asynccontextmanager
-async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+async def _lifespan(app: FastAPI) -> AsyncGenerator[None]:
     """Application lifespan: startup / shutdown logic."""
     global _cleanup_task
     _cleanup_task = asyncio.create_task(_periodic_cleanup())

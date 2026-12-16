@@ -6,7 +6,7 @@ truncate results, reducing token waste on low-quality entries.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from ideago.models.research import OpportunityScoreBreakdown, Platform, RawResult
 from ideago.utils.coerce import parse_utc_datetime, to_float, to_int, to_str
@@ -122,9 +122,7 @@ def filter_raw_results(
         Filtered mapping with top-N results per platform.
     """
     cutoff = (
-        datetime.now(timezone.utc) - timedelta(days=max_age_days)
-        if max_age_days > 0
-        else None
+        datetime.now(UTC) - timedelta(days=max_age_days) if max_age_days > 0 else None
     )
     filtered: dict[str, list[RawResult]] = {}
     cap = max(1, max_per_source)
@@ -387,7 +385,7 @@ def _freshness_signal(value: object, fetched_at: datetime) -> float:
     parsed = parse_utc_datetime(value)
     if parsed is None:
         return _UNKNOWN_FRESHNESS
-    anchor = fetched_at.astimezone(timezone.utc)
+    anchor = fetched_at.astimezone(UTC)
     age_days = max(0.0, (anchor - parsed).total_seconds() / 86400)
     if age_days <= 30:
         return 1.0

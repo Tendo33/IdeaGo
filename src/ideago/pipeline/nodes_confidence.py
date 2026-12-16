@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from ideago.models.research import (
     CommercialSignal,
@@ -70,7 +70,7 @@ def build_confidence_metrics(
         pain_signals=normalized_pain_signals,
         commercial_signals=normalized_commercial_signals,
     )
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     reference_time = generated_at or now
     recency_score = _build_recency_score(
         normalized_evidence_items,
@@ -165,15 +165,11 @@ def build_relative_freshness_hint(
     output_language: str = "en",
 ) -> str:
     created_ts = (
-        created_at.replace(tzinfo=timezone.utc)
+        created_at.replace(tzinfo=UTC)
         if created_at.tzinfo is None
-        else created_at.astimezone(timezone.utc)
+        else created_at.astimezone(UTC)
     )
-    now_ts = (
-        now.replace(tzinfo=timezone.utc)
-        if now.tzinfo is None
-        else now.astimezone(timezone.utc)
-    )
+    now_ts = now.replace(tzinfo=UTC) if now.tzinfo is None else now.astimezone(UTC)
     delta_seconds = max(0, int((now_ts - created_ts).total_seconds()))
     if delta_seconds < 60:
         return localized_text(output_language, "刚刚生成", "Generated just now")

@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from collections.abc import Hashable
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 
@@ -57,9 +57,7 @@ class HackerNewsSource(QuerySource):
             }
             if self._max_age_days > 0:
                 cutoff_ts = int(
-                    (
-                        datetime.now(timezone.utc) - timedelta(days=self._max_age_days)
-                    ).timestamp()
+                    (datetime.now(UTC) - timedelta(days=self._max_age_days)).timestamp()
                 )
                 params["numericFilters"] = f"created_at_i>{cutoff_ts}"
             resp = await self._client.get("/search", params=params)

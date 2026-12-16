@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from ideago.models.research import (
@@ -230,7 +230,7 @@ def _build_freshness_distribution(
     evidence_items: list[EvidenceItem],
 ) -> dict[str, int]:
     counts: dict[str, int] = {}
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     for item in evidence_items:
         _, bucket = score_freshness_hint(item.freshness_hint, now=now)
         counts[bucket] = counts.get(bucket, 0) + 1

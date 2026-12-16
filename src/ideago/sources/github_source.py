@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 
@@ -58,9 +58,9 @@ class GitHubSource(QuerySource):
         query = resolved_query.text
         normalized_query = _normalize_github_query(query)
         if self._max_age_days > 0:
-            cutoff = (
-                datetime.now(timezone.utc) - timedelta(days=self._max_age_days)
-            ).strftime("%Y-%m-%d")
+            cutoff = (datetime.now(UTC) - timedelta(days=self._max_age_days)).strftime(
+                "%Y-%m-%d"
+            )
             normalized_query = f"{normalized_query} pushed:>{cutoff}"
         try:
             resp = await self._client.get(
@@ -214,7 +214,7 @@ def _freshness_score(value: object) -> int:
         parsed = datetime.fromisoformat(normalized.replace("Z", "+00:00"))
     except ValueError:
         return 0
-    delta_days = max((datetime.now(timezone.utc) - parsed).days, 0)
+    delta_days = max((datetime.now(UTC) - parsed).days, 0)
     if delta_days <= 30:
         return 3
     if delta_days <= 180:

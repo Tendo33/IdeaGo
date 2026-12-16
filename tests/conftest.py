@@ -29,7 +29,7 @@ def _force_dev_environment():
 
 
 @pytest.fixture(autouse=True)
-def _fresh_settings() -> Generator[None, None, None]:
+def _fresh_settings() -> Generator[None]:
     """Give every test the environment's Settings, whatever the last one did.
 
     Autouse fixtures tear down after ``monkeypatch``. Resetting the override

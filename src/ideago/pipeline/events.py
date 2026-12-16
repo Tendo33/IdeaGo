@@ -3,7 +3,7 @@
 管道进度事件类型，用于实时推送执行状态到前端。
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Any, Protocol, runtime_checkable
 
@@ -39,7 +39,7 @@ class PipelineEvent(BaseModel):
     message: str = Field(description="Human-readable progress message")
     data: dict[str, Any] = Field(default_factory=dict)
     timestamp: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
+        default_factory=lambda: datetime.now(UTC),
     )
 
     def to_sse(self) -> str:

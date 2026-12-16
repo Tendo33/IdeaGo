@@ -11,7 +11,7 @@ import hashlib
 import time
 import uuid
 from collections.abc import AsyncGenerator
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
 from sse_starlette.sse import EventSourceResponse
@@ -203,7 +203,7 @@ def _claim_quota_warning(user_id: str, *, today: str | None = None) -> bool:
     """Return True at most once per user per day."""
     if not user_id:
         return False
-    day = today or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    day = today or datetime.now(UTC).strftime("%Y-%m-%d")
     if _quota_warning_sent.get(user_id) == day:
         return False
     if len(_quota_warning_sent) >= _QUOTA_WARNING_MAX_ENTRIES:
@@ -307,7 +307,7 @@ async def _run_pipeline(
                 fallback_query=query,
                 fallback_user_id=user_id,
             )
-    except asyncio.TimeoutError:
+    except TimeoutError:
         # wait_for already cancelled the pipeline; only the caller sees a
         # timeout. A user-initiated cancel still arrives as CancelledError
         # through wait_for, so the two stay distinguishable.
@@ -560,7 +560,7 @@ async def _confirm_existing_report_is_active(report_id: str) -> bool:
         delay = min(delay * 2, _EXISTING_SLOT_CONFIRM_MAX_DELAY_SECONDS)
 
 
-async def _stream_events(report_id: str) -> AsyncGenerator[dict, None]:
+async def _stream_events(report_id: str) -> AsyncGenerator[dict]:
     """Yield replay + live SSE events for a report run."""
     run_state = get_report_run(report_id)
     if run_state is None:
@@ -624,7 +624,7 @@ async def _stream_events(report_id: str) -> AsyncGenerator[dict, None]:
                 yield {"event": queued_event.type.value, "data": queued_event.to_sse()}
                 if queued_event.type in _TERMINAL_EVENTS:
                     break
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 yield {"event": "ping", "data": "{}"}
     finally:
         run_state.unsubscribe(queue)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from ideago.auth import session_cache
 from ideago.http import supabase
@@ -22,7 +22,7 @@ def clear_memory_sessions() -> None:
 
 
 def _utcnow_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 async def create_auth_session(user_id: str, *, provider: str = "linuxdo") -> str:

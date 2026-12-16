@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
@@ -20,7 +20,7 @@ from ideago.utils.coerce import parse_utc_datetime
 # scoring assertion below drift with the calendar and eventually fail on its own.
 # Pin the anchor, and place fixture timestamps 60 days before it so they land in the
 # ">30d, <=90d" bucket (freshness 0.8) these assertions were originally written against.
-_FIXED_FETCHED_AT = datetime(2026, 5, 19, tzinfo=timezone.utc)
+_FIXED_FETCHED_AT = datetime(2026, 5, 19, tzinfo=UTC)
 _RECENT_TIMESTAMP = "2026-03-20T00:00:00Z"
 
 

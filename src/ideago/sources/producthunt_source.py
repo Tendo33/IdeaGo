@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -309,7 +309,7 @@ class ProductHuntSource(QuerySource):
             unique_slugs = _fallback_topic_slugs()
 
         posted_after = (
-            datetime.now(timezone.utc) - timedelta(days=self._posted_after_days)
+            datetime.now(UTC) - timedelta(days=self._posted_after_days)
         ).isoformat()
         page_size = max(1, min(limit, 20))
         max_pages = 3

@@ -4,7 +4,7 @@
 """
 
 import hashlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Any, cast
 from uuid import uuid4
@@ -37,7 +37,7 @@ class RawResult(BaseModel):
         description="Raw API response preserved for debugging / 原始响应备份",
     )
     fetched_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
+        default_factory=lambda: datetime.now(UTC),
         description="Fetch timestamp / 抓取时间",
     )
 

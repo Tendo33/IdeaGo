@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections import Counter, deque
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from math import ceil
 from typing import Any, cast
 
@@ -471,7 +471,7 @@ class PipelineNodes:
                     duration_ms=duration_ms,
                 )
                 return source_result
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 duration_ms = int((time.monotonic() - start) * 1000)
                 logger.warning("{} search timed out", platform_name)
                 await _emit(
@@ -698,7 +698,7 @@ class PipelineNodes:
                     [*structured.evidence_items, *structured.migration_signals],
                     self._extractor.pop_llm_metrics_for_current_task(),
                 )
-            except (ExtractionError, asyncio.TimeoutError) as exc:
+            except (TimeoutError, ExtractionError) as exc:
                 logger.warning(
                     "Extraction failed for {}: {}, degrading to raw results",
                     platform_name,
@@ -821,7 +821,7 @@ class PipelineNodes:
                 llm_usage,
                 self._aggregator.pop_llm_metrics_for_current_task(),
             )
-        except (AggregationError, asyncio.TimeoutError) as exc:
+        except (TimeoutError, AggregationError) as exc:
             elapsed = time.monotonic() - agg_started_at
             logger.warning(
                 "Analysis failed: {} (type={}, elapsed={}s), using merged competitors without analysis",
@@ -881,7 +881,7 @@ class PipelineNodes:
             pain_signals=report_pain_signals,
             commercial_signals=report_commercial_signals,
             uncertainty_notes=agg_result.uncertainty_notes,
-            generated_at=datetime.now(timezone.utc),
+            generated_at=datetime.now(UTC),
             output_language=state["intent"].output_language,
         )
         recommendation_type, go_no_go, quality_warnings = (
@@ -927,7 +927,7 @@ class PipelineNodes:
         report = ResearchReport(**report_kwargs)
         freshness_hint = build_relative_freshness_hint(
             created_at=report.created_at,
-            now=datetime.now(timezone.utc),
+            now=datetime.now(UTC),
             output_language=state["intent"].output_language,
         )
         report = report.model_copy(

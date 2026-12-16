@@ -31,7 +31,7 @@ import json
 import re
 import sys
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -127,8 +127,8 @@ def _freshness_bucket(result: RawResult) -> str:
     except ValueError:
         return "unknown"
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    age_days = (datetime.now(timezone.utc) - parsed).days
+        parsed = parsed.replace(tzinfo=UTC)
+    age_days = (datetime.now(UTC) - parsed).days
     for limit, label in _FRESHNESS_BUCKETS:
         if age_days <= limit:
             return label
@@ -388,7 +388,7 @@ async def main_async(args: argparse.Namespace) -> int:
         by_id = {c.id: c for c in cases}
         rescored: dict[str, Any] = {
             "mode": "rescore",
-            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "generated_at": datetime.now(UTC).isoformat(),
             "source_corpus": str(corpus_path),
             "conditions": corpus.get("conditions", {}),
             "cases": {},
@@ -417,7 +417,7 @@ async def main_async(args: argparse.Namespace) -> int:
     registry = build_registry(source_names)
     report = {
         "mode": "live",
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "conditions": {
             "sources": source_names,
             "source_max_age_days": settings.source_max_age_days,

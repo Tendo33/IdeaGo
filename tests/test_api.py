@@ -11,7 +11,7 @@ import json
 import runpy
 import threading
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 from urllib.parse import parse_qs, urlparse
@@ -631,7 +631,7 @@ def test_list_reports(client) -> None:
                     report_id="abc",
                     query="test idea",
                     cache_key="k",
-                    created_at=datetime.now(timezone.utc),
+                    created_at=datetime.now(UTC),
                     competitor_count=3,
                 )
             ],
@@ -667,7 +667,7 @@ def test_list_reports_with_pagination_query_params(client) -> None:
                     report_id="paginated-id",
                     query="paged idea",
                     cache_key="k",
-                    created_at=datetime.now(timezone.utc),
+                    created_at=datetime.now(UTC),
                     competitor_count=1,
                 )
             ],
@@ -1206,7 +1206,7 @@ async def test_refresh_token_success_and_error_paths() -> None:
             "provider": "linuxdo",
             "sid": "session-1",
             "aud": "ideago-auth",
-            "exp": int((datetime.now(timezone.utc) - timedelta(hours=1)).timestamp()),
+            "exp": int((datetime.now(UTC) - timedelta(hours=1)).timestamp()),
         },
         fake_settings.auth_session_secret,
         algorithm="HS256",
@@ -1218,7 +1218,7 @@ async def test_refresh_token_success_and_error_paths() -> None:
             "provider": "linuxdo",
             "sid": "session-1",
             "aud": "ideago-auth",
-            "exp": int((datetime.now(timezone.utc) - timedelta(days=10)).timestamp()),
+            "exp": int((datetime.now(UTC) - timedelta(days=10)).timestamp()),
         },
         fake_settings.auth_session_secret,
         algorithm="HS256",
@@ -1279,7 +1279,7 @@ async def test_refresh_token_rejects_deleted_custom_session_user() -> None:
             "provider": "linuxdo",
             "sid": "session-1",
             "aud": "ideago-auth",
-            "exp": int((datetime.now(timezone.utc) - timedelta(hours=1)).timestamp()),
+            "exp": int((datetime.now(UTC) - timedelta(hours=1)).timestamp()),
         },
         fake_settings.auth_session_secret,
         algorithm="HS256",
@@ -1321,7 +1321,7 @@ async def test_refresh_token_surfaces_profile_dependency_failures() -> None:
             "provider": "linuxdo",
             "sid": "session-1",
             "aud": "ideago-auth",
-            "exp": int((datetime.now(timezone.utc) - timedelta(hours=1)).timestamp()),
+            "exp": int((datetime.now(UTC) - timedelta(hours=1)).timestamp()),
         },
         fake_settings.auth_session_secret,
         algorithm="HS256",
@@ -2664,7 +2664,7 @@ def _build_supabase_jwks_token(
         jwt.algorithms.RSAAlgorithm.to_jwk(private_key.public_key())
     )
     public_jwk["kid"] = kid
-    expires = expires_at or (datetime.now(timezone.utc) + timedelta(minutes=5))
+    expires = expires_at or (datetime.now(UTC) + timedelta(minutes=5))
     token = jwt.encode(
         {
             "sub": subject,
@@ -2704,7 +2704,7 @@ def test_verify_ideago_jwt_invalid_and_extract_helpers() -> None:
         {
             "sub": "user-123",
             "aud": "ideago-auth",
-            "exp": datetime.now(timezone.utc) - timedelta(minutes=1),
+            "exp": datetime.now(UTC) - timedelta(minutes=1),
         },
         "test-secret-test-secret-0123456789",
         algorithm="HS256",
@@ -2757,7 +2757,7 @@ async def test_get_optional_user_rejects_deleted_custom_session_user() -> None:
             "email": "deleted@example.com",
             "provider": "linuxdo",
             "aud": "ideago-auth",
-            "exp": int((datetime.now(timezone.utc) + timedelta(hours=1)).timestamp()),
+            "exp": int((datetime.now(UTC) + timedelta(hours=1)).timestamp()),
         },
         secret,
         algorithm="HS256",
@@ -2795,7 +2795,7 @@ async def test_get_optional_user_keeps_custom_session_on_transient_profile_error
             "provider": "linuxdo",
             "sid": "session-1",
             "aud": "ideago-auth",
-            "exp": int((datetime.now(timezone.utc) + timedelta(hours=1)).timestamp()),
+            "exp": int((datetime.now(UTC) + timedelta(hours=1)).timestamp()),
         },
         secret,
         algorithm="HS256",
@@ -2907,7 +2907,7 @@ async def test_get_optional_user_via_supabase_jwks_skips_ideago_debug_noise() ->
 @pytest.mark.asyncio
 async def test_get_optional_user_supabase_jwt_expired_returns_none() -> None:
     token, public_jwk = _build_supabase_jwks_token(
-        expires_at=datetime.now(timezone.utc) - timedelta(minutes=1)
+        expires_at=datetime.now(UTC) - timedelta(minutes=1)
     )
     request = type("Req", (), {"headers": {"Authorization": f"Bearer {token}"}})()
     fake_settings = _make_supabase_auth_settings()
@@ -4072,7 +4072,7 @@ async def test_stream_events_live_queue_and_cancel_not_found_branch() -> None:
         if timeout_state["count"] == 0:
             timeout_state["count"] += 1
             awaitable.close()
-            raise asyncio.TimeoutError
+            raise TimeoutError
         return await original_wait_for(awaitable, timeout)
 
     with (

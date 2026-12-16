@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 import jwt
@@ -538,7 +538,7 @@ async def refresh_token(request: Request, response: Response) -> dict:
 
     exp_raw = payload.get("exp", 0)
     exp_ts = exp_raw if isinstance(exp_raw, int) else 0
-    now_ts = int(datetime.now(timezone.utc).timestamp())
+    now_ts = int(datetime.now(UTC).timestamp())
     if exp_ts > 0 and now_ts - exp_ts > _REFRESH_GRACE_HOURS * 3600:
         raise HTTPException(status_code=401, detail="Token expired beyond grace period")
 

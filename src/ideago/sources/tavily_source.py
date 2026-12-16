@@ -101,7 +101,7 @@ class TavilySource(QuerySource):
                 for item in ranked_items
                 if item.get("url")
             ]
-        except asyncio.TimeoutError:
+        except TimeoutError:
             logger.warning("Tavily search timed out for '{query}'", query=query)
             raise
         except Exception as exc:

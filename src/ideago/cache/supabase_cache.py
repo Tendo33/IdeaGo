@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC
+
 from ideago.cache.base import ReportIndex
 from ideago.config.settings import get_settings
 from ideago.http import supabase
@@ -111,10 +113,10 @@ class SupabaseReportRepository:
             body["user_id"] = user_id
             body["expires_at"] = None
         else:
-            from datetime import datetime, timedelta, timezone
+            from datetime import datetime, timedelta
 
             body["expires_at"] = (
-                datetime.now(timezone.utc) + timedelta(hours=self._ttl_hours)
+                datetime.now(UTC) + timedelta(hours=self._ttl_hours)
             ).isoformat()
         resp = await supabase.rest(
             "POST",

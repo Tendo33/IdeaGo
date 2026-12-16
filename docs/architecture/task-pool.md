@@ -54,16 +54,8 @@ callers interpret differently, so one outage becomes 503, 400 or 403 depending
 on the route. Normalising to `None`/raise changes those status codes on the
 auth hot path; do it with a decision on the intended codes.
 
-### D05 Python support range (contract)
-`requires-python >=3.10` and ruff/mypy target 3.10, but CI and Docker only run
-3.13. Either raise the floor or add a 3.10 CI job.
-
 ### D06 Container defaults and release flow (deployment)
 `LOG_FILE` defaults to `logs/app.log`, which in the container is an unmounted
 second copy of stderr; a `v*` tag runs CI verify twice (image + release
 workflows); the `000_all_migrations.sql` snapshot claims 001–012 but contains
 parts of 013–018 and lacks 017/019. Each changes operator-facing behaviour.
-
-### D07 Stale `.cursor/` and `.agents/` rules
-20 tracked files describe template modules that no longer exist; `main`
-removed them, but saas `AGENTS.md` says not to delete them casually.

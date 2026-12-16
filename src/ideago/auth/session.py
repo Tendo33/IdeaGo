@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
@@ -55,7 +55,7 @@ def clear_auth_session_cookie(response: Response, request: Request) -> None:
     response.set_cookie(
         key=AUTH_SESSION_COOKIE_NAME,
         value="",
-        expires=datetime.now(timezone.utc) - timedelta(days=1),
+        expires=datetime.now(UTC) - timedelta(days=1),
         max_age=0,
         httponly=True,
         secure=_should_use_secure_cookie(request),
@@ -95,7 +95,7 @@ def clear_oauth_state_cookie(response: Response, request: Request) -> None:
     response.set_cookie(
         key=OAUTH_STATE_COOKIE_NAME,
         value="",
-        expires=datetime.now(timezone.utc) - timedelta(days=1),
+        expires=datetime.now(UTC) - timedelta(days=1),
         max_age=0,
         httponly=True,
         secure=_should_use_secure_cookie(request),
@@ -108,7 +108,7 @@ def issue_session_token(
     *, secret: str, user_id: str, email: str, provider: str, session_id: str = ""
 ) -> str:
     """Sign a backend session token (custom OAuth providers such as LinuxDo)."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     lifetime = timedelta(hours=get_settings().auth_session_expire_hours)
     payload = {
         "sub": user_id,
@@ -137,7 +137,7 @@ def decode_session_token(
 
 def issue_oauth_state(*, secret: str, redirect_to: str, binding_hash: str) -> str:
     """Sign a short-lived OAuth ``state`` carrying the redirect and binding hash."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     payload = {
         "redirect_to": redirect_to,
         "bh": binding_hash,

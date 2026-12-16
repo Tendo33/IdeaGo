@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -1670,8 +1670,8 @@ async def test_langgraph_engine_report_boundary_falls_back_to_state_when_aggrega
 async def test_langgraph_engine_confidence_reflects_trust_factors(
     tmp_path,
 ) -> None:
-    fresh_iso = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
-    stale_iso = (datetime.now(timezone.utc) - timedelta(days=540)).isoformat()
+    fresh_iso = (datetime.now(UTC) - timedelta(days=3)).isoformat()
+    stale_iso = (datetime.now(UTC) - timedelta(days=540)).isoformat()
 
     class PlatformSpecificSource(StubSource):
         def __init__(self, platform: Platform) -> None:
@@ -2028,7 +2028,7 @@ async def test_langgraph_engine_complementary_cross_platform_signals_do_not_coun
 async def test_langgraph_engine_evidence_summary_surfaces_trust_fields(
     tmp_path,
 ) -> None:
-    recent_iso = (datetime.now(timezone.utc) - timedelta(days=4)).isoformat()
+    recent_iso = (datetime.now(UTC) - timedelta(days=4)).isoformat()
 
     class GitHubOnlySource(StubSource):
         @property

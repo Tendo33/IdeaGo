@@ -8,7 +8,7 @@ Uses service_role key to bypass RLS. Only used server-side for:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from ideago.auth import session_cache
@@ -278,7 +278,7 @@ async def mark_profile_deletion_pending(user_id: str) -> dict:
             },
             json={
                 "deletion_pending": True,
-                "deleted_at": datetime.now(timezone.utc).isoformat(),
+                "deleted_at": datetime.now(UTC).isoformat(),
             },
         )
         if resp.status_code != 200:
