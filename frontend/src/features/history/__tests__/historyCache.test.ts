@@ -28,6 +28,21 @@ describe('historyCache', () => {
     expect(readHistoryCache('user-1', 5)).toBeNull()
   })
 
+  it('keeps one first page per page size so Home and History do not evict each other', () => {
+    const report = {
+      id: 'report-1',
+      query: 'Report 1',
+      created_at: '2026-04-01T00:00:00Z',
+      competitor_count: 1,
+    }
+    writeHistoryCache({ userId: 'user-1', pageIndex: 0, limit: 5, hasNextPage: false, total: 1, reports: [report] })
+    writeHistoryCache({ userId: 'user-1', pageIndex: 0, limit: 20, hasNextPage: false, total: 1, reports: [report] })
+
+    expect(readHistoryCache('user-1', 5)?.reports).toEqual([report])
+    expect(readHistoryCache('user-1', 20)?.reports).toEqual([report])
+    expect(readHistoryCache('user-2', 5)).toBeNull()
+  })
+
   it('clears persisted history cache', () => {
     writeHistoryCache({
       userId: 'user-1',

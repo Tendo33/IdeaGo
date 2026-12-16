@@ -313,3 +313,17 @@ in the batches below.
 - Guard: AST rule that the audience literal and the session cookie name appear
   only in `auth/session.py`.
 - Result: ruff/mypy clean, backend 776 passed.
+
+## Batch 19 — Frontend state duplicates (T18)
+
+- The report-list snapshot cache had one slot shared by Home (limit 5) and
+  History (limit 20), and each discarded the other's snapshot, so "show cached,
+  then refresh" rarely hit. The cache now keeps one first page per page size
+  for the current user.
+- Deleted `seededCache` state in `useReportsList` (set in four places, read
+  nowhere; the ref holds the same data).
+- `ProfilePage` refetched profile and quota and reset the form on every
+  `patchUser`, because the effect depended on the `user` object; it now keys
+  on `user.id`.
+- Page tests seed the cache through `writeHistoryCache`, not the storage
+  format. Result: frontend lint/typecheck green, 256 tests passed.

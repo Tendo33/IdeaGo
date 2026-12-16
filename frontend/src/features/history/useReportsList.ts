@@ -20,7 +20,6 @@ interface UseReportsListResult {
   hasNextPage: boolean
   loading: boolean
   error: string | null
-  seededCache: HistoryCacheSnapshot | null | undefined
   refresh: (options?: { signal?: AbortSignal; invalidateCache?: boolean }) => Promise<void>
 }
 
@@ -31,7 +30,6 @@ export function useReportsList({
   query = '',
 }: UseReportsListOptions): UseReportsListResult {
   const normalizedQuery = query.trim()
-  const [seededCache, setSeededCache] = useState<HistoryCacheSnapshot | null | undefined>(undefined)
   const [reports, setReports] = useState<ReportListItem[]>([])
   const [total, setTotal] = useState(0)
   const [hasNextPage, setHasNextPage] = useState(false)
@@ -47,7 +45,6 @@ export function useReportsList({
     const shouldUseCache = pageIndex === 0 && normalizedQuery.length === 0
     if (invalidateCache) {
       seededCacheRef.current = null
-      setSeededCache(null)
     }
     if (!(shouldUseCache && seededCacheRef.current) || invalidateCache) {
       setLoading(true)
@@ -74,10 +71,7 @@ export function useReportsList({
           reports: response.items,
         }
         seededCacheRef.current = nextCache
-        setSeededCache(nextCache)
-        writeHistoryCache({
-          ...nextCache,
-        })
+        writeHistoryCache(nextCache)
       }
     } catch (nextError) {
       if (isRequestAbortError(nextError)) return
@@ -92,7 +86,6 @@ export function useReportsList({
   useEffect(() => {
     if (!userId) {
       seededCacheRef.current = null
-      setSeededCache(null)
       setReports([])
       setTotal(0)
       setHasNextPage(false)
@@ -104,7 +97,6 @@ export function useReportsList({
     const shouldUseCache = pageIndex === 0 && normalizedQuery.length === 0
     const cache = shouldUseCache ? readHistoryCache(userId, limit) : null
     seededCacheRef.current = cache
-    setSeededCache(cache)
     setReports(cache?.reports ?? [])
     setTotal(cache?.total ?? 0)
     setHasNextPage(cache?.hasNextPage ?? false)
@@ -121,7 +113,6 @@ export function useReportsList({
     hasNextPage,
     loading,
     error,
-    seededCache,
     refresh,
   }
 }

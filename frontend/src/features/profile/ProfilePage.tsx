@@ -119,8 +119,11 @@ export function ProfilePage() {
   const deleteTitleId = useId()
   const deleteDescriptionId = useId()
 
+  // Keyed on the id, not the user object: patchUser() after a save creates a
+  // new object and must not refetch the profile or reset the form.
+  const userId = user?.id
   useEffect(() => {
-    if (!user) return
+    if (!userId) return
     let cancelled = false
 
     async function load() {
@@ -153,7 +156,7 @@ export function ProfilePage() {
     }
     load()
     return () => { cancelled = true }
-  }, [user, t])
+  }, [userId, t])
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()

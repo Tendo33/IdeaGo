@@ -7,12 +7,6 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T18 Frontend state duplicates
-History snapshot cache shared by Home (limit 5) and History (limit 20) under
-one key, so each page evicts the other; dead `seededCache` state beside
-`seededCacheRef`; ProfilePage refetches profile + quota whenever `user`
-changes identity (every `patchUser`).
-
 ### T19 Frontend copy-paste helpers and constants
 Five `toPercent` copies with different NaN handling; the platform badge JSX
 twice; pipeline event types listed three times; platform order twice;

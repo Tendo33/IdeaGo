@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { writeHistoryCache } from '@/features/history/historyCache'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '@/lib/i18n/i18n'
@@ -26,7 +27,6 @@ vi.mock('@/hooks/useDocumentTitle', () => ({
   useDocumentTitle: vi.fn(),
 }))
 
-const HISTORY_CACHE_STORAGE_KEY = 'ideago-history-cache'
 
 describe('HomePage recent reports', () => {
   beforeEach(() => {
@@ -36,9 +36,7 @@ describe('HomePage recent reports', () => {
   })
 
   it('renders cached recent reports immediately', () => {
-    window.sessionStorage.setItem(
-      HISTORY_CACHE_STORAGE_KEY,
-      JSON.stringify({
+    writeHistoryCache({
         userId: 'user-1',
         pageIndex: 0,
         limit: 5,
@@ -52,8 +50,7 @@ describe('HomePage recent reports', () => {
             competitor_count: 4,
           },
         ],
-      }),
-    )
+      })
 
     vi.mocked(listReports).mockImplementation(
       () =>
@@ -91,9 +88,7 @@ describe('HomePage recent reports', () => {
   })
 
   it('hydrates cached recent reports after auth bootstrap completes', () => {
-    window.sessionStorage.setItem(
-      HISTORY_CACHE_STORAGE_KEY,
-      JSON.stringify({
+    writeHistoryCache({
         userId: 'user-1',
         pageIndex: 0,
         limit: 5,
@@ -107,8 +102,7 @@ describe('HomePage recent reports', () => {
             competitor_count: 4,
           },
         ],
-      }),
-    )
+      })
     mockUser = null
 
     vi.mocked(listReports).mockImplementation(
@@ -153,10 +147,8 @@ describe('HomePage recent reports', () => {
     expect(screen.getByRole('button', { name: i18n.t('history.startFirst') })).toBeInTheDocument()
   })
 
-  it('clips oversized shared cache to the recent reports limit', () => {
-    window.sessionStorage.setItem(
-      HISTORY_CACHE_STORAGE_KEY,
-      JSON.stringify({
+  it('does not show the History page-size cache on Home', () => {
+    writeHistoryCache({
         userId: 'user-1',
         pageIndex: 0,
         limit: 20,
@@ -168,8 +160,7 @@ describe('HomePage recent reports', () => {
           created_at: new Date().toISOString(),
           competitor_count: index + 1,
         })),
-      }),
-    )
+      })
 
     vi.mocked(listReports).mockImplementation(() => new Promise(() => {}))
 

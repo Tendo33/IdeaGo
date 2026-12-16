@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { writeHistoryCache } from '@/features/history/historyCache'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { deleteReport, listReports } from '@/lib/api/client'
 import { HistoryPage } from '../HistoryPage'
 
-const HISTORY_CACHE_STORAGE_KEY = 'ideago-history-cache'
 
 vi.mock('@/lib/api/client', () => ({
   deleteReport: vi.fn(),
@@ -225,7 +225,7 @@ describe('HistoryPage', () => {
   })
 
   it('renders cached history immediately while refreshing in the background', async () => {
-    window.sessionStorage.setItem(HISTORY_CACHE_STORAGE_KEY, JSON.stringify({
+    writeHistoryCache({
       userId: 'user-1',
       pageIndex: 0,
       limit: 20,
@@ -239,7 +239,7 @@ describe('HistoryPage', () => {
           competitor_count: 5,
         },
       ],
-    }))
+    })
 
     vi.mocked(listReports).mockImplementation(
       () =>
@@ -261,7 +261,7 @@ describe('HistoryPage', () => {
   })
 
   it('hydrates cached history after auth bootstrap completes', async () => {
-    window.sessionStorage.setItem(HISTORY_CACHE_STORAGE_KEY, JSON.stringify({
+    writeHistoryCache({
       userId: 'user-1',
       pageIndex: 0,
       limit: 20,
@@ -275,7 +275,7 @@ describe('HistoryPage', () => {
           competitor_count: 5,
         },
       ],
-    }))
+    })
     mockUser = null
 
     vi.mocked(listReports).mockImplementation(
@@ -310,7 +310,7 @@ describe('HistoryPage', () => {
   })
 
   it('ignores cached history snapshots when the page size contract changes', async () => {
-    window.sessionStorage.setItem(HISTORY_CACHE_STORAGE_KEY, JSON.stringify({
+    writeHistoryCache({
       userId: 'user-1',
       pageIndex: 0,
       limit: 5,
@@ -322,7 +322,7 @@ describe('HistoryPage', () => {
         created_at: new Date().toISOString(),
         competitor_count: 2,
       })),
-    }))
+    })
 
     vi.mocked(listReports).mockImplementation(() => new Promise(() => {}))
 
