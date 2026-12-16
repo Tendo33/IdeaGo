@@ -37,6 +37,21 @@ def test_setup_logging_applies_level_and_file(tmp_path: Path) -> None:
     assert "below-threshold" not in written
 
 
+def test_setup_logging_keeps_stderr_when_log_dir_is_unwritable(
+    tmp_path: Path,
+) -> None:
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("")
+    settings = Settings(_env_file=None, log_file=str(blocker / "app.log"))
+    try:
+        setup_logging(settings)
+        handlers = logger._core.handlers  # type: ignore[attr-defined]
+        assert len(handlers) == 1
+    finally:
+        logger.remove()
+        logger.add(sys.stderr)
+
+
 def test_emit_observability_event_emits_structured_payload() -> None:
     logger = MagicMock()
     payload = {

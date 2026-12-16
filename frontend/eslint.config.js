@@ -58,7 +58,7 @@ export default defineConfig([
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [{
-          group: ['@/features/*', '@/app/*', '**/features/**', '**/app/**'],
+          regex: '^(@/|(\\.\\./)+)(features|app)(/|$)',
           message: 'lib/ and components/ are below features/ and app/; invert the dependency (e.g. lib/auth/token onSessionEnd).',
         }],
       }],

@@ -1,5 +1,5 @@
-import { renderHook, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSSE } from '../useSSE'
 
 const refreshSessionOnce = vi.fn<() => Promise<boolean>>()
@@ -35,6 +35,10 @@ describe('useSSE session handling', () => {
   beforeEach(() => {
     refreshSessionOnce.mockReset()
     expireSession.mockReset()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it('renews the session once on 401 and reconnects, like fetch requests do', async () => {
@@ -74,5 +78,18 @@ describe('useSSE session handling', () => {
     await waitFor(() => expect(expireSession).toHaveBeenCalledTimes(1))
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(refreshSessionOnce).toHaveBeenCalledTimes(1)
+  })
+
+  it('tries renewal again after a manual retry', async () => {
+    const fetchMock = vi.fn().mockImplementation(unauthorized)
+    vi.stubGlobal('fetch', fetchMock)
+    refreshSessionOnce.mockResolvedValue(true)
+
+    const { result } = renderHook(() => useSSE('r1'))
+    await waitFor(() => expect(expireSession).toHaveBeenCalledTimes(1))
+
+    act(() => result.current.retry())
+
+    await waitFor(() => expect(refreshSessionOnce).toHaveBeenCalledTimes(2))
   })
 })

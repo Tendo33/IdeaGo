@@ -83,3 +83,18 @@ risks were fixed:
   + capped flatten) that characterises per-platform query output in tests.
 - Tests now patch the injected LLM instance instead of module attributes.
 - Result: backend 746 passed, coverage 84.3%; frontend typecheck/lint green.
+
+## Batch 6 — Fixes from the batch 3–4 review
+
+- Bug: `useSSE` reset the one-shot renewal flag only after a confirmed
+  connection, so after a failed renewal a manual `retry()` or a new report id
+  expired the session without trying renewal. Both paths now share
+  `startFresh`, which resets every per-connection ref (regression test added,
+  verified failing on the old code).
+- `setup_logging`: an unwritable log directory now warns and keeps stderr
+  instead of crashing startup (read-only rootfs, arbitrary `runAsUser`).
+- ESLint layering rule uses a regex for `@/` and any relative depth, so
+  external packages such as `firebase/app/compat` no longer match.
+- `main.tsx` comment corrected; SSE auth tests unstub `fetch`.
+- Result: backend 747 passed, coverage 84.3%; frontend lint/typecheck/build
+  green, 255 tests passed.

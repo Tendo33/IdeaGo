@@ -12,7 +12,8 @@ import { API_BASE, loadRuntimeConfig, type RuntimeConfig } from '@/lib/config/ru
  * works for any deployment. Config consumers read it lazily (the Supabase
  * client is created on first use), and the app graph is still imported only
  * after the config resolves so the first render already sees final values.
- * This module imports nothing but `lib/config/runtime` statically.
+ * Static imports stay limited to React, Sentry, global CSS and
+ * `lib/config/runtime`; nothing that reads runtime config.
  *
  * `loadRuntimeConfig` never rejects; it falls back to build-time `VITE_*`
  * values so local `pnpm dev` and older deployments keep working.

@@ -40,14 +40,18 @@ def setup_logging(settings: Settings) -> None:
     logger.add(sys.stderr, **sink_options)
     if settings.log_file.strip():
         log_path = settings.get_log_file_path()
-        log_path.parent.mkdir(parents=True, exist_ok=True)
-        logger.add(
-            log_path,
-            rotation="10 MB",
-            retention="1 week",
-            compression="gz",
-            **sink_options,
-        )
+        try:
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            logger.add(
+                log_path,
+                rotation="10 MB",
+                retention="1 week",
+                compression="gz",
+                **sink_options,
+            )
+        except OSError as exc:
+            # Read-only or foreign-owned filesystems must not stop startup.
+            logger.warning("Log file {} unavailable, stderr only: {}", log_path, exc)
 
 
 def get_logger(name: str | None = None) -> Any:

@@ -234,30 +234,29 @@ export function useSSE(reportId: string | null): UseSSEResult {
     connectRef.current = connect
   }, [connect])
 
-  const retry = useCallback(() => {
-    if (!reportId) return
+  const startFresh = useCallback((id: string) => {
     dispatch({ type: 'reset' })
     attemptRef.current = 0
     reconnectAttemptsRef.current = 0
     lastFailureReasonRef.current = null
     isCompleteRef.current = false
-    connect(reportId)
-  }, [connect, reportId])
+    authRenewalTriedRef.current = false
+    connect(id)
+  }, [connect])
+
+  const retry = useCallback(() => {
+    if (reportId) startFresh(reportId)
+  }, [reportId, startFresh])
 
   useEffect(() => {
     if (!reportId) return
-    dispatch({ type: 'reset' })
-    attemptRef.current = 0
-    reconnectAttemptsRef.current = 0
-    lastFailureReasonRef.current = null
-    isCompleteRef.current = false
-    connect(reportId)
+    startFresh(reportId)
 
     return () => {
       cleanupConnection()
       clearReconnectTimer(reconnectTimerRef)
     }
-  }, [cleanupConnection, connect, reportId])
+  }, [cleanupConnection, reportId, startFresh])
 
   return {
     events: state.events,
