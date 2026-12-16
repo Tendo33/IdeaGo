@@ -7,12 +7,6 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T20 Toolchain drift
-Dev dependencies split across two extras and a dependency group (AGENTS.md's
-`uv sync` misses pytest-cov/ruff/mypy); unused `langchain`, `pytest-mock`,
-`anyio`; empty `docker-entrypoint.sh`; inert `env_nested_delimiter`; docs name
-`VITE_SENTRY_DSN` where the image reads `FRONTEND_SENTRY_DSN`.
-
 ### T21 Constructor defaults drift from settings
 `LangGraphEngine`, `ChatModelClient`, caches and two `getattr(..., n)` reads
 carry their own defaults that disagree with `Settings`; the retrieval eval

@@ -26,13 +26,15 @@ AI 驱动的创业点子竞品调研产品：FastAPI 后端 + React/Vite 前端�
 ## 命令
 
 ```bash
-uv sync                          # 后端依赖
+uv sync                          # 后端依赖（含 dev 工具链）
 uv run python -m ideago          # 本地起后端
 uv run pytest                    # 全量测试，带覆盖率
-uv run ruff check .
+uv run ruff check src tests scripts && uv run ruff format --check src tests scripts
+uv run mypy src
 pnpm --prefix frontend install
 pnpm --prefix frontend run dev
 pnpm --prefix frontend run lint
+pnpm --prefix frontend run typecheck
 pnpm --prefix frontend run test
 pnpm --prefix frontend run build
 ```

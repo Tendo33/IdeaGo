@@ -638,7 +638,6 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
-        env_nested_delimiter="_",
         case_sensitive=False,
         extra="ignore",  # Allow extra fields for flexibility / 允许额外字段以提高灵活性
     )

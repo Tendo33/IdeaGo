@@ -346,3 +346,26 @@ in the batches below.
 - Profile and the OAuth callback use `RouteLoading` (with an optional label)
   instead of two more hand-written loaders.
 - Result: frontend lint/typecheck/build green, 256 tests passed.
+
+## Batch 21 — Review leftovers and toolchain drift (T20)
+
+- Review of 17–18 found no regressions. Follow-ups: the initial-status persist
+  failure now compensates and re-raises to the shared handler instead of
+  building its own 503 with the exception text in the body; the
+  `reservation_unavailable` metric wraps only the reservation call, so a status
+  store outage during the stale-reservation check is no longer mislabelled.
+- One dev toolchain: `[dependency-groups] dev` (pytest, pytest-asyncio,
+  pytest-cov, ruff, mypy, pre-commit, vulture). The `dev`/`test` extras are
+  gone, so the documented `uv sync` now installs what `uv run pytest` and
+  `ruff` need; CI uses `uv sync --frozen`. Removed unused `langchain` (and
+  transitive `markupsafe`), `pytest-mock`, and the direct `anyio` pin.
+- Deleted `docker-entrypoint.sh` (`exec "$@"`) and its Dockerfile lines; the
+  image runs `CMD` directly as before. Removed the inert
+  `env_nested_delimiter="_"` (no nested settings exist; it would split every
+  underscored env name once D03 adds some).
+- Docs: the browser Sentry DSN is `FRONTEND_SENTRY_DSN` (README, README_CN,
+  DEPLOYMENT listed `VITE_SENTRY_DSN` under the backend `.env`);
+  `frontend/README.md` and `.env.example` now say `VITE_*` is a local-dev
+  fallback behind runtime config. AGENTS.md lists the same checks CI runs.
+- Not run here: a Docker image build (the change removes a no-op wrapper).
+- Result: ruff/format/mypy clean, backend 776 passed, coverage 86.1%.

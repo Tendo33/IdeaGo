@@ -146,7 +146,7 @@ Optional today, but already wired in code:
 ### Install
 
 ```bash
-uv sync --all-extras
+uv sync
 pnpm --prefix frontend install
 ```
 
@@ -194,7 +194,7 @@ Optional auth extensions:
 Optional observability and billing:
 
 - `SENTRY_DSN`
-- `VITE_SENTRY_DSN`
+- `FRONTEND_SENTRY_DSN`
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
 - `STRIPE_PRO_PRICE_ID`

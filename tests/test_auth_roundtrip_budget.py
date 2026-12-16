@@ -5,7 +5,7 @@ from a LinuxDo (custom-session) user:
 
   2  rate-limit middleware resolving the user (session row + profile row)
   2  route dependency resolving the same user again
-  1  check_quota_available
+  1  check_quota_available (since deleted)
   1  check_and_increment_quota
 
 These tests pin the budget so the duplication cannot silently return.

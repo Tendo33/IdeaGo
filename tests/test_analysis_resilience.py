@@ -4,7 +4,6 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from ideago.api.errors import AppError
 from ideago.api.routes import analyze as analyze_route
 from ideago.http.errors import DependencyUnavailableError
 from ideago.observability.metrics import metrics as app_metrics
@@ -50,17 +49,10 @@ async def test_start_analysis_rolls_back_when_processing_status_cannot_persist()
             "ideago.api.routes.analyze.release_processing_report",
             new=release,
         ),
-        pytest.raises(AppError) as exc,
+        pytest.raises(DependencyUnavailableError),
     ):
         await analyze_route.start_analysis(request, user)
 
-    assert exc.value.status_code == 503
-    assert exc.value.detail == {
-        "code": "DEPENDENCY_UNAVAILABLE",
-        "message": "Unable to persist analysis status. Please retry.",
-        "dependency": "supabase_report_status",
-        "reason": "report_status_persist_failed",
-    }
     refund.assert_awaited_once_with(user.id)
     release.assert_awaited_once()
     metrics = app_metrics.snapshot()

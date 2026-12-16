@@ -57,7 +57,11 @@ Common settings:
 
 Notes:
 
-- `VITE_*` values are compiled into the frontend bundle.
+- In deployments the browser reads Supabase, Turnstile, Sentry and pricing
+  settings at runtime from the backend (`GET /api/v1/config`, fed by the
+  backend `.env`: `SUPABASE_*`, `TURNSTILE_SITE_KEY`, `FRONTEND_SENTRY_DSN`,
+  `PRICING_ENABLED`). The `VITE_*` values here are only a local-dev fallback
+  compiled into the bundle; runtime values win (ADR-004).
 - Leave `VITE_API_BASE_URL` empty for same-origin deployments.
 - `VITE_TURNSTILE_SITE_KEY` is required for the current auth UI.
 

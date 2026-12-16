@@ -380,26 +380,26 @@ async def start_analysis(
 
     query_hash = hashlib.sha256(query.encode()).hexdigest()[:16]
     report_id = ""
-    try:
-        for _ in range(_RESERVE_RETRY_MAX):
-            candidate_report_id = str(uuid.uuid4())
+    for _ in range(_RESERVE_RETRY_MAX):
+        candidate_report_id = str(uuid.uuid4())
+        try:
             existing_report_id = await reserve_processing_report(
                 query_hash, candidate_report_id, user_id=user.id
             )
-            if existing_report_id is None:
-                report_id = candidate_report_id
-                break
-            if await _confirm_existing_report_is_active(existing_report_id):
-                return AnalyzeResponse(report_id=existing_report_id)
-            logger.info(
-                "Detected stale dedup reservation for report {}. Retrying reserve.",
-                existing_report_id,
+        except DependencyUnavailableError:
+            app_metrics.increment_event(
+                "analysis_start_failed", reason="reservation_unavailable"
             )
-    except DependencyUnavailableError:
-        app_metrics.increment_event(
-            "analysis_start_failed", reason="reservation_unavailable"
+            raise
+        if existing_report_id is None:
+            report_id = candidate_report_id
+            break
+        if await _confirm_existing_report_is_active(existing_report_id):
+            return AnalyzeResponse(report_id=existing_report_id)
+        logger.info(
+            "Detected stale dedup reservation for report {}. Retrying reserve.",
+            existing_report_id,
         )
-        raise
 
     if not report_id:
         app_metrics.increment_event(
@@ -485,15 +485,7 @@ async def start_analysis(
         )
         await _refund_quota_charge_for_report(report_id, user.id)
         await release_processing_report(report_id)
-        raise AppError(
-            503,
-            ErrorCode.DEPENDENCY_UNAVAILABLE,
-            "Unable to persist analysis status. Please retry.",
-            extra={
-                "dependency": exc.dependency or "supabase_report_status",
-                "reason": str(exc),
-            },
-        ) from exc
+        raise
     except Exception:
         await _refund_quota_charge_for_report(report_id, user.id)
         await release_processing_report(report_id)

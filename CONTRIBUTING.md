@@ -25,7 +25,7 @@ Read the current project standards first:
 git clone https://github.com/Tendo33/ideago.git
 cd ideago
 git checkout saas
-uv sync --all-extras
+uv sync
 pnpm --prefix frontend install
 uv run pre-commit install
 ```

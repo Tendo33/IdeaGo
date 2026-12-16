@@ -138,7 +138,7 @@ Stripe 代码链路已经存在，但对用户的定价入口目前是故意隐�
 ### 安装依赖
 
 ```bash
-uv sync --all-extras
+uv sync
 pnpm --prefix frontend install
 ```
 
@@ -184,7 +184,7 @@ cp frontend/.env.example frontend/.env
 可选监控与 billing：
 
 - `SENTRY_DSN`
-- `VITE_SENTRY_DSN`
+- `FRONTEND_SENTRY_DSN`
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
 - `STRIPE_PRO_PRICE_ID`
