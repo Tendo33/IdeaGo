@@ -1732,21 +1732,31 @@ class TestRedditPublicFallbackBreaker:
 
 @pytest.mark.asyncio
 async def test_concurrent_searches_on_one_source_keep_their_own_state() -> None:
+    """Shared source, two runs: neither run's concurrency or diagnostics leak."""
     from ideago.sources.base import QuerySource
     from ideago.sources.query import ResolvedQuery
 
     class SharedSource(QuerySource):
         def __init__(self) -> None:
             super().__init__(max_concurrent_queries=4)
+            self.in_flight: dict[str, int] = {"a": 0, "b": 0}
+            self.peak: dict[str, int] = {"a": 0, "b": 0}
 
         @property
         def platform(self) -> Platform:
             return Platform.GITHUB
 
+        def _new_diagnostics(self) -> dict[str, Any]:
+            return {**super()._new_diagnostics(), "source_extra": "kept"}
+
         async def _search_single_query(
             self, query: ResolvedQuery, limit: int
         ) -> list[RawResult]:
+            run = query.text[0]
+            self.in_flight[run] += 1
+            self.peak[run] = max(self.peak[run], self.in_flight[run])
             await asyncio.sleep(0.01)
+            self.in_flight[run] -= 1
             if query.text == "a-bad":
                 raise SourceSearchError("github", "boom")
             return [
@@ -1761,11 +1771,13 @@ async def test_concurrent_searches_on_one_source_keep_their_own_state() -> None:
     run_a: dict[str, Any] = {}
     run_b: dict[str, Any] = {}
     await asyncio.gather(
-        source.search(["a-1", "a-bad"], diagnostics=run_a, max_concurrency=1),
-        source.search(["b-1", "b-2"], diagnostics=run_b),
+        source.search(["a-1", "a-bad", "a-3"], diagnostics=run_a, max_concurrency=1),
+        source.search(["b-1", "b-2", "b-3", "b-4"], diagnostics=run_b),
     )
 
+    assert source.peak == {"a": 1, "b": 4}
     assert run_a["partial_failure"] is True
     assert run_a["failed_queries"] == ["a-bad"]
     assert run_b["partial_failure"] is False
     assert run_b["failed_queries"] == []
+    assert run_a["source_extra"] == run_b["source_extra"] == "kept"

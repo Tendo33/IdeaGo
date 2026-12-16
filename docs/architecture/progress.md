@@ -6,6 +6,19 @@ Baseline at the cut: backend 920 passed / 1 failed (`test_settings` asserted
 the checkout directory is named `IdeaGo`); ruff, mypy, frontend lint,
 249 frontend tests and the build all green.
 
+## Status: converged (16 batches)
+
+- One commit per batch on top of `e53fab2`; net about −7k lines.
+- Every concern listed under "Canonical implementations" in the
+  [README](README.md) now has one owner and a guard (AST rules in
+  `tests/test_architecture.py`, ESLint restrictions, the i18n key test,
+  contract tests). The package graph has no known upward imports.
+- Final check: backend ruff/format/mypy clean, 772 passed, coverage 86.0%;
+  frontend lint/typecheck green, 255 tests passed, build green.
+- What remains is in [task-pool.md](task-pool.md): T13b needs per-screen
+  visual review and design calls; D01–D03 need product, refactor or deployment
+  decisions. None of them blocks the others.
+
 ## Batch 1 — Supabase gateway (ADR-001)
 
 - Added `ideago.http.supabase`; migrated 12 modules (auth, billing, cache,
@@ -255,5 +268,9 @@ risks were fixed:
   takes both per call; the fetch node passes a fresh dict per source. The
   setter, the consume method and the two instance fields are deleted.
 - Guard: a test runs two searches on one source concurrently and checks each
-  run sees only its own failures.
+  run keeps its own peak concurrency (1 vs 4), failures and source-specific
+  diagnostic fields; the engine test checks the fetch node passes the
+  adaptive concurrency through to `search()`.
+- Review: no regressions. The first version of the test only failed on the
+  old code because of the signature; it now asserts the race itself.
 - Result: ruff/mypy clean, backend 772 passed.

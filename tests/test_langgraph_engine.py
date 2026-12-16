@@ -816,12 +816,14 @@ class CapturingSource(MockSource):
         super().__init__(platform)
         self.last_queries: list[str] = []
         self.last_limit: int | None = None
+        self.last_max_concurrency: int | None = None
 
     async def search(
         self, queries: list[str], limit: int = 10, **kwargs: Any
     ) -> list[RawResult]:
         self.last_queries = list(queries)
         self.last_limit = limit
+        self.last_max_concurrency = kwargs.get("max_concurrency")
         return MOCK_RAW_RESULTS
 
 
@@ -937,7 +939,7 @@ class EmptySource(StubSource):
         return []
 
 
-class SetterFailureSource(MockSource):
+class ConfigFailureSource(MockSource):
     @property
     def max_concurrent_queries(self) -> int:
         raise RuntimeError("source configuration failed")
@@ -2591,6 +2593,7 @@ async def test_langgraph_engine_retrieval_observability_uses_runtime_adaptive_qu
         await engine.run("test idea")
 
     assert len(source.last_queries) == 1
+    assert source.last_max_concurrency == 1
     observability_calls = [
         call.args
         for call in info_log.call_args_list
@@ -3036,7 +3039,7 @@ async def test_langgraph_engine_records_failed_source_when_orchestration_raises(
 ) -> None:
     engine, _, _, _ = _build_engine(
         tmp_path,
-        sources=[SetterFailureSource(Platform.TAVILY)],
+        sources=[ConfigFailureSource(Platform.TAVILY)],
     )
 
     report = await engine.run("test idea")
