@@ -6,10 +6,9 @@ import time
 import uuid
 
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import JSONResponse
 from starlette.middleware.base import RequestResponseEndpoint
 
-from ideago.api.errors import ErrorCode
+from ideago.api.errors import ErrorCode, error_response
 from ideago.auth.session import session_cookie_token
 from ideago.config.settings import get_settings
 from ideago.observability.metrics import metrics as app_metrics
@@ -92,14 +91,10 @@ def register_csrf_protection_middleware(app: FastAPI) -> None:
             and request.url.path not in _CSRF_EXEMPT_PATHS
         ):
             if not request.headers.get("X-Requested-With"):
-                return JSONResponse(
-                    status_code=403,
-                    content={
-                        "error": {
-                            "code": ErrorCode.CSRF_MISSING_HEADER.value,
-                            "message": "Missing required header: X-Requested-With",
-                        }
-                    },
+                return error_response(
+                    403,
+                    ErrorCode.CSRF_MISSING_HEADER,
+                    "Missing required header: X-Requested-With",
                 )
             if _request_uses_cookie_session(request):
                 settings = get_settings()
@@ -110,14 +105,10 @@ def register_csrf_protection_middleware(app: FastAPI) -> None:
                         _normalize_origin(origin) for origin in allowed_origins
                     }
                     if request_origin and request_origin not in normalized_origins:
-                        return JSONResponse(
-                            status_code=403,
-                            content={
-                                "error": {
-                                    "code": ErrorCode.NOT_AUTHORIZED.value,
-                                    "message": "Origin not allowed for cookie-backed request",
-                                }
-                            },
+                        return error_response(
+                            403,
+                            ErrorCode.NOT_AUTHORIZED,
+                            "Origin not allowed for cookie-backed request",
                         )
         return await call_next(request)
 

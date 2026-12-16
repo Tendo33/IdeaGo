@@ -8,9 +8,8 @@ from typing import TYPE_CHECKING
 
 import httpx
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import JSONResponse
 
-from ideago.api.errors import ErrorCode
+from ideago.api.errors import ErrorCode, error_response
 from ideago.http import supabase
 from ideago.observability.error_catalog import log_error_event
 
@@ -193,13 +192,9 @@ def register_rate_limit_middleware(
             if await _check_rate_limit(
                 rate_key, max_requests=limit_max, window_seconds=limit_window
             ):
-                return JSONResponse(
-                    status_code=429,
-                    content={
-                        "error": {
-                            "code": ErrorCode.RATE_LIMIT_EXCEEDED.value,
-                            "message": "Rate limit exceeded. Please try again later.",
-                        }
-                    },
+                return error_response(
+                    429,
+                    ErrorCode.RATE_LIMIT_EXCEEDED,
+                    "Rate limit exceeded. Please try again later.",
                 )
         return await call_next(request)

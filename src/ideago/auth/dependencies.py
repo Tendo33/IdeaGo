@@ -219,7 +219,7 @@ async def _verify_supabase_token_remote(token: str) -> dict[str, Any] | None:
         return None
     try:
         resp = await get_supabase_client(control=True).get(
-            f"{settings.supabase_url}/auth/v1/user",
+            settings.get_supabase_auth_user_url(),
             headers={
                 "Authorization": f"Bearer {token}",
                 "apikey": settings.supabase_anon_key,
@@ -245,7 +245,7 @@ def _extract_user_from_jwt_payload(payload: dict[str, Any]) -> AuthUser | None:
 
 
 def _extract_user_from_api_response(data: dict[str, Any]) -> AuthUser | None:
-    """Extract AuthUser from the Supabase /auth/v1/user response."""
+    """Extract AuthUser from the Supabase Auth user response."""
     user_id = data.get("id", "")
     if not user_id:
         return None

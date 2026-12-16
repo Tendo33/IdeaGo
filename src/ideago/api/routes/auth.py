@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 import jwt
@@ -21,7 +21,9 @@ from ideago.auth.session import (
     OAUTH_STATE_COOKIE_NAME,
     clear_auth_session_cookie,
     clear_oauth_state_cookie,
+    decode_oauth_state,
     decode_session_token,
+    issue_oauth_state,
     issue_session_token,
     session_tokens_from_request,
     set_auth_session_cookie,
@@ -105,17 +107,13 @@ def _build_state_token(*, redirect_to: str) -> tuple[str, str]:
     callback then requires both halves, which is what stops an attacker from
     replaying a state they minted into a victim's browser.
     """
-    secret = _session_secret()
-    now = datetime.now(timezone.utc)
     binding = secrets.token_urlsafe(32)
-    payload = {
-        "redirect_to": redirect_to,
-        "bh": _hash_state_binding(binding),
-        "iat": int(now.timestamp()),
-        "exp": int((now + timedelta(minutes=10)).timestamp()),
-        "aud": "ideago-linuxdo-state",
-    }
-    return jwt.encode(payload, secret, algorithm="HS256"), binding
+    state = issue_oauth_state(
+        secret=_session_secret(),
+        redirect_to=redirect_to,
+        binding_hash=_hash_state_binding(binding),
+    )
+    return state, binding
 
 
 def _hash_state_binding(binding: str) -> str:
@@ -134,12 +132,7 @@ def _state_binding_matches(payload: dict, presented: str) -> bool:
 def _parse_state_token(state: str) -> dict:
     secret = _session_secret()
     try:
-        return jwt.decode(
-            state,
-            secret,
-            algorithms=["HS256"],
-            audience="ideago-linuxdo-state",
-        )
+        return decode_oauth_state(state, secret)
     except jwt.InvalidTokenError as exc:
         raise HTTPException(
             status_code=400, detail=f"Invalid OAuth state: {exc}"

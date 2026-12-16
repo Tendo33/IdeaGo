@@ -644,6 +644,12 @@ class Settings(BaseSettings):
         extra="ignore",  # Allow extra fields for flexibility / 允许额外字段以提高灵活性
     )
 
+    @field_validator("supabase_url")
+    @classmethod
+    def normalize_supabase_url(cls, v: str) -> str:
+        """One spelling of the project URL, so every ``f"{url}/..."`` is valid."""
+        return v.strip().rstrip("/")
+
     @field_validator("environment")
     @classmethod
     def validate_environment(cls, v: str) -> str:
@@ -719,19 +725,21 @@ class Settings(BaseSettings):
         origins = [origin.strip() for origin in raw.split(",") if origin.strip()]
         return origins or ["*"]
 
+    # User-facing Supabase Auth URLs (anon key / user token). Service-role URLs
+    # (/rest/v1, /auth/v1/admin) belong to ideago.http.supabase.
+    def get_supabase_jwt_issuer(self) -> str:
+        """Return the expected Supabase JWT issuer (also the Auth API base)."""
+        return f"{self.supabase_url}/auth/v1" if self.supabase_url else ""
+
     def get_supabase_jwks_url(self) -> str:
         """Return the Supabase JWKS URL derived from the project URL."""
-        base = self.supabase_url.strip().rstrip("/")
-        if not base:
-            return ""
-        return f"{base}/auth/v1/.well-known/jwks.json"
+        issuer = self.get_supabase_jwt_issuer()
+        return f"{issuer}/.well-known/jwks.json" if issuer else ""
 
-    def get_supabase_jwt_issuer(self) -> str:
-        """Return the expected Supabase JWT issuer."""
-        base = self.supabase_url.strip().rstrip("/")
-        if not base:
-            return ""
-        return f"{base}/auth/v1"
+    def get_supabase_auth_user_url(self) -> str:
+        """Return the Supabase endpoint that resolves a user access token."""
+        issuer = self.get_supabase_jwt_issuer()
+        return f"{issuer}/user" if issuer else ""
 
     def get_openai_fallback_endpoints(self) -> list[dict[str, Any]]:
         """Parse fallback endpoint JSON config for ChatModelClient."""

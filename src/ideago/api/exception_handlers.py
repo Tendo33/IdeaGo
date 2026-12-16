@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from ideago.api.errors import AppError, ErrorCode
+from ideago.api.errors import AppError, ErrorCode, error_response
 from ideago.http.errors import DependencyUnavailableError
 from ideago.observability.error_catalog import AlertLevel, log_error_event
 
@@ -61,14 +61,8 @@ def register_exception_handlers(
             message="upstream dependency unavailable",
             details={"dependency": exc.dependency, "error": str(exc)},
         )
-        return JSONResponse(
-            status_code=503,
-            content={
-                "error": {
-                    "code": ErrorCode.DEPENDENCY_UNAVAILABLE.value,
-                    "message": _DEPENDENCY_UNAVAILABLE_MESSAGE,
-                }
-            },
+        return error_response(
+            503, ErrorCode.DEPENDENCY_UNAVAILABLE, _DEPENDENCY_UNAVAILABLE_MESSAGE
         )
 
     @app.exception_handler(RequestValidationError)
@@ -90,15 +84,7 @@ def register_exception_handlers(
             message="request validation failed",
             details={"errors_count": len(errors)},
         )
-        return JSONResponse(
-            status_code=422,
-            content={
-                "error": {
-                    "code": ErrorCode.VALIDATION_ERROR.value,
-                    "message": message,
-                }
-            },
-        )
+        return error_response(422, ErrorCode.VALIDATION_ERROR, message)
 
     @app.exception_handler(HTTPException)
     async def _http_error_handler(request: Request, exc: HTTPException) -> JSONResponse:
@@ -117,10 +103,7 @@ def register_exception_handlers(
             details={"status_code": status_code},
             alert_level=alert_level,
         )
-        return JSONResponse(
-            status_code=status_code,
-            content={"error": {"code": code.value, "message": message}},
-        )
+        return error_response(status_code, code, message)
 
     @app.exception_handler(Exception)
     async def _unhandled_error_handler(
@@ -139,15 +122,7 @@ def register_exception_handlers(
             message="unhandled exception",
             include_exception=True,
         )
-        return JSONResponse(
-            status_code=500,
-            content={
-                "error": {
-                    "code": ErrorCode.INTERNAL_ERROR.value,
-                    "message": "Internal Server Error",
-                }
-            },
-        )
+        return error_response(500, ErrorCode.INTERNAL_ERROR, "Internal Server Error")
 
 
 def _capture_unhandled(exc: Exception, *, trace_id: str, path: str) -> None:

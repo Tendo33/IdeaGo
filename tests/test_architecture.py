@@ -75,6 +75,8 @@ def test_postgrest_urls_are_only_built_by_the_gateway() -> None:
         for lineno, value in _string_constants(ast.parse(path.read_text())):
             if "rest/v1" in value or "auth/v1/admin" in value:
                 offenders.append(f"{rel}:{lineno}")
+            elif "auth/v1" in value and rel != "config/settings.py":
+                offenders.append(f"{rel}:{lineno} (derive Auth URLs in Settings)")
     assert not offenders, (
         f"Call Supabase through ideago.http.supabase (rest/rpc/auth_admin): {offenders}"
     )
@@ -333,6 +335,13 @@ def test_session_tokens_have_one_owner() -> None:
             f"{rel}:{node.lineno} reads the session cookie"
             for node in ast.walk(tree)
             if isinstance(node, ast.Name) and node.id == "AUTH_SESSION_COOKIE_NAME"
+        ]
+        # Our own tokens (sessions, OAuth state) are signed in one place.
+        offenders += [
+            f"{rel}:{node.lineno} signs a JWT"
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and _attribute_chain(node.func) == "jwt.encode"
         ]
     assert not offenders, f"Use ideago.auth.session helpers: {offenders}"
 

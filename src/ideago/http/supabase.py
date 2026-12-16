@@ -4,7 +4,9 @@ Every backend read/write against Supabase (tables, RPCs, auth admin) goes
 through this module. It owns:
 
 - whether Supabase is configured at all (``is_configured``),
-- URL layout (``/rest/v1``, ``/rest/v1/rpc``, ``/auth/v1``),
+- service-role URL layout (``/rest/v1``, ``/rest/v1/rpc``, ``/auth/v1/admin``;
+  user-facing Auth URLs such as JWKS and ``/auth/v1/user`` derive in
+  ``Settings``),
 - service-role authentication headers,
 - pool selection (``ideago.http.clients.get_supabase_client``: data vs. control),
 - redaction of upstream error bodies before they reach logs

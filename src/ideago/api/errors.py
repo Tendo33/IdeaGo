@@ -10,6 +10,7 @@ from enum import Enum
 from typing import Any
 
 from fastapi import HTTPException
+from fastapi.responses import JSONResponse
 
 
 class ErrorCode(str, Enum):
@@ -59,3 +60,11 @@ class AppError(HTTPException):
             detail=detail,
         )
         self.code = code
+
+
+def error_response(status_code: int, code: ErrorCode, message: str) -> JSONResponse:
+    """The one JSON error envelope: ``{"error": {"code": ..., "message": ...}}``."""
+    return JSONResponse(
+        status_code=status_code,
+        content={"error": {"code": code.value, "message": message}},
+    )

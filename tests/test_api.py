@@ -2691,6 +2691,9 @@ def _make_supabase_auth_settings(**overrides: object) -> object:
             "https://example.supabase.co/auth/v1/.well-known/jwks.json"
         ),
         "get_supabase_jwt_issuer": lambda self: "https://example.supabase.co/auth/v1",
+        "get_supabase_auth_user_url": lambda self: (
+            "https://example.supabase.co/auth/v1/user"
+        ),
     }
     values.update(overrides)
     return type("Settings", (), values)()

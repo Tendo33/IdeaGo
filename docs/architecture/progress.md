@@ -662,3 +662,27 @@ block layout were each checked. Known and accepted: the report header menu
 item builds `buttonVariants` into a variable shared by its `<a>` and
 `<button>` forms, which the syntax rule cannot see; that sharing is the
 point, so it stays.
+
+## Batch 41 — Backend findings from the per-area check
+
+`docs/architecture/areas.md` now lists the twelve governance areas with
+owner, guard and open items. An independent verifier checked each line
+against the code; this batch and the next fix what it found.
+
+- One error envelope: `api/errors.error_response(status, code, message)`
+  replaces seven hand-built `{"error": {"code", "message"}}` responses in the
+  exception handlers, the CSRF/origin middleware and the rate limiter.
+  Payloads are unchanged.
+- OAuth `state` tokens were signed and verified in `api/routes/auth.py` with
+  their own `"HS256"` literal; `auth/session.py` now owns them
+  (`issue_oauth_state`, `decode_oauth_state`) next to session tokens.
+  `test_session_tokens_have_one_owner` also rejects `jwt.encode` anywhere else.
+- `SUPABASE_URL` is normalised once in `Settings` (trimmed, no trailing
+  slash). The gateway used it raw, so a trailing slash produced `//rest/v1`.
+  User-facing Auth URLs (issuer, JWKS, `/auth/v1/user`) derive in `Settings`;
+  `auth/dependencies.py` no longer builds `/auth/v1/user` itself. The URL
+  guard now rejects any `auth/v1` literal outside the gateway and settings.
+- Image check: no container runtime on this machine, so the Dockerfile stages
+  were reproduced by hand (see `areas.md`, area 12); the app served health,
+  SPA and config with 200 and shut down cleanly.
+- Result: backend 787 passed, mypy clean.

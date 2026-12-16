@@ -13,6 +13,8 @@ from ideago.config.settings import get_settings
 AUTH_SESSION_COOKIE_NAME = "ideago_session"
 OAUTH_STATE_COOKIE_NAME = "ideago_oauth_state"
 SESSION_TOKEN_AUDIENCE = "ideago-auth"
+OAUTH_STATE_AUDIENCE = "ideago-linuxdo-state"
+_OAUTH_STATE_LIFETIME = timedelta(minutes=10)
 _SESSION_TOKEN_ALGORITHM = "HS256"
 # The OAuth round trip is a few seconds; 10 minutes is generous and matches the
 # `exp` baked into the signed state token.
@@ -130,6 +132,29 @@ def decode_session_token(
         algorithms=[_SESSION_TOKEN_ALGORITHM],
         audience=SESSION_TOKEN_AUDIENCE,
         options={"verify_exp": verify_exp},
+    )
+
+
+def issue_oauth_state(*, secret: str, redirect_to: str, binding_hash: str) -> str:
+    """Sign a short-lived OAuth ``state`` carrying the redirect and binding hash."""
+    now = datetime.now(timezone.utc)
+    payload = {
+        "redirect_to": redirect_to,
+        "bh": binding_hash,
+        "iat": int(now.timestamp()),
+        "exp": int((now + _OAUTH_STATE_LIFETIME).timestamp()),
+        "aud": OAUTH_STATE_AUDIENCE,
+    }
+    return jwt.encode(payload, secret, algorithm=_SESSION_TOKEN_ALGORITHM)
+
+
+def decode_oauth_state(token: str, secret: str) -> dict[str, Any]:
+    """Verify an OAuth ``state``; raises ``jwt.InvalidTokenError``."""
+    return jwt.decode(
+        token,
+        secret,
+        algorithms=[_SESSION_TOKEN_ALGORITHM],
+        audience=OAUTH_STATE_AUDIENCE,
     )
 
 

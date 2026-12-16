@@ -166,7 +166,12 @@ def test_supabase_jwks_settings_defaults() -> None:
 
 
 def test_supabase_jwks_urls_are_derived_from_supabase_url() -> None:
-    settings = Settings(supabase_url="https://demo-project.supabase.co")
+    settings = Settings(supabase_url=" https://demo-project.supabase.co/ ")
+    assert settings.supabase_url == "https://demo-project.supabase.co"
+    assert (
+        settings.get_supabase_auth_user_url()
+        == "https://demo-project.supabase.co/auth/v1/user"
+    )
     assert (
         settings.get_supabase_jwks_url()
         == "https://demo-project.supabase.co/auth/v1/.well-known/jwks.json"
