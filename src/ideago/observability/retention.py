@@ -16,8 +16,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from ideago.config.settings import get_settings
-from ideago.http.clients import get_supabase_client
+from ideago.http import supabase
 from ideago.observability.error_catalog import log_error_event
 from ideago.observability.log_config import get_logger
 
@@ -36,6 +35,11 @@ class RetentionJob:
 def build_retention_jobs(*, cleanup_interval_seconds: int) -> list[RetentionJob]:
     """Return every retention job the backend is responsible for running."""
     return [
+        RetentionJob(
+            rpc="cleanup_rate_limit_hits",
+            params={"p_max_age_seconds": max(cleanup_interval_seconds * 2, 7200)},
+            description="Postgres-backed rate-limit hits older than any window",
+        ),
         RetentionJob(
             rpc="cleanup_stale_processing_slots",
             params={},
@@ -64,25 +68,14 @@ async def run_retention_jobs(*, cleanup_interval_seconds: int) -> dict[str, int]
 
     Returns rpc name -> rows removed (0 when the RPC does not report a count).
     """
-    settings = get_settings()
-    if not settings.supabase_url or not settings.supabase_service_role_key:
+    if not supabase.is_configured():
         return {}
 
-    headers = {
-        "apikey": settings.supabase_service_role_key,
-        "Authorization": f"Bearer {settings.supabase_service_role_key}",
-        "Content-Type": "application/json",
-    }
-    client = get_supabase_client()
     removed: dict[str, int] = {}
 
     for job in build_retention_jobs(cleanup_interval_seconds=cleanup_interval_seconds):
         try:
-            response = await client.post(
-                f"{settings.supabase_url}/rest/v1/rpc/{job.rpc}",
-                headers=headers,
-                json=job.params,
-            )
+            response = await supabase.rpc(job.rpc, job.params)
             if response.status_code == 200:
                 payload = response.json()
                 removed[job.rpc] = payload if isinstance(payload, int) else 0

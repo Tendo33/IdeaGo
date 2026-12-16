@@ -12,7 +12,7 @@ from fastapi import APIRouter
 
 from ideago.api.dependencies import get_orchestrator
 from ideago.config.settings import get_settings
-from ideago.http.clients import get_probe_client
+from ideago.http import supabase
 from ideago.observability.log_config import get_logger
 
 logger = get_logger(__name__)
@@ -25,6 +25,8 @@ router = APIRouter(tags=["health"])
 # HEALTHCHECK alone fired it ~2880 times a day. Results are cached, and the
 # public endpoint no longer waits on the probe at all.
 _DEPENDENCY_PROBE_TTL_SECONDS = 15.0
+# Readiness probes must answer fast even when a dependency hangs.
+_DEPENDENCY_PROBE_TIMEOUT_SECONDS = 5.0
 _probe_cache: tuple[float, str] | None = None
 
 
@@ -36,8 +38,7 @@ def _clear_probe_cache() -> None:
 async def _check_supabase(*, use_cache: bool = True) -> str:
     """Ping Supabase REST API. Returns 'ok' or an error detail."""
     global _probe_cache
-    settings = get_settings()
-    if not settings.supabase_url or not settings.supabase_service_role_key:
+    if not supabase.is_configured():
         return "not_configured"
 
     if use_cache and _probe_cache is not None:
@@ -46,13 +47,7 @@ async def _check_supabase(*, use_cache: bool = True) -> str:
             return cached
 
     try:
-        resp = await get_probe_client().get(
-            f"{settings.supabase_url}/rest/v1/",
-            headers={
-                "apikey": settings.supabase_service_role_key,
-                "Authorization": f"Bearer {settings.supabase_service_role_key}",
-            },
-        )
+        resp = await supabase.ping(timeout=_DEPENDENCY_PROBE_TIMEOUT_SECONDS)
         result = "ok" if 200 <= resp.status_code < 300 else f"error:{resp.status_code}"
     except Exception as exc:
         result = f"unreachable:{type(exc).__name__}"

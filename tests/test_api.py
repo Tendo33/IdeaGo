@@ -6,6 +6,7 @@ import asyncio
 import concurrent.futures
 import contextlib
 import hashlib
+import importlib
 import json
 import runpy
 import threading
@@ -83,6 +84,22 @@ def _bound_state(**extra):
     return {"bh": auth_route._hash_state_binding(_TEST_OAUTH_BINDING), **extra}
 
 
+@contextlib.contextmanager
+def _patch_settings(module: str, settings: object):
+    """Patch ``module.get_settings`` and the Supabase gateway's settings together.
+
+    Supabase configuration is read by ``ideago.http.supabase``; callers may also
+    read their own settings, so both views must agree.
+    """
+    with contextlib.ExitStack() as stack:
+        if hasattr(importlib.import_module(module), "get_settings"):
+            stack.enter_context(patch(f"{module}.get_settings", return_value=settings))
+        stack.enter_context(
+            patch("ideago.http.supabase.get_settings", return_value=settings)
+        )
+        yield
+
+
 @pytest.fixture(autouse=True)
 def reset_runtime_state() -> None:
     app_module._rate_limit_store.clear()
@@ -95,12 +112,9 @@ def reset_runtime_state() -> None:
     # AttributeError during an unrelated lifespan shutdown.
     http_clients._supabase_client = None
     http_clients._external_client = None
-    http_clients._probe_client = None
     health_route._clear_probe_cache()
     with contextlib.suppress(RuntimeError):
         asyncio.run(deps.shutdown_runtime_state())
-    with contextlib.suppress(RuntimeError):
-        asyncio.run(supabase_admin.close_supabase_admin_client())
     deps._cache = None
     yield
     app_module._rate_limit_store.clear()
@@ -109,12 +123,9 @@ def reset_runtime_state() -> None:
     session_cache.clear()
     http_clients._supabase_client = None
     http_clients._external_client = None
-    http_clients._probe_client = None
     health_route._clear_probe_cache()
     with contextlib.suppress(RuntimeError):
         asyncio.run(deps.shutdown_runtime_state())
-    with contextlib.suppress(RuntimeError):
-        asyncio.run(supabase_admin.close_supabase_admin_client())
     deps._cache = None
 
 
@@ -140,10 +151,10 @@ def client():
     )
     with (
         patch("ideago.auth.dependencies.get_settings", return_value=fake_settings),
-        patch("ideago.api.dependencies.get_settings", return_value=fake_settings),
+        _patch_settings("ideago.api.dependencies", fake_settings),
         patch("ideago.api.app.get_settings", return_value=fake_settings),
-        patch("ideago.api.routes.health.get_settings", return_value=fake_settings),
-        patch("ideago.auth.supabase_admin._is_configured", return_value=False),
+        _patch_settings("ideago.api.routes.health", fake_settings),
+        patch("ideago.http.supabase.is_configured", return_value=False),
     ):
         app = create_app()
         with TestClient(
@@ -1744,7 +1755,7 @@ async def test_cancel_analysis_cancels_task_and_marks_status(tmp_path) -> None:
             "ideago.api.routes.analyze.release_processing_report",
             new=release_processing,
         ),
-        patch("ideago.api.dependencies._supabase_dedup_configured", return_value=False),
+        patch("ideago.http.supabase.is_configured", return_value=False),
     ):
         task = asyncio.create_task(
             analyze_route._run_pipeline(query, report_id, user_id)
@@ -2155,12 +2166,12 @@ def test_app_middlewares_rate_limit_headers_and_spa_fallback_branches(tmp_path) 
         patch.object(app_module, "_FRONTEND_DIST", dist_dir),
         patch.object(app_module, "_FRONTEND_INDEX", index_path),
         patch("ideago.auth.dependencies.get_settings", return_value=prod_settings),
-        patch("ideago.api.dependencies.get_settings", return_value=prod_settings),
+        _patch_settings("ideago.api.dependencies", prod_settings),
         patch("ideago.api.dependencies._cache", local_cache),
         patch("ideago.api.dependencies.get_cache", return_value=local_cache),
         patch("ideago.api.app.get_settings", return_value=prod_settings),
         patch("ideago.api.http_middleware.get_settings", return_value=prod_settings),
-        patch("ideago.auth.supabase_admin._is_configured", return_value=False),
+        patch("ideago.http.supabase.is_configured", return_value=False),
     ):
         app = create_app()
         with TestClient(app) as local_client:
@@ -2398,17 +2409,9 @@ async def test_lifespan_shutdown_closes_runtime_state_and_sources() -> None:
             new=AsyncMock(return_value=None),
         ) as shutdown_state,
         patch(
-            "ideago.auth.dependencies.close_auth_http_client",
+            "ideago.http.clients.close_all_clients",
             new=AsyncMock(return_value=None),
-        ) as close_auth_http,
-        patch(
-            "ideago.auth.supabase_admin.close_supabase_admin_client",
-            new=AsyncMock(return_value=None),
-        ) as close_admin_http,
-        patch(
-            "ideago.observability.audit.close_audit_client",
-            new=AsyncMock(return_value=None),
-        ) as close_audit_client,
+        ) as close_clients,
         patch.object(deps, "_cache", fake_cache),
         patch.object(deps, "_orchestrator", fake_orchestrator),
     ):
@@ -2416,10 +2419,7 @@ async def test_lifespan_shutdown_closes_runtime_state_and_sources() -> None:
             assert app_module._cleanup_task is not None
 
     shutdown_state.assert_awaited_once()
-    close_auth_http.assert_awaited_once()
-    close_admin_http.assert_awaited_once()
-    close_audit_client.assert_awaited_once()
-    fake_cache.close.assert_awaited_once()
+    close_clients.assert_awaited_once()
     ok_source.close.assert_awaited_once()
     bad_source.close.assert_awaited_once()
     assert app_module._rate_limit_store == {}
@@ -2756,10 +2756,10 @@ async def test_get_optional_user_rejects_deleted_custom_session_user() -> None:
 
     with (
         patch("ideago.auth.dependencies.get_settings", return_value=fake_settings),
+        patch("ideago.http.supabase.is_configured", return_value=True),
         patch(
-            "ideago.auth.dependencies.get_profile",
+            "ideago.auth.supabase_admin.get_profile",
             new=AsyncMock(return_value={"error": "profile_not_found"}),
-            create=True,
         ),
     ):
         assert await auth_deps.get_optional_user(request) is None
@@ -2794,10 +2794,10 @@ async def test_get_optional_user_keeps_custom_session_on_transient_profile_error
 
     with (
         patch("ideago.auth.dependencies.get_settings", return_value=fake_settings),
+        patch("ideago.http.supabase.is_configured", return_value=True),
         patch(
-            "ideago.auth.dependencies.get_profile",
+            "ideago.auth.supabase_admin.get_profile",
             new=AsyncMock(return_value={"error": "network_error"}),
-            create=True,
         ),
         patch(
             "ideago.auth.dependencies.is_auth_session_active",
@@ -2980,12 +2980,8 @@ async def test_get_current_user_raises_when_missing() -> None:
     assert exc.value.status_code == 401
 
 
-def test_auth_http_client_and_jwk_lookup_helpers() -> None:
+def test_jwk_lookup_helpers() -> None:
     auth_deps._clear_jwks_cache()
-    first = auth_deps._get_http_client()
-    second = auth_deps._get_http_client()
-
-    assert first is second
     assert auth_deps._get_jwk_for_kid({"keys": "nope"}, "kid") is None
     assert auth_deps._get_jwk_for_kid({"keys": [{"kid": "match"}]}, "match") == {
         "kid": "match"
@@ -2993,7 +2989,7 @@ def test_auth_http_client_and_jwk_lookup_helpers() -> None:
 
 
 @pytest.mark.asyncio
-async def test_close_auth_http_client_and_fetch_jwks_error_paths() -> None:
+async def test_reset_auth_state_and_fetch_jwks_error_paths() -> None:
     fake_settings = _make_supabase_auth_settings()
     fake_client = AsyncMock()
     fake_client.get = AsyncMock(
@@ -3002,20 +2998,21 @@ async def test_close_auth_http_client_and_fetch_jwks_error_paths() -> None:
             _AdminFakeResponse(200, payload=[]),
         ]
     )
-    auth_deps._http_client = fake_client
     auth_deps._jwks_cache = {"keys": [{"kid": "old"}]}
     auth_deps._jwks_cache_expires_at = 999.0
 
-    with patch("ideago.auth.dependencies.get_settings", return_value=fake_settings):
+    with (
+        patch("ideago.auth.dependencies.get_settings", return_value=fake_settings),
+        patch("ideago.auth.dependencies.get_supabase_client", return_value=fake_client),
+    ):
         jwks = await auth_deps._fetch_jwks()
         with pytest.raises(RuntimeError):
             await auth_deps._fetch_jwks()
 
     assert jwks == {"keys": []}
 
-    await auth_deps.close_auth_http_client()
+    auth_deps.reset_auth_state()
 
-    assert auth_deps._http_client is None
     assert auth_deps._jwks_cache is None
 
     no_url_settings = _make_supabase_auth_settings(
@@ -3123,10 +3120,11 @@ async def test_verify_supabase_jwt_and_remote_error_paths() -> None:
             _AdminFakeResponse(200, payload={"id": "uid-2", "email": "u2@example.com"}),
         ]
     )
-    auth_deps._http_client = fake_client
-
-    with patch(
-        "ideago.auth.dependencies.get_settings", return_value=configured_settings
+    with (
+        patch(
+            "ideago.auth.dependencies.get_settings", return_value=configured_settings
+        ),
+        patch("ideago.auth.dependencies.get_supabase_client", return_value=fake_client),
     ):
         assert await auth_deps._verify_supabase_token_remote(token) is None
         assert await auth_deps._verify_supabase_token_remote(token) is None
@@ -3193,15 +3191,15 @@ async def test_health_route_internal_checks_and_main_entrypoint(tmp_path) -> Non
     unauthorized_client = AsyncMock()
     unauthorized_client.get = AsyncMock(return_value=_AdminFakeResponse(401))
 
-    with patch("ideago.api.routes.health.get_settings", return_value=no_supabase):
+    with _patch_settings("ideago.api.routes.health", no_supabase):
         assert await health_route._check_supabase() == "not_configured"
         assert await health_route._check_stripe() == "not_configured"
 
     health_route._clear_probe_cache()
     with (
-        patch("ideago.api.routes.health.get_settings", return_value=health_settings),
+        _patch_settings("ideago.api.routes.health", health_settings),
         patch(
-            "ideago.api.routes.health.get_probe_client",
+            "ideago.http.supabase.get_supabase_client",
             return_value=ok_client,
         ),
     ):
@@ -3210,9 +3208,9 @@ async def test_health_route_internal_checks_and_main_entrypoint(tmp_path) -> Non
 
     health_route._clear_probe_cache()
     with (
-        patch("ideago.api.routes.health.get_settings", return_value=health_settings),
+        _patch_settings("ideago.api.routes.health", health_settings),
         patch(
-            "ideago.api.routes.health.get_probe_client",
+            "ideago.http.supabase.get_supabase_client",
             return_value=bad_client,
         ),
     ):
@@ -3220,9 +3218,9 @@ async def test_health_route_internal_checks_and_main_entrypoint(tmp_path) -> Non
 
     health_route._clear_probe_cache()
     with (
-        patch("ideago.api.routes.health.get_settings", return_value=health_settings),
+        _patch_settings("ideago.api.routes.health", health_settings),
         patch(
-            "ideago.api.routes.health.get_probe_client",
+            "ideago.http.supabase.get_supabase_client",
             return_value=unauthorized_client,
         ),
     ):
@@ -3230,9 +3228,9 @@ async def test_health_route_internal_checks_and_main_entrypoint(tmp_path) -> Non
 
     health_route._clear_probe_cache()
     with (
-        patch("ideago.api.routes.health.get_settings", return_value=health_settings),
+        _patch_settings("ideago.api.routes.health", health_settings),
         patch(
-            "ideago.api.routes.health.get_probe_client",
+            "ideago.http.supabase.get_supabase_client",
             side_effect=RuntimeError("boom"),
         ),
     ):
@@ -3353,7 +3351,7 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
         supabase_service_role_key="",
     )
     deps._cache = None
-    with patch("ideago.api.dependencies.get_settings", return_value=file_settings):
+    with _patch_settings("ideago.api.dependencies", file_settings):
         cache = deps.get_cache()
     assert isinstance(cache, FileCache)
 
@@ -3378,7 +3376,7 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
         },
     )()
     with (
-        patch("ideago.api.dependencies.get_settings", return_value=prod_like_settings),
+        _patch_settings("ideago.api.dependencies", prod_like_settings),
         pytest.raises(RuntimeError),
     ):
         deps.get_cache()
@@ -3394,29 +3392,13 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
         supabase_service_role_key="srk",
     )
     with (
-        patch("ideago.api.dependencies.get_settings", return_value=sb_settings),
+        _patch_settings("ideago.api.dependencies", sb_settings),
         patch(
             "ideago.cache.supabase_cache.SupabaseReportRepository",
             return_value=fake_repo,
         ),
     ):
         assert deps.get_cache() is fake_repo
-
-    deps._dedup_http_client = None
-    dedup_settings = type(
-        "Settings",
-        (),
-        {
-            "supabase_url": "https://example.supabase.co",
-            "supabase_service_role_key": "srk",
-        },
-    )()
-    with patch("ideago.api.dependencies.get_settings", return_value=dedup_settings):
-        assert deps._supabase_dedup_configured() is True
-        headers = deps._dedup_headers()
-        client = deps._get_dedup_client()
-        assert headers["Authorization"] == "Bearer srk"
-        assert deps._get_dedup_client() is client
 
     fake_client = AsyncMock()
     fake_client.post = AsyncMock(
@@ -3431,9 +3413,17 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
             RuntimeError("boom"),
         ]
     )
+    dedup_settings = type(
+        "Settings",
+        (),
+        {
+            "supabase_url": "https://example.supabase.co",
+            "supabase_service_role_key": "srk",
+        },
+    )()
     with (
-        patch("ideago.api.dependencies.get_settings", return_value=dedup_settings),
-        patch("ideago.api.dependencies._get_dedup_client", return_value=fake_client),
+        _patch_settings("ideago.api.dependencies", dedup_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
     ):
         assert await deps._pg_reserve("k", "r1", "u1") == "existing-report"
         with pytest.raises(deps.DedupReservationUnavailableError, match="dedup"):
@@ -3447,9 +3437,7 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
         await deps._pg_release("r1")
 
     deps._processing_reports.clear()
-    with patch(
-        "ideago.api.dependencies._supabase_dedup_configured", return_value=False
-    ):
+    with patch("ideago.http.supabase.is_configured", return_value=False):
         assert (
             await deps.reserve_processing_report("hash", "report-1", user_id="u1")
             is None
@@ -3464,7 +3452,7 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
 
     deps._processing_reports.clear()
     with (
-        patch("ideago.api.dependencies._supabase_dedup_configured", return_value=True),
+        patch("ideago.http.supabase.is_configured", return_value=True),
         patch("ideago.api.dependencies._pg_reserve", new=AsyncMock(return_value=None)),
         patch("ideago.api.dependencies._pg_release", new=AsyncMock(return_value=None)),
         patch(
@@ -3507,9 +3495,9 @@ async def test_api_dependencies_runtime_state_and_dedup_helpers(tmp_path) -> Non
         },
     )()
     with (
-        patch("ideago.api.dependencies._supabase_dedup_configured", return_value=True),
-        patch("ideago.api.dependencies.get_settings", return_value=failing_settings),
-        patch("ideago.api.dependencies._get_dedup_client", return_value=failing_client),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        _patch_settings("ideago.api.dependencies", failing_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=failing_client),
     ):
         with pytest.raises(deps.DedupReservationUnavailableError, match="dedup"):
             await deps.reserve_processing_report("hash", "report-4", user_id="u3")
@@ -3609,7 +3597,7 @@ def test_rate_limit_key_ignores_untrusted_session_header() -> None:
 
 @pytest.mark.asyncio
 async def test_supabase_admin_quota_and_profile_fallback_paths() -> None:
-    with patch("ideago.auth.supabase_admin._is_configured", return_value=False):
+    with patch("ideago.http.supabase.is_configured", return_value=False):
         quota = await supabase_admin.check_and_increment_quota("uid")
         info = await supabase_admin.get_quota_info("uid")
         profile = await supabase_admin.get_profile("uid")
@@ -3650,9 +3638,9 @@ async def test_supabase_admin_quota_success_and_errors() -> None:
     )
 
     with (
-        patch("ideago.auth.supabase_admin._is_configured", return_value=True),
-        patch("ideago.auth.supabase_admin.get_settings", return_value=fake_settings),
-        patch("ideago.auth.supabase_admin._get_client", return_value=fake_client),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        _patch_settings("ideago.auth.supabase_admin", fake_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
     ):
         ok = await supabase_admin.check_and_increment_quota("uid")
         rpc_fail = await supabase_admin.check_and_increment_quota("uid")
@@ -3691,16 +3679,16 @@ async def test_supabase_admin_refund_quota_uses_only_the_atomic_rpc() -> None:
     fallback_client.patch = AsyncMock(return_value=_AdminFakeResponse(204))
 
     with (
-        patch("ideago.auth.supabase_admin._is_configured", return_value=True),
-        patch("ideago.auth.supabase_admin.get_settings", return_value=fake_settings),
-        patch("ideago.auth.supabase_admin._get_client", return_value=rpc_client),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        _patch_settings("ideago.auth.supabase_admin", fake_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=rpc_client),
     ):
         rpc_ok = await supabase_admin.refund_quota_charge("uid")
 
     with (
-        patch("ideago.auth.supabase_admin._is_configured", return_value=True),
-        patch("ideago.auth.supabase_admin.get_settings", return_value=fake_settings),
-        patch("ideago.auth.supabase_admin._get_client", return_value=fallback_client),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        _patch_settings("ideago.auth.supabase_admin", fake_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=fallback_client),
         patch(
             "ideago.auth.supabase_admin.get_profile",
             new=AsyncMock(return_value={"usage_count": 2}),
@@ -3787,9 +3775,9 @@ async def test_supabase_admin_profile_and_quota_info_paths() -> None:
     )
 
     with (
-        patch("ideago.auth.supabase_admin._is_configured", return_value=True),
-        patch("ideago.auth.supabase_admin.get_settings", return_value=fake_settings),
-        patch("ideago.auth.supabase_admin._get_client", return_value=fake_client),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        _patch_settings("ideago.auth.supabase_admin", fake_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
     ):
         quota = await supabase_admin.get_quota_info("uid")
         upsert_ok = await supabase_admin.ensure_profile_exists(
@@ -3835,36 +3823,15 @@ async def test_supabase_admin_ensure_profile_exists_does_not_overwrite_existing_
     fake_client.post = AsyncMock(return_value=_AdminFakeResponse(201))
 
     with (
-        patch("ideago.auth.supabase_admin._is_configured", return_value=True),
-        patch("ideago.auth.supabase_admin.get_settings", return_value=fake_settings),
-        patch("ideago.auth.supabase_admin._get_client", return_value=fake_client),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        _patch_settings("ideago.auth.supabase_admin", fake_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
     ):
         ok = await supabase_admin.ensure_profile_exists("uid")
 
     assert ok is True
     _, kwargs = fake_client.post.call_args
     assert kwargs["headers"]["Prefer"] == "resolution=ignore-duplicates,return=minimal"
-
-
-def test_supabase_admin_headers_and_client_lifecycle() -> None:
-    fake_settings = type(
-        "Settings",
-        (),
-        {"supabase_service_role_key": "srk"},
-    )()
-
-    with patch("ideago.auth.supabase_admin.get_settings", return_value=fake_settings):
-        headers = supabase_admin._headers()
-
-    assert headers["apikey"] == "srk"
-    assert headers["Authorization"] == "Bearer srk"
-
-    first_client = supabase_admin._get_client()
-    second_client = supabase_admin._get_client()
-    assert first_client is second_client
-
-    asyncio.run(supabase_admin.close_supabase_admin_client())
-    assert supabase_admin._http_client is None
 
 
 @pytest.mark.asyncio
@@ -3910,9 +3877,9 @@ async def test_supabase_admin_list_profiles_quota_update_and_delete_user_data() 
     )
 
     with (
-        patch("ideago.auth.supabase_admin._is_configured", return_value=True),
-        patch("ideago.auth.supabase_admin.get_settings", return_value=fake_settings),
-        patch("ideago.auth.supabase_admin._get_client", return_value=fake_client),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        _patch_settings("ideago.auth.supabase_admin", fake_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
     ):
         listed = await supabase_admin.list_profiles(limit=10, offset=5)
         updated = await supabase_admin.set_user_quota("u1", plan_limit=20)
@@ -3921,33 +3888,33 @@ async def test_supabase_admin_list_profiles_quota_update_and_delete_user_data() 
         partial = await account_deletion.delete_user_data("u2")
 
     with (
-        patch("ideago.auth.supabase_admin._is_configured", return_value=True),
-        patch("ideago.auth.supabase_admin.get_settings", return_value=fake_settings),
-        patch("ideago.auth.supabase_admin._get_client", return_value=fake_client),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        _patch_settings("ideago.auth.supabase_admin", fake_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
         pytest.raises(DependencyUnavailableError),
     ):
         await supabase_admin.list_profiles()
 
     with (
-        patch("ideago.auth.supabase_admin._is_configured", return_value=True),
-        patch("ideago.auth.supabase_admin.get_settings", return_value=fake_settings),
-        patch("ideago.auth.supabase_admin._get_client", return_value=fake_client),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        _patch_settings("ideago.auth.supabase_admin", fake_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
         pytest.raises(DependencyUnavailableError),
     ):
         await supabase_admin.list_profiles()
 
     with (
-        patch("ideago.auth.supabase_admin._is_configured", return_value=True),
-        patch("ideago.auth.supabase_admin.get_settings", return_value=fake_settings),
-        patch("ideago.auth.supabase_admin._get_client", return_value=fake_client),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        _patch_settings("ideago.auth.supabase_admin", fake_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
         pytest.raises(DependencyUnavailableError),
     ):
         await supabase_admin.set_user_quota("u1", plan_limit=10)
 
     with (
-        patch("ideago.auth.supabase_admin._is_configured", return_value=True),
-        patch("ideago.auth.supabase_admin.get_settings", return_value=fake_settings),
-        patch("ideago.auth.supabase_admin._get_client", return_value=fake_client),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        _patch_settings("ideago.auth.supabase_admin", fake_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
         pytest.raises(DependencyUnavailableError),
     ):
         await supabase_admin.set_user_quota("u1", plan_limit=5)
@@ -3989,9 +3956,9 @@ async def test_supabase_admin_list_profiles_escapes_literal_search_term() -> Non
     fake_client.get = AsyncMock(return_value=response)
 
     with (
-        patch("ideago.auth.supabase_admin._is_configured", return_value=True),
-        patch("ideago.auth.supabase_admin.get_settings", return_value=fake_settings),
-        patch("ideago.auth.supabase_admin._get_client", return_value=fake_client),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        _patch_settings("ideago.auth.supabase_admin", fake_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
     ):
         listed = await supabase_admin.list_profiles(q=r"100%_growth*(us)")
 
@@ -4003,7 +3970,7 @@ async def test_supabase_admin_list_profiles_escapes_literal_search_term() -> Non
 
 @pytest.mark.asyncio
 async def test_supabase_admin_delete_user_data_not_configured() -> None:
-    with patch("ideago.auth.supabase_admin._is_configured", return_value=False):
+    with patch("ideago.http.supabase.is_configured", return_value=False):
         result = await account_deletion.delete_user_data("uid")
     assert result["error"] == "supabase_not_configured"
 
@@ -4167,14 +4134,14 @@ async def test_supabase_admin_remaining_edge_paths() -> None:
         ]
     )
 
-    with patch("ideago.auth.supabase_admin._is_configured", return_value=False):
+    with patch("ideago.http.supabase.is_configured", return_value=False):
         not_configured = await supabase_admin.set_user_quota("u1", plan_limit=1)
     assert not_configured["error"] == "supabase_not_configured"
 
     with (
-        patch("ideago.auth.supabase_admin._is_configured", return_value=True),
-        patch("ideago.auth.supabase_admin.get_settings", return_value=fake_settings),
-        patch("ideago.auth.supabase_admin._get_client", return_value=fake_client),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        _patch_settings("ideago.auth.supabase_admin", fake_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
     ):
         quota_rpc_fail = await supabase_admin.get_quota_info("uid")
         quota_network_fail = await supabase_admin.get_quota_info("uid")
@@ -4188,9 +4155,9 @@ async def test_supabase_admin_remaining_edge_paths() -> None:
         partial_status = await account_deletion.delete_user_data("uid-status")
 
     with (
-        patch("ideago.auth.supabase_admin._is_configured", return_value=True),
-        patch("ideago.auth.supabase_admin.get_settings", return_value=fake_settings),
-        patch("ideago.auth.supabase_admin._get_client", return_value=fake_client),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        _patch_settings("ideago.auth.supabase_admin", fake_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
         pytest.raises(DependencyUnavailableError),
     ):
         await supabase_admin.list_profiles()
@@ -4369,8 +4336,8 @@ async def test_delete_billing_customer_data_surfaces_profile_lookup_failure() ->
             return _FailedResponse()
 
     with (
-        patch("ideago.auth.supabase_admin._is_configured", return_value=True),
-        patch("ideago.auth.supabase_admin._get_client", return_value=_Client()),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        patch("ideago.http.supabase.get_supabase_client", return_value=_Client()),
     ):
         result = await account_deletion.delete_billing_customer_data("uid")
 
@@ -4730,9 +4697,9 @@ async def test_billing_validate_redirect_and_service_paths() -> None:
             )
 
     with (
-        patch("ideago.billing.stripe_service.get_settings", return_value=good_settings),
+        _patch_settings("ideago.billing.stripe_service", good_settings),
         patch(
-            "ideago.billing.stripe_service.get_supabase_client",
+            "ideago.http.supabase.get_supabase_client",
             return_value=fake_http_client,
         ),
         patch(
@@ -4780,7 +4747,7 @@ async def test_billing_validate_redirect_and_service_paths() -> None:
         )
         assert stripe_service.construct_webhook_event(b"{}", "sig").id == "evt_1"
 
-    with patch("ideago.billing.stripe_service.get_settings", return_value=bad_settings):
+    with _patch_settings("ideago.billing.stripe_service", bad_settings):
         assert stripe_service._configure() is False
         assert stripe_service.is_configured() is False
         with pytest.raises(RuntimeError):
@@ -4978,6 +4945,8 @@ async def test_billing_claim_event_handle_webhook_and_routes() -> None:
     )
     webhook_client = AsyncMock()
     webhook_client.patch = AsyncMock(return_value=_AdminFakeResponse(204))
+    # One Supabase pool serves both the idempotency ledger and profile updates.
+    webhook_client.post = claim_client.post
     request = type(
         "Req",
         (),
@@ -5024,13 +4993,9 @@ async def test_billing_claim_event_handle_webhook_and_routes() -> None:
     )()
 
     with (
-        patch("ideago.billing.stripe_service.get_settings", return_value=fake_settings),
+        _patch_settings("ideago.billing.stripe_service", fake_settings),
         patch(
-            "ideago.billing.stripe_service.get_probe_client",
-            return_value=claim_client,
-        ),
-        patch(
-            "ideago.billing.stripe_service.get_supabase_client",
+            "ideago.http.supabase.get_supabase_client",
             return_value=webhook_client,
         ),
     ):
@@ -5160,9 +5125,9 @@ async def test_admin_routes_and_notifications() -> None:
             new=AsyncMock(return_value={"id": "u1", "plan_limit": 20}),
         ),
         patch("ideago.api.routes.admin.log_audit_event", new=AsyncMock()),
-        patch("ideago.api.routes.admin.get_settings", return_value=fake_settings),
+        _patch_settings("ideago.api.routes.admin", fake_settings),
         patch(
-            "ideago.api.routes.admin.get_probe_client",
+            "ideago.http.supabase.get_supabase_client",
             return_value=(plan_client),
         ),
         patch(
@@ -5227,9 +5192,9 @@ async def test_admin_routes_and_notifications() -> None:
     )
     admin_route._clear_admin_stats_cache()
     with (
-        patch("ideago.api.routes.admin.get_settings", return_value=fake_settings),
+        _patch_settings("ideago.api.routes.admin", fake_settings),
         patch(
-            "ideago.api.routes.admin.get_probe_client",
+            "ideago.http.supabase.get_supabase_client",
             return_value=(degraded_plan_client),
         ),
     ):
@@ -5492,9 +5457,9 @@ def test_same_query_different_users_separate_pipelines(tmp_path) -> None:
         )
         with (
             patch("ideago.auth.dependencies.get_settings", return_value=fake_auth),
-            patch("ideago.api.dependencies.get_settings", return_value=fake_auth),
+            _patch_settings("ideago.api.dependencies", fake_auth),
             patch("ideago.api.app.get_settings", return_value=fake_auth),
-            patch("ideago.auth.supabase_admin._is_configured", return_value=False),
+            patch("ideago.http.supabase.is_configured", return_value=False),
             patch("ideago.api.routes.analyze._run_pipeline", new=fake_run),
         ):
             app = create_app()
@@ -5563,18 +5528,14 @@ def test_quota_fails_closed_on_rpc_error() -> None:
         },
     )()
 
-    class _FakeResponse:
-        status_code = 500
-        text = "Internal Server Error"
-
     class _FakeClient:
         async def post(self, *_a, **_kw):
-            return _FakeResponse()
+            return httpx.Response(500, text="Internal Server Error")
 
     with (
-        patch("ideago.auth.supabase_admin._is_configured", return_value=True),
-        patch("ideago.auth.supabase_admin.get_settings", return_value=fake_settings),
-        patch("ideago.auth.supabase_admin._get_client", return_value=_FakeClient()),
+        patch("ideago.http.supabase.is_configured", return_value=True),
+        _patch_settings("ideago.auth.supabase_admin", fake_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=_FakeClient()),
     ):
         result = asyncio.run(supabase_admin.check_and_increment_quota("uid"))
     assert result.allowed is False

@@ -27,9 +27,7 @@ from ideago.api.http_middleware import (
     register_trace_id_middleware,
 )
 from ideago.api.rate_limit import (
-    cleanup_pg_rate_limit_hits,
     clear_rate_limit_state,
-    close_rate_limit_http_client,
     evict_stale_rate_limit_keys,
     get_rate_limit_store,
     register_rate_limit_middleware,
@@ -56,14 +54,6 @@ _cleanup_task: asyncio.Task[None] | None = None
 _rate_limit_store = get_rate_limit_store()
 
 
-async def _cleanup_pg_rate_limit_hits() -> int:
-    return await cleanup_pg_rate_limit_hits(
-        get_settings(),
-        logger,
-        cleanup_interval_seconds=_CLEANUP_INTERVAL_SECONDS,
-    )
-
-
 def _evict_stale_rate_limit_keys() -> int:
     return evict_stale_rate_limit_keys(get_settings())
 
@@ -86,9 +76,6 @@ async def _periodic_cleanup() -> None:
                 message="periodic cache cleanup failed",
                 include_exception=True,
             )
-        pg_removed = await _cleanup_pg_rate_limit_hits()
-        if pg_removed > 0:
-            logger.debug("Cleaned up {} stale PG rate-limit rows", pg_removed)
         evicted = _evict_stale_rate_limit_keys()
         if evicted > 0:
             logger.debug("Evicted {} stale rate-limit keys", evicted)
@@ -128,24 +115,17 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         with contextlib.suppress(asyncio.CancelledError):
             await _cleanup_task
 
-    from ideago.api.dependencies import _cache, _orchestrator, shutdown_runtime_state
+    from ideago.api.dependencies import _orchestrator, shutdown_runtime_state
     from ideago.auth import session_cache
-    from ideago.auth.dependencies import close_auth_http_client
-    from ideago.auth.session_store import close_auth_session_client
-    from ideago.auth.supabase_admin import close_supabase_admin_client
+    from ideago.auth.dependencies import reset_auth_state
+    from ideago.auth.session_store import clear_memory_sessions
     from ideago.http.clients import close_all_clients
-    from ideago.observability.audit import close_audit_client
 
     await shutdown_runtime_state()
-    await close_auth_http_client()
-    await close_auth_session_client()
-    await close_supabase_admin_client()
-    await close_audit_client()
     await close_all_clients()
+    reset_auth_state()
+    clear_memory_sessions()
     session_cache.clear()
-    if _cache is not None and hasattr(_cache, "close"):
-        await _cache.close()
-    await close_rate_limit_http_client()
     clear_rate_limit_state()
 
     if _orchestrator is None:

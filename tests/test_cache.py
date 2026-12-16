@@ -387,6 +387,17 @@ class _FakeResponse:
         return self._payload
 
 
+@contextlib.contextmanager
+def _supabase_env(fake_settings, fake_client):
+    """Route SupabaseReportRepository traffic to a fake pool."""
+    with (
+        patch("ideago.cache.supabase_cache.get_settings", return_value=fake_settings),
+        patch("ideago.http.supabase.get_settings", return_value=fake_settings),
+        patch("ideago.http.supabase.get_supabase_client", return_value=fake_client),
+    ):
+        yield
+
+
 @pytest.mark.asyncio
 async def test_supabase_repo_get_and_get_by_id(tmp_path) -> None:
     report = _make_report("cache-key", "query-1")
@@ -411,9 +422,8 @@ async def test_supabase_repo_get_and_get_by_id(tmp_path) -> None:
         },
     )()
     repo = SupabaseReportRepository(ttl_hours=24)
-    repo._client = fake_client
 
-    with patch("ideago.cache.supabase_cache.get_settings", return_value=fake_settings):
+    with _supabase_env(fake_settings, fake_client):
         assert await repo.get("cache-key") is not None
         assert await repo.get_by_id(report.id) is not None
         assert await repo.get("missing-key") is None
@@ -440,9 +450,8 @@ async def test_supabase_repo_get_error_and_parse_failures() -> None:
             "supabase_service_role_key": "srk",
         },
     )()
-    with patch("ideago.cache.supabase_cache.get_settings", return_value=fake_settings):
+    with _supabase_env(fake_settings, fake_client):
         repo = SupabaseReportRepository(ttl_hours=24)
-        repo._client = fake_client
         with pytest.raises(DependencyUnavailableError):
             await repo.get(report.intent.cache_key)
         assert await repo.get(report.intent.cache_key) is None
@@ -484,9 +493,8 @@ async def test_supabase_repo_put_list_and_delete() -> None:
         },
     )()
     repo = SupabaseReportRepository(ttl_hours=24)
-    repo._client = fake_client
 
-    with patch("ideago.cache.supabase_cache.get_settings", return_value=fake_settings):
+    with _supabase_env(fake_settings, fake_client):
         await repo.put(report)
         rows, has_next, total = await repo.list_reports(
             limit=10, offset=0, user_id="user-1"
@@ -539,9 +547,8 @@ async def test_supabase_repo_list_reports_accepts_partial_content() -> None:
         },
     )()
     repo = SupabaseReportRepository(ttl_hours=24)
-    repo._client = fake_client
 
-    with patch("ideago.cache.supabase_cache.get_settings", return_value=fake_settings):
+    with _supabase_env(fake_settings, fake_client):
         rows, has_next, total = await repo.list_reports(
             limit=5, offset=0, user_id="user-1"
         )
@@ -565,9 +572,8 @@ async def test_supabase_repo_list_reports_escapes_literal_search_term() -> None:
         },
     )()
     repo = SupabaseReportRepository(ttl_hours=24)
-    repo._client = fake_client
 
-    with patch("ideago.cache.supabase_cache.get_settings", return_value=fake_settings):
+    with _supabase_env(fake_settings, fake_client):
         await repo.list_reports(
             limit=10, offset=0, user_id="user-1", q=r"100%_growth*(us)"
         )
@@ -616,9 +622,8 @@ async def test_supabase_repo_put_list_and_delete_error_paths() -> None:
             "supabase_service_role_key": "srk",
         },
     )()
-    with patch("ideago.cache.supabase_cache.get_settings", return_value=fake_settings):
+    with _supabase_env(fake_settings, fake_client):
         repo = SupabaseReportRepository(ttl_hours=24)
-        repo._client = fake_client
         with pytest.raises(DependencyUnavailableError):
             await repo.put(report, user_id="user-1")
         with pytest.raises(DependencyUnavailableError):
@@ -669,9 +674,8 @@ async def test_supabase_repo_user_and_status_and_cleanup() -> None:
         },
     )()
     repo = SupabaseReportRepository(ttl_hours=24)
-    repo._client = fake_client
 
-    with patch("ideago.cache.supabase_cache.get_settings", return_value=fake_settings):
+    with _supabase_env(fake_settings, fake_client):
         await repo.update_report_user_id("r-1", "user-42")
         owner = await repo.get_report_user_id("r-1")
         assert owner == "user-42"
@@ -714,9 +718,8 @@ async def test_supabase_repo_user_status_cleanup_and_close_edge_paths() -> None:
             "supabase_service_role_key": "srk",
         },
     )()
-    with patch("ideago.cache.supabase_cache.get_settings", return_value=fake_settings):
+    with _supabase_env(fake_settings, fake_client):
         repo = SupabaseReportRepository(ttl_hours=24)
-        repo._client = fake_client
         await repo.update_report_user_id("r-2", "user-9")
         with pytest.raises(DependencyUnavailableError):
             await repo.get_report_user_id("r-2")
@@ -728,24 +731,3 @@ async def test_supabase_repo_user_status_cleanup_and_close_edge_paths() -> None:
         assert await repo.get_status("r-2") is None
         await repo.remove_status("r-2")
         assert await repo.cleanup_expired() == 0
-        repo._client = None
-        await repo.close()
-
-
-@pytest.mark.asyncio
-async def test_supabase_repo_close_releases_client() -> None:
-    fake_client = AsyncMock()
-    fake_settings = type(
-        "Settings",
-        (),
-        {
-            "supabase_url": "https://example.supabase.co",
-            "supabase_service_role_key": "srk",
-        },
-    )()
-    repo = SupabaseReportRepository(ttl_hours=24)
-    repo._client = fake_client
-
-    with patch("ideago.cache.supabase_cache.get_settings", return_value=fake_settings):
-        await repo.close()
-    fake_client.aclose.assert_awaited_once()

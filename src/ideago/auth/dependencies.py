@@ -16,11 +16,13 @@ import httpx
 import jwt
 from fastapi import Depends, HTTPException, Request
 
-from ideago.auth import session_cache
+from ideago.auth import session_cache, supabase_admin
 from ideago.auth.models import AuthUser
 from ideago.auth.session import AUTH_SESSION_COOKIE_NAME
 from ideago.auth.session_store import is_auth_session_active
 from ideago.config.settings import get_settings
+from ideago.http import supabase
+from ideago.http.clients import get_supabase_client
 from ideago.observability.log_config import get_logger
 
 logger = get_logger(__name__)
@@ -34,7 +36,8 @@ class _Unresolved(enum.Enum):
 
 _UNRESOLVED = _Unresolved.TOKEN
 
-_http_client: httpx.AsyncClient | None = None
+# Remote verification sits on the request path; fail fast.
+_AUTH_HTTP_TIMEOUT_SECONDS = 5.0
 _jwks_cache: dict[str, Any] | None = None
 _jwks_cache_expires_at = 0.0
 _TRUSTED_SUPABASE_ALGORITHMS = frozenset(
@@ -56,17 +59,6 @@ class _UnsupportedLocalAlgorithmError(ValueError):
     """
 
 
-def _get_http_client() -> httpx.AsyncClient:
-    """Lazily create a shared async HTTP client for auth verification."""
-    global _http_client
-    if _http_client is None:
-        _http_client = httpx.AsyncClient(
-            timeout=5.0,
-            limits=httpx.Limits(max_connections=30, max_keepalive_connections=10),
-        )
-    return _http_client
-
-
 def _clear_jwks_cache() -> None:
     """Clear the in-memory JWKS cache."""
     global _jwks_cache, _jwks_cache_expires_at
@@ -74,12 +66,8 @@ def _clear_jwks_cache() -> None:
     _jwks_cache_expires_at = 0.0
 
 
-async def close_auth_http_client() -> None:
-    """Shut down the shared HTTP client (called during app lifespan teardown)."""
-    global _http_client
-    if _http_client is not None:
-        await _http_client.aclose()
-        _http_client = None
+def reset_auth_state() -> None:
+    """Forget cached JWKS (application shutdown, tests)."""
     _clear_jwks_cache()
 
 
@@ -117,8 +105,7 @@ async def _fetch_jwks() -> dict[str, Any]:
     if not jwks_url:
         raise RuntimeError("Supabase JWKS URL is not configured")
 
-    client = _get_http_client()
-    resp = await client.get(jwks_url)
+    resp = await get_supabase_client().get(jwks_url, timeout=_AUTH_HTTP_TIMEOUT_SECONDS)
     resp.raise_for_status()
     payload = resp.json()
     if not isinstance(payload, dict):
@@ -234,13 +221,13 @@ async def _verify_supabase_token_remote(token: str) -> dict[str, Any] | None:
         logger.warning("Supabase URL or anon key not configured; skipping auth")
         return None
     try:
-        client = _get_http_client()
-        resp = await client.get(
+        resp = await get_supabase_client().get(
             f"{settings.supabase_url}/auth/v1/user",
             headers={
                 "Authorization": f"Bearer {token}",
                 "apikey": settings.supabase_anon_key,
             },
+            timeout=_AUTH_HTTP_TIMEOUT_SECONDS,
         )
         if resp.status_code == 200:
             return resp.json()
@@ -293,20 +280,10 @@ async def _is_custom_session_user_active(user_id: str) -> bool:
     """Return True when a custom-session user still has an active profile row."""
     if not user_id:
         return False
+    if not supabase.is_configured():
+        return True
     try:
-        get_profile_func = globals().get("get_profile")
-        if get_profile_func is None:
-            settings = get_settings()
-            if not getattr(settings, "supabase_url", "") or not getattr(
-                settings, "supabase_service_role_key", ""
-            ):
-                return True
-            from ideago.auth.supabase_admin import get_profile as get_profile_func
-
-        if not callable(get_profile_func):
-            return False
-        profile_loader = get_profile_func
-        profile = await profile_loader(user_id)
+        profile = await supabase_admin.get_profile(user_id)
     except Exception:
         logger.debug("Could not verify custom-session user activity")
         return False
@@ -431,9 +408,7 @@ async def _resolve_admin_role(user: AuthUser) -> AuthUser:
     if user.role == "admin":
         return user
     try:
-        from ideago.auth.supabase_admin import get_profile
-
-        profile = await get_profile(user.id)
+        profile = await supabase_admin.get_profile(user.id)
         if profile and profile.get("role") == "admin":
             return user.model_copy(update={"role": "admin"})
     except Exception:

@@ -1,0 +1,77 @@
+# IdeaGo (saas) architecture map
+
+This is the current architecture as it really is, not as it was planned. Each
+governance batch updates it in the same commit as the code it describes.
+
+- Decisions and the rules they create: [decisions.md](decisions.md)
+- Open work, ranked: [task-pool.md](task-pool.md)
+- Batch log: [progress.md](progress.md)
+
+## Product in one paragraph
+
+A user submits a startup idea. The backend parses intent with an LLM, plans
+queries per source, fetches GitHub / Tavily / Hacker News / App Store /
+Product Hunt / Reddit in parallel, extracts competitors with an LLM, aggregates
+a decision-first report, and streams progress over SSE. The hosted edition adds
+Supabase auth + LinuxDo OAuth, per-user daily quota, Stripe billing, an admin
+console, account deletion and retention jobs.
+
+## Backend (`src/ideago`)
+
+Dependency direction is top to bottom. A module may import from its own row or
+any row below it, never above.
+
+| Layer | Packages | Owns |
+| --- | --- | --- |
+| Entry | `api/app.py`, `__main__.py` | App factory, middleware order, lifespan, SPA fallback |
+| HTTP surface | `api/routes/*`, `api/schemas.py`, `api/http_middleware.py`, `api/rate_limit.py`, `api/exception_handlers.py` | Request/response contracts, admission, rate limiting |
+| Composition | `api/dependencies.py`, `api/runtime_state.py` | Singleton wiring (cache, orchestrator, sources), in-process run registry, dedup reservations |
+| Hosted domain | `auth/*`, `billing/*`, `notifications/*` | Identity, sessions, profiles/quota, account-deletion saga, Stripe |
+| Research domain | `pipeline/*`, `sources/*`, `llm/*` | LangGraph engine, nodes, query planning, source adapters, LLM client |
+| Data | `cache/*`, `models/*` | `ReportRepository` (Supabase or dev FileCache), Pydantic report model |
+| Infrastructure | `http/*`, `config/*`, `observability/*` | Outbound HTTP pools, **the Supabase gateway**, settings, logging, metrics, audit, retention |
+
+Known violations of this direction are tracked in the task pool
+(sources -> pipeline, auth/cache -> api.errors).
+
+### Canonical implementations
+
+| Concern | The one place | Enforced by |
+| --- | --- | --- |
+| Supabase service-role access (tables, RPC, auth admin, URL, headers, redaction) | `http/supabase.py` | `tests/test_architecture.py` |
+| Outbound HTTP pools | `http/clients.py` (`supabase`, `external`); sources own scraping clients | `tests/test_architecture.py` |
+| Retention / cleanup RPCs | `observability/retention.py` | `tests/test_retention.py` |
+| Settings / env vars | `config/settings.py` | none yet (no `os.getenv` elsewhere today) |
+| API error codes | `api/errors.py` `ErrorCode` | frontend contract test |
+
+### State ownership
+
+| State | Owner | Lifetime |
+| --- | --- | --- |
+| Reports, report status, processing slots | Supabase tables via `cache/supabase_cache.py` (`FileCache` in dev) | Persistent |
+| Live pipeline runs, SSE history, task handles | `api/runtime_state.py` registries behind `api/dependencies.py` | Process |
+| Rate-limit windows | Supabase `check_rate_limit` RPC; in-memory fallback in `api/rate_limit.py` | Window |
+| Session liveness cache | `auth/session_cache.py` | TTL |
+| JWKS cache | `auth/dependencies.py` | TTL |
+| HTTP pools | `http/clients.py` | Process, closed in lifespan |
+
+## Frontend (`frontend/src`)
+
+| Layer | Path | Owns |
+| --- | --- | --- |
+| Shell | `app/` | Bootstrap (runtime config first), routing, nav, theme |
+| Features | `features/{home,reports,history,auth,profile,admin,pricing,landing,legal}` | Pages and feature hooks |
+| Shared UI | `components/ui/` | Design-system primitives (`Button`, `Dialog`, `Badge`, ...) |
+| Platform | `lib/api`, `lib/auth`, `lib/config`, `lib/i18n`, `lib/types`, `lib/utils`, `lib/supabase` | API client, session, runtime config, i18n, shared types |
+
+`lib/*` must not import from `features/*`; today it does (tracked).
+
+## Verification
+
+```bash
+uv run ruff check src tests scripts && uv run ruff format --check src tests scripts
+uv run mypy src
+uv run pytest
+pnpm --prefix frontend run lint && pnpm --prefix frontend run typecheck
+pnpm --prefix frontend run test && pnpm --prefix frontend run build
+```

@@ -13,9 +13,9 @@ from fastapi.testclient import TestClient
 from ideago.api import app as app_module
 from ideago.api.routes import auth as auth_route
 from ideago.auth.session import OAUTH_STATE_COOKIE_NAME
-from ideago.auth.supabase_admin import _safe_upstream_detail
 from ideago.config import settings as settings_module
 from ideago.config.settings import Settings, reload_settings
+from ideago.http.supabase import safe_error_detail
 
 AUTH_SECRET = "state-binding-test-secret-0123456789"
 
@@ -208,26 +208,24 @@ class TestUpstreamLogSanitization:
                 "hint": "Perhaps you meant...",
             },
         )
-        assert _safe_upstream_detail(response) == "42703"
+        assert safe_error_detail(response) == "42703"
 
     def test_never_returns_row_data(self) -> None:
         response = httpx.Response(
             400, json={"message": "duplicate key", "details": "secret@example.com"}
         )
-        detail = _safe_upstream_detail(response)
+        detail = safe_error_detail(response)
         assert "secret@example.com" not in detail
         assert "duplicate key" not in detail
 
     def test_handles_non_json_body(self) -> None:
-        assert _safe_upstream_detail(httpx.Response(502, text="<html>gateway")) == (
+        assert safe_error_detail(httpx.Response(502, text="<html>gateway")) == (
             "unparseable_body"
         )
 
     def test_handles_non_object_body(self) -> None:
-        assert (
-            _safe_upstream_detail(httpx.Response(400, json=["a"])) == "non_object_body"
-        )
+        assert safe_error_detail(httpx.Response(400, json=["a"])) == "non_object_body"
 
     def test_truncates_long_codes(self) -> None:
         response = httpx.Response(400, json={"code": "x" * 500})
-        assert len(_safe_upstream_detail(response)) <= 64
+        assert len(safe_error_detail(response)) <= 64

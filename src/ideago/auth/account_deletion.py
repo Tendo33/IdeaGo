@@ -18,7 +18,7 @@ from __future__ import annotations
 from ideago.auth import session_cache, supabase_admin
 from ideago.auth.supabase_admin import BillingProfileLookupError
 from ideago.billing.stripe_service import delete_customer_data
-from ideago.config.settings import get_settings
+from ideago.http import supabase
 from ideago.observability.error_catalog import log_error_event
 from ideago.observability.log_config import get_logger
 from ideago.observability.metrics import metrics as app_metrics
@@ -28,13 +28,9 @@ logger = get_logger(__name__)
 
 async def delete_user_data(user_id: str) -> dict:
     """Cascade-delete domain data for a user while leaving tombstone profile in place."""
-    if not supabase_admin._is_configured():
+    if not supabase.is_configured():
         return {"error": "supabase_not_configured"}
 
-    settings = get_settings()
-    client = supabase_admin._get_client()
-    headers = supabase_admin._headers()
-    base = settings.supabase_url
     errors: list[str] = []
 
     for table, filter_col in [
@@ -43,9 +39,9 @@ async def delete_user_data(user_id: str) -> dict:
         ("processing_reports", "user_id"),
     ]:
         try:
-            resp = await client.delete(
-                f"{base}/rest/v1/{table}",
-                headers=headers,
+            resp = await supabase.rest(
+                "DELETE",
+                table,
                 params={filter_col: f"eq.{user_id}"},
             )
             if resp.status_code not in (200, 204):
@@ -64,15 +60,14 @@ async def delete_user_data(user_id: str) -> dict:
 
 async def _get_profile_billing_ids(user_id: str) -> tuple[str, str]:
     """Return Stripe customer/subscription ids for a profile when present."""
-    if not supabase_admin._is_configured():
+    if not supabase.is_configured():
         return "", ""
 
-    settings = get_settings()
-    client = supabase_admin._get_client()
     try:
-        resp = await client.get(
-            f"{settings.supabase_url}/rest/v1/profiles",
-            headers={**supabase_admin._headers(), "Accept": "application/json"},
+        resp = await supabase.rest(
+            "GET",
+            "profiles",
+            accept_json=True,
             params={
                 "id": f"eq.{user_id}",
                 "select": "stripe_customer_id,stripe_subscription_id",
@@ -84,7 +79,7 @@ async def _get_profile_billing_ids(user_id: str) -> tuple[str, str]:
                 "Failed to load billing ids for {}: {} {}",
                 user_id,
                 resp.status_code,
-                supabase_admin._safe_upstream_detail(resp),
+                supabase.safe_error_detail(resp),
             )
             raise BillingProfileLookupError(
                 f"billing_profile_lookup: {resp.status_code}"
@@ -119,15 +114,13 @@ async def delete_billing_customer_data(user_id: str) -> dict:
 
 async def delete_auth_identity(user_id: str) -> dict:
     """Delete the upstream Supabase auth identity for a user when configured."""
-    if not supabase_admin._is_configured():
+    if not supabase.is_configured():
         return {"status": "skipped"}
 
-    settings = get_settings()
-    client = supabase_admin._get_client()
     try:
-        resp = await client.delete(
-            f"{settings.supabase_url}/auth/v1/admin/users/{user_id}",
-            headers=supabase_admin._headers(),
+        resp = await supabase.auth_admin(
+            "DELETE",
+            f"users/{user_id}",
         )
         if resp.status_code in (200, 204, 404):
             return {"status": "deleted"}
@@ -135,7 +128,7 @@ async def delete_auth_identity(user_id: str) -> dict:
             "delete_auth_identity failed for {}: {} {}",
             user_id,
             resp.status_code,
-            supabase_admin._safe_upstream_detail(resp),
+            supabase.safe_error_detail(resp),
         )
         return {
             "error": "auth_identity_delete_failed",

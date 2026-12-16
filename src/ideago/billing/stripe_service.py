@@ -12,10 +12,14 @@ from functools import partial
 import stripe
 
 from ideago.config.settings import get_settings
-from ideago.http.clients import get_probe_client, get_supabase_client
+from ideago.http import supabase
 from ideago.observability.log_config import get_logger
 
 logger = get_logger(__name__)
+
+# The webhook ledger sits on Stripe's request path; fail fast so Stripe's own
+# retry takes over instead of the request hanging on a slow database.
+_WEBHOOK_LEDGER_TIMEOUT_SECONDS = 5.0
 
 
 def _configure() -> bool:
@@ -37,21 +41,13 @@ async def get_or_create_customer(user_id: str, email: str) -> str:
     Checks profiles table first; creates in Stripe if missing.
     """
     _configure()
-    settings = get_settings()
-    if not settings.supabase_url or not settings.supabase_service_role_key:
+    if not supabase.is_configured():
         raise RuntimeError("Supabase not configured")
 
-    headers = {
-        "apikey": settings.supabase_service_role_key,
-        "Authorization": f"Bearer {settings.supabase_service_role_key}",
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-    }
-
-    client = get_supabase_client()
-    resp = await client.get(
-        f"{settings.supabase_url}/rest/v1/profiles",
-        headers=headers,
+    resp = await supabase.rest(
+        "GET",
+        "profiles",
+        accept_json=True,
         params={
             "id": f"eq.{user_id}",
             "select": "stripe_customer_id",
@@ -69,9 +65,11 @@ async def get_or_create_customer(user_id: str, email: str) -> str:
         partial(stripe.Customer.create, email=email, metadata={"user_id": user_id}),
     )
 
-    patch_resp = await client.patch(
-        f"{settings.supabase_url}/rest/v1/profiles",
-        headers={**headers, "Prefer": "return=minimal"},
+    patch_resp = await supabase.rest(
+        "PATCH",
+        "profiles",
+        prefer="return=minimal",
+        accept_json=True,
         params={"id": f"eq.{user_id}"},
         json={"stripe_customer_id": customer.id},
     )
@@ -182,22 +180,16 @@ async def _try_claim_event(event_id: str, event_type: str) -> bool:
     was inserted). Returns False if the event was already claimed by another
     worker or if Supabase is not configured.
     """
-    settings = get_settings()
-    if not settings.supabase_url or not settings.supabase_service_role_key:
+    if not supabase.is_configured():
         return True
 
-    headers = {
-        "apikey": settings.supabase_service_role_key,
-        "Authorization": f"Bearer {settings.supabase_service_role_key}",
-        "Content-Type": "application/json",
-        "Prefer": "resolution=ignore-duplicates,return=representation",
-        "Accept": "application/json",
-    }
     try:
-        client = get_probe_client()
-        resp = await client.post(
-            f"{settings.supabase_url}/rest/v1/processed_webhook_events",
-            headers=headers,
+        resp = await supabase.rest(
+            "POST",
+            "processed_webhook_events",
+            prefer="resolution=ignore-duplicates,return=representation",
+            accept_json=True,
+            timeout=_WEBHOOK_LEDGER_TIMEOUT_SECONDS,
             json={"event_id": event_id, "event_type": event_type},
         )
         if resp.status_code == 409:
@@ -219,17 +211,14 @@ async def _release_event_claim(event_id: str) -> None:
     sees the claim, skips the work, and returns 200. The billing change is then
     lost permanently with no error anywhere.
     """
-    settings = get_settings()
-    if not settings.supabase_url or not settings.supabase_service_role_key:
+    if not supabase.is_configured():
         return
     try:
-        await get_probe_client().delete(
-            f"{settings.supabase_url}/rest/v1/processed_webhook_events",
-            headers={
-                "apikey": settings.supabase_service_role_key,
-                "Authorization": f"Bearer {settings.supabase_service_role_key}",
-                "Prefer": "return=minimal",
-            },
+        await supabase.rest(
+            "DELETE",
+            "processed_webhook_events",
+            prefer="return=minimal",
+            timeout=_WEBHOOK_LEDGER_TIMEOUT_SECONDS,
             params={"event_id": f"eq.{event_id}"},
         )
     except Exception:
@@ -261,29 +250,21 @@ async def handle_webhook_event(event: stripe.Event) -> None:
 
 async def _process_webhook_event(event: stripe.Event) -> None:
     """Apply a Stripe event to hosted billing state."""
-    settings = get_settings()
-    if not settings.supabase_url or not settings.supabase_service_role_key:
+    if not supabase.is_configured():
         logger.warning("Supabase not configured; skipping webhook processing")
         return
-
-    headers = {
-        "apikey": settings.supabase_service_role_key,
-        "Authorization": f"Bearer {settings.supabase_service_role_key}",
-        "Content-Type": "application/json",
-        "Prefer": "return=minimal",
-    }
 
     event_type = event.type
     data_object = event.data.object
 
-    client = get_supabase_client()
     if event_type == "checkout.session.completed":
         customer_id = data_object.get("customer", "")
         subscription_id = data_object.get("subscription", "")
         if customer_id and subscription_id:
-            await client.patch(
-                f"{settings.supabase_url}/rest/v1/profiles",
-                headers=headers,
+            await supabase.rest(
+                "PATCH",
+                "profiles",
+                prefer="return=minimal",
                 params={"stripe_customer_id": f"eq.{customer_id}"},
                 json={
                     "plan": "pro",
@@ -311,9 +292,10 @@ async def _process_webhook_event(event: stripe.Event) -> None:
             update_body["stripe_subscription_id"] = None
 
         if customer_id:
-            await client.patch(
-                f"{settings.supabase_url}/rest/v1/profiles",
-                headers=headers,
+            await supabase.rest(
+                "PATCH",
+                "profiles",
+                prefer="return=minimal",
                 params={"stripe_customer_id": f"eq.{customer_id}"},
                 json=update_body,
             )

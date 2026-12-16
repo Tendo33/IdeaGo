@@ -19,6 +19,7 @@ from ideago.api.runtime_state import (
 )
 from ideago.cache.base import ReportRepository
 from ideago.config.settings import get_settings
+from ideago.http import supabase
 from ideago.llm.chat_model import ChatModelClient
 from ideago.observability.error_catalog import log_error_event
 from ideago.observability.log_config import get_logger
@@ -41,7 +42,6 @@ _orchestrator: LangGraphEngine | None = None
 _cache: ReportRepository | None = None
 _runtime_state_lock = threading.RLock()
 _REPORT_RUN_TTL_SECONDS = 600
-_dedup_http_client: httpx.AsyncClient | None = None
 _report_run_registry = ReportRunRegistry(
     ttl_seconds=_REPORT_RUN_TTL_SECONDS,
     lock=_runtime_state_lock,
@@ -63,7 +63,7 @@ def get_cache() -> ReportRepository:
     global _cache
     if _cache is None:
         settings = get_settings()
-        if settings.supabase_url and settings.supabase_service_role_key:
+        if supabase.is_configured():
             from ideago.cache.supabase_cache import SupabaseReportRepository
 
             _cache = SupabaseReportRepository(
@@ -190,39 +190,12 @@ def get_report_run(report_id: str) -> ReportRunState | None:
     return _report_run_registry.get(report_id)
 
 
-def _supabase_dedup_configured() -> bool:
-    """Return True when Supabase REST is available for distributed dedup."""
-    settings = get_settings()
-    return bool(settings.supabase_url and settings.supabase_service_role_key)
-
-
-def _get_dedup_client() -> httpx.AsyncClient:
-    global _dedup_http_client
-    if _dedup_http_client is None:
-        _dedup_http_client = httpx.AsyncClient(
-            timeout=10.0,
-            limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
-        )
-    return _dedup_http_client
-
-
-def _dedup_headers() -> dict[str, str]:
-    settings = get_settings()
-    return {
-        "apikey": settings.supabase_service_role_key,
-        "Authorization": f"Bearer {settings.supabase_service_role_key}",
-        "Content-Type": "application/json",
-    }
-
-
 async def _pg_reserve(key: str, report_id: str, user_id: str) -> str | None:
     """Try to reserve a slot via Supabase RPC. Returns existing report_id or None."""
-    settings = get_settings()
     try:
-        resp = await _get_dedup_client().post(
-            f"{settings.supabase_url}/rest/v1/rpc/reserve_processing_slot",
-            headers=_dedup_headers(),
-            json={"p_key": key, "p_report_id": report_id, "p_user_id": user_id},
+        resp = await supabase.rpc(
+            "reserve_processing_slot",
+            {"p_key": key, "p_report_id": report_id, "p_user_id": user_id},
         )
         if resp.status_code == 200:
             result = resp.json()
@@ -273,13 +246,8 @@ async def _pg_reserve(key: str, report_id: str, user_id: str) -> str | None:
 
 async def _pg_release(report_id: str) -> None:
     """Release PG-backed processing slot for a report."""
-    settings = get_settings()
     try:
-        await _get_dedup_client().post(
-            f"{settings.supabase_url}/rest/v1/rpc/release_processing_slot",
-            headers=_dedup_headers(),
-            json={"p_report_id": report_id},
-        )
+        await supabase.rpc("release_processing_slot", {"p_report_id": report_id})
     except httpx.TimeoutException:
         log_error_event(
             logger,
@@ -307,13 +275,8 @@ async def _pg_release(report_id: str) -> None:
 
 async def _pg_is_processing(report_id: str) -> bool:
     """Check PG-backed processing state."""
-    settings = get_settings()
     try:
-        resp = await _get_dedup_client().post(
-            f"{settings.supabase_url}/rest/v1/rpc/is_report_processing",
-            headers=_dedup_headers(),
-            json={"p_report_id": report_id},
-        )
+        resp = await supabase.rpc("is_report_processing", {"p_report_id": report_id})
         if resp.status_code == 200:
             return resp.json() is True
         log_error_event(
@@ -360,7 +323,7 @@ async def reserve_processing_report(
     """
     key = f"{user_id}:{query_hash}" if user_id else query_hash
 
-    if _supabase_dedup_configured():
+    if supabase.is_configured():
         existing = await _pg_reserve(key, report_id, user_id)
         if existing is not None:
             return existing
@@ -401,7 +364,7 @@ async def release_processing_report(report_id: str) -> None:
 
     Cleans both PG (when configured) and local in-memory state.
     """
-    if _supabase_dedup_configured():
+    if supabase.is_configured():
         await _pg_release(report_id)
 
     _processing_dedup_registry.release_report(report_id)
@@ -415,7 +378,7 @@ async def is_processing_report(report_id: str) -> bool:
     if _processing_dedup_registry.has_report_id(report_id):
         return True
 
-    if _supabase_dedup_configured():
+    if supabase.is_configured():
         return await _pg_is_processing(report_id)
 
     return False
@@ -427,7 +390,6 @@ def set_pipeline_task(report_id: str, task: asyncio.Task[None]) -> None:
 
 async def shutdown_runtime_state() -> None:
     """Cancel running pipeline tasks and clear in-memory runtime state."""
-    global _dedup_http_client
     tasks = _pipeline_task_registry.snapshot()
 
     current_loop = asyncio.get_running_loop()
@@ -452,10 +414,6 @@ async def shutdown_runtime_state() -> None:
     _pipeline_task_registry.clear()
     _processing_dedup_registry.clear()
     _report_run_registry.clear()
-
-    if _dedup_http_client is not None:
-        await _dedup_http_client.aclose()
-        _dedup_http_client = None
 
 
 def get_processing_reports() -> dict[str, str]:

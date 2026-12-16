@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 from ideago.api.errors import ErrorCode
+from ideago.http import supabase
 from ideago.observability.error_catalog import log_error_event
 
 if TYPE_CHECKING:
@@ -20,89 +21,17 @@ if TYPE_CHECKING:
     from ideago.config.settings import Settings
 
 _rate_limit_store: dict[str, list[float]] = defaultdict(list)
-_rate_limit_http_client: httpx.AsyncClient | None = None
+# The limiter runs on every matching request; a slow database must degrade to
+# the in-memory limiter quickly rather than stall the request.
+_PG_RATE_LIMIT_TIMEOUT_SECONDS = 3.0
 
 
 def get_rate_limit_store() -> dict[str, list[float]]:
     return _rate_limit_store
 
 
-def get_rate_limit_http_client() -> httpx.AsyncClient:
-    global _rate_limit_http_client
-    if _rate_limit_http_client is None:
-        _rate_limit_http_client = httpx.AsyncClient(
-            timeout=3.0,
-            limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
-        )
-    return _rate_limit_http_client
-
-
-async def close_rate_limit_http_client() -> None:
-    global _rate_limit_http_client
-    if _rate_limit_http_client is not None:
-        await _rate_limit_http_client.aclose()
-        _rate_limit_http_client = None
-
-
 def clear_rate_limit_state() -> None:
     _rate_limit_store.clear()
-
-
-async def cleanup_pg_rate_limit_hits(
-    settings: Settings,
-    logger: Logger,
-    *,
-    cleanup_interval_seconds: int,
-) -> int:
-    """Cleanup stale PG-backed rate-limit rows. Returns removed row count."""
-    supabase_url = getattr(settings, "supabase_url", "")
-    service_role_key = getattr(settings, "supabase_service_role_key", "")
-    if not supabase_url or not service_role_key:
-        return 0
-    try:
-        response = await get_rate_limit_http_client().post(
-            f"{supabase_url}/rest/v1/rpc/cleanup_rate_limit_hits",
-            headers={
-                "apikey": service_role_key,
-                "Authorization": f"Bearer {service_role_key}",
-                "Content-Type": "application/json",
-            },
-            json={"p_max_age_seconds": max(cleanup_interval_seconds * 2, 7200)},
-        )
-        if response.status_code == 200:
-            payload = response.json()
-            return payload if isinstance(payload, int) and payload > 0 else 0
-        log_error_event(
-            logger,
-            error_code="RATE_LIMIT_PG_CLEANUP_FAILED",
-            subsystem="rate_limit",
-            details={"status_code": response.status_code},
-            message="cleanup_rate_limit_hits RPC returned non-200",
-        )
-    except httpx.TimeoutException:
-        log_error_event(
-            logger,
-            error_code="RATE_LIMIT_PG_CLEANUP_TIMEOUT",
-            subsystem="rate_limit",
-            message="cleanup_rate_limit_hits RPC timeout",
-        )
-    except httpx.HTTPError:
-        log_error_event(
-            logger,
-            error_code="RATE_LIMIT_PG_CLEANUP_HTTP_ERROR",
-            subsystem="rate_limit",
-            message="cleanup_rate_limit_hits HTTP error",
-            include_exception=True,
-        )
-    except Exception:
-        log_error_event(
-            logger,
-            error_code="RATE_LIMIT_PG_CLEANUP_UNEXPECTED",
-            subsystem="rate_limit",
-            message="cleanup_rate_limit_hits unexpected error",
-            include_exception=True,
-        )
-    return 0
 
 
 def evict_stale_rate_limit_keys(settings) -> int:
@@ -148,29 +77,20 @@ def _check_rate_limit_memory(
 
 
 async def _check_rate_limit_pg(
-    settings: Settings,
     logger: Logger,
     key: str,
     *,
     max_requests: int,
     window_seconds: int,
 ) -> bool:
-    url = f"{settings.supabase_url}/rest/v1/rpc/check_rate_limit"
-    headers = {
-        "apikey": settings.supabase_service_role_key,
-        "Authorization": f"Bearer {settings.supabase_service_role_key}",
-        "Content-Type": "application/json",
-    }
     payload = {
         "p_key": key,
         "p_max_requests": max_requests,
         "p_window_seconds": window_seconds,
     }
     try:
-        response = await get_rate_limit_http_client().post(
-            url,
-            json=payload,
-            headers=headers,
+        response = await supabase.rpc(
+            "check_rate_limit", payload, timeout=_PG_RATE_LIMIT_TIMEOUT_SECONDS
         )
         if response.status_code == 200:
             return response.json() is True
@@ -216,16 +136,13 @@ def register_rate_limit_middleware(
     logger: Logger,
 ) -> None:
     """Wire the API rate-limiter middleware onto the app."""
-    use_pg_rate_limit = bool(
-        settings.supabase_url and settings.supabase_service_role_key
-    )
+    use_pg_rate_limit = supabase.is_configured()
 
     async def _check_rate_limit(
         key: str, *, max_requests: int, window_seconds: int
     ) -> bool:
         if use_pg_rate_limit:
             return await _check_rate_limit_pg(
-                settings,
                 logger,
                 key,
                 max_requests=max_requests,

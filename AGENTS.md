@@ -14,8 +14,14 @@ AI 驱动的创业点子竞品调研产品：FastAPI 后端 + React/Vite 前端�
 
 - `src/ideago/`：后端包。`api/app.py` 是 FastAPI 入口，其余按 `auth/`、`billing/`、`llm/`、`pipeline/`、`sources/`、`models/`、`observability/` 分层。
 - `frontend/`：React + Vite，包管理固定 pnpm（`frontend/pnpm-lock.yaml`）。
-- `supabase/`：迁移与策略。`eval/`：评测。`docs/`：设计文档。
+- `supabase/`：迁移与策略。`eval/`：评测。
+- `docs/architecture/`：架构地图、决策记录（ADR）、治理任务池与进度。改动模块边界或规范时同步更新。
 - `skills/`、`.agents/`：agent 技能目录，不要随手删。
+
+## 架构规则
+
+- 所有 Supabase 访问只走 `ideago.http.supabase`（`rest`/`rpc`/`auth_admin`），不要自建 `httpx.AsyncClient`、拼 `/rest/v1` 或读 service-role key。`tests/test_architecture.py` 会拦截。
+- 新的架构约定写进 `docs/architecture/decisions.md`，并尽量配一条自动化检查。
 
 ## 命令
 

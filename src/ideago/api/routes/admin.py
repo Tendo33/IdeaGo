@@ -11,8 +11,7 @@ from ideago.api.errors import AppError, DependencyUnavailableError, ErrorCode
 from ideago.auth.dependencies import require_admin
 from ideago.auth.models import AuthUser
 from ideago.auth.supabase_admin import list_profiles, set_user_quota
-from ideago.config.settings import get_settings
-from ideago.http.clients import get_probe_client
+from ideago.http import supabase
 from ideago.observability.audit import log_audit_event
 from ideago.observability.log_config import get_logger
 from ideago.observability.metrics import metrics as app_metrics
@@ -21,6 +20,7 @@ logger = get_logger(__name__)
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 _ADMIN_STATS_CACHE_TTL_SECONDS = 30.0
+_ADMIN_STATS_TIMEOUT_SECONDS = 5.0
 _admin_stats_cache: tuple[float, AdminStatsResponse] | None = None
 
 
@@ -156,20 +156,13 @@ async def admin_set_quota(
 
 async def _fetch_admin_stats_summary() -> AdminStatsResponse:
     """Fetch aggregated admin stats from a single Supabase RPC."""
-    settings = get_settings()
-    if not settings.supabase_url or not settings.supabase_service_role_key:
+    if not supabase.is_configured():
         return _empty_admin_stats()
-    headers = {
-        "apikey": settings.supabase_service_role_key,
-        "Authorization": f"Bearer {settings.supabase_service_role_key}",
-        "Accept": "application/json",
-        "Content-Type": "application/json",
-    }
     try:
-        resp = await get_probe_client().post(
-            f"{settings.supabase_url}/rest/v1/rpc/get_admin_stats_summary",
-            headers=headers,
-            json={},
+        resp = await supabase.rpc(
+            "get_admin_stats_summary",
+            accept_json=True,
+            timeout=_ADMIN_STATS_TIMEOUT_SECONDS,
         )
         if resp.status_code != 200:
             # Do not log the upstream body: PostgREST errors leak schema details.

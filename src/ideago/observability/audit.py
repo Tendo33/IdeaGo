@@ -9,23 +9,13 @@ from __future__ import annotations
 
 from typing import Any
 
-import httpx
-
-from ideago.config.settings import get_settings
-from ideago.http.clients import get_probe_client
+from ideago.http import supabase
 from ideago.observability.log_config import get_logger
 
 logger = get_logger(__name__)
 
-
-def _get_client() -> httpx.AsyncClient:
-    """Audit writes share the fast-failing probe client."""
-    return get_probe_client()
-
-
-async def close_audit_client() -> None:
-    """Kept for backwards compatibility; shared clients close via close_all_clients."""
-    return None
+# Audit writes sit on user-facing request paths; fail fast and fall back to logs.
+_AUDIT_TIMEOUT_SECONDS = 5.0
 
 
 async def log_audit_event(
@@ -41,7 +31,6 @@ async def log_audit_event(
 
     Falls back to structured logging when Supabase is unavailable.
     """
-    settings = get_settings()
     log_payload = {
         "actor_id": actor_id,
         "action": action,
@@ -51,7 +40,7 @@ async def log_audit_event(
         "ip_address": ip_address,
     }
 
-    if not settings.supabase_url or not settings.supabase_service_role_key:
+    if not supabase.is_configured():
         logger.info("audit_event (log-only): {}", log_payload)
         return
 
@@ -64,21 +53,18 @@ async def log_audit_event(
         "ip_address": ip_address or "",
     }
     try:
-        resp = await _get_client().post(
-            f"{settings.supabase_url}/rest/v1/audit_log",
-            headers={
-                "apikey": settings.supabase_service_role_key,
-                "Authorization": f"Bearer {settings.supabase_service_role_key}",
-                "Content-Type": "application/json",
-                "Prefer": "return=minimal",
-            },
+        resp = await supabase.rest(
+            "POST",
+            "audit_log",
+            prefer="return=minimal",
+            timeout=_AUDIT_TIMEOUT_SECONDS,
             json=row,
         )
         if resp.status_code not in {200, 201}:
             logger.warning(
                 "Failed to insert audit log ({}): {}",
                 resp.status_code,
-                resp.text[:200],
+                supabase.safe_error_detail(resp),
             )
     except Exception:
         logger.opt(exception=True).warning("Audit log insert failed")

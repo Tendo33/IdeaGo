@@ -5,28 +5,14 @@
 
 from __future__ import annotations
 
-import httpx
-
 from ideago.api.errors import DependencyUnavailableError
 from ideago.cache.base import ReportIndex
 from ideago.config.settings import get_settings
+from ideago.http import supabase
 from ideago.models.research import ResearchReport
 from ideago.observability.log_config import get_logger
 
 logger = get_logger(__name__)
-
-
-def _escape_ilike_term(value: str) -> str:
-    """Escape PostgREST ilike wildcards so search terms stay literal."""
-    return (
-        value.replace("\\", r"\\")
-        .replace("%", r"\%")
-        .replace("_", r"\_")
-        .replace("*", r"\*")
-        .replace(",", r"\,")
-        .replace("(", r"\(")
-        .replace(")", r"\)")
-    )
 
 
 class SupabaseReportRepository:
@@ -34,36 +20,7 @@ class SupabaseReportRepository:
 
     def __init__(self, ttl_hours: int = 24) -> None:
         self._ttl_hours = ttl_hours
-        self._client: httpx.AsyncClient | None = None
         self._is_production = get_settings().environment == "production"
-
-    def _get_client(self) -> httpx.AsyncClient:
-        if self._client is None:
-            self._client = httpx.AsyncClient(
-                timeout=15.0,
-                limits=httpx.Limits(
-                    max_connections=100,
-                    max_keepalive_connections=30,
-                ),
-            )
-        return self._client
-
-    async def close(self) -> None:
-        if self._client is not None:
-            await self._client.aclose()
-            self._client = None
-
-    def _headers(self) -> dict[str, str]:
-        settings = get_settings()
-        return {
-            "apikey": settings.supabase_service_role_key,
-            "Authorization": f"Bearer {settings.supabase_service_role_key}",
-            "Content-Type": "application/json",
-            "Prefer": "return=representation",
-        }
-
-    def _url(self, path: str) -> str:
-        return f"{get_settings().supabase_url}/rest/v1/{path}"
 
     # ── Tenant enforcement ─────────────────────────────────────
 
@@ -80,7 +37,6 @@ class SupabaseReportRepository:
     async def get(self, cache_key: str, *, user_id: str = "") -> ResearchReport | None:
         if not user_id:
             self._warn_missing_user_id("get")
-        client = self._get_client()
         params: dict[str, str] = {
             "cache_key": f"eq.{cache_key}",
             "select": "report_data",
@@ -89,9 +45,10 @@ class SupabaseReportRepository:
         }
         if user_id:
             params["user_id"] = f"eq.{user_id}"
-        resp = await client.get(
-            self._url("reports"),
-            headers={**self._headers(), "Accept": "application/json"},
+        resp = await supabase.rest(
+            "GET",
+            "reports",
+            accept_json=True,
             params=params,
         )
         if resp.status_code != 200:
@@ -113,7 +70,6 @@ class SupabaseReportRepository:
     ) -> ResearchReport | None:
         if not user_id:
             self._warn_missing_user_id("get_by_id")
-        client = self._get_client()
         params: dict[str, str] = {
             "id": f"eq.{report_id}",
             "select": "report_data",
@@ -121,9 +77,10 @@ class SupabaseReportRepository:
         }
         if user_id:
             params["user_id"] = f"eq.{user_id}"
-        resp = await client.get(
-            self._url("reports"),
-            headers={**self._headers(), "Accept": "application/json"},
+        resp = await supabase.rest(
+            "GET",
+            "reports",
+            accept_json=True,
             params=params,
         )
         if resp.status_code != 200:
@@ -142,7 +99,6 @@ class SupabaseReportRepository:
     async def put(self, report: ResearchReport, *, user_id: str = "") -> None:
         if not user_id:
             self._warn_missing_user_id("put")
-        client = self._get_client()
         body: dict[str, object] = {
             "id": report.id,
             "query": report.query,
@@ -160,12 +116,10 @@ class SupabaseReportRepository:
             body["expires_at"] = (
                 datetime.now(timezone.utc) + timedelta(hours=self._ttl_hours)
             ).isoformat()
-        resp = await client.post(
-            self._url("reports"),
-            headers={
-                **self._headers(),
-                "Prefer": "resolution=merge-duplicates,return=minimal",
-            },
+        resp = await supabase.rest(
+            "POST",
+            "reports",
+            prefer="resolution=merge-duplicates,return=minimal",
             json=body,
         )
         if resp.status_code not in (200, 201):
@@ -180,13 +134,13 @@ class SupabaseReportRepository:
     async def delete(self, report_id: str, *, user_id: str = "") -> bool:
         if not user_id:
             self._warn_missing_user_id("delete")
-        client = self._get_client()
         params: dict[str, str] = {"id": f"eq.{report_id}"}
         if user_id:
             params["user_id"] = f"eq.{user_id}"
-        resp = await client.delete(
-            self._url("reports"),
-            headers=self._headers(),
+        resp = await supabase.rest(
+            "DELETE",
+            "reports",
+            prefer="return=representation",
             params=params,
         )
         if resp.status_code not in (200, 204):
@@ -194,14 +148,16 @@ class SupabaseReportRepository:
         cleanup_params: dict[str, str] = {"report_id": f"eq.{report_id}"}
         if user_id:
             cleanup_params["user_id"] = f"eq.{user_id}"
-        await client.delete(
-            self._url("report_status"),
-            headers=self._headers(),
+        await supabase.rest(
+            "DELETE",
+            "report_status",
+            prefer="return=representation",
             params=cleanup_params,
         )
-        await client.delete(
-            self._url("processing_reports"),
-            headers=self._headers(),
+        await supabase.rest(
+            "DELETE",
+            "processing_reports",
+            prefer="return=representation",
             params=cleanup_params,
         )
         if resp.status_code == 200:
@@ -217,7 +173,6 @@ class SupabaseReportRepository:
         user_id: str = "",
         q: str = "",
     ) -> tuple[list[ReportIndex], bool, int]:
-        client = self._get_client()
         requested_limit = limit
         params: dict[str, str] = {
             "select": "id,query,cache_key,created_at,competitor_count,user_id",
@@ -225,7 +180,7 @@ class SupabaseReportRepository:
         }
         if user_id:
             params["user_id"] = f"eq.{user_id}"
-        normalized_q = _escape_ilike_term(q.strip())
+        normalized_q = supabase.escape_ilike(q.strip())
         if normalized_q:
             params["query"] = f"ilike.*{normalized_q}*"
         if limit is not None:
@@ -233,13 +188,11 @@ class SupabaseReportRepository:
         if offset > 0:
             params["offset"] = str(offset)
 
-        resp = await client.get(
-            self._url("reports"),
-            headers={
-                **self._headers(),
-                "Accept": "application/json",
-                "Prefer": "count=exact",
-            },
+        resp = await supabase.rest(
+            "GET",
+            "reports",
+            accept_json=True,
+            prefer="count=exact",
             params=params,
         )
         if resp.status_code not in (200, 206):
@@ -279,10 +232,10 @@ class SupabaseReportRepository:
     # ── User ownership ───────────────────────────────────────────
 
     async def update_report_user_id(self, report_id: str, user_id: str) -> None:
-        client = self._get_client()
-        resp = await client.patch(
-            self._url("reports"),
-            headers={**self._headers(), "Prefer": "return=minimal"},
+        resp = await supabase.rest(
+            "PATCH",
+            "reports",
+            prefer="return=minimal",
             params={"id": f"eq.{report_id}"},
             json={"user_id": user_id, "expires_at": None},
         )
@@ -290,10 +243,10 @@ class SupabaseReportRepository:
             logger.warning("update_report_user_id failed: {}", resp.status_code)
 
     async def get_report_user_id(self, report_id: str) -> str:
-        client = self._get_client()
-        resp = await client.get(
-            self._url("reports"),
-            headers={**self._headers(), "Accept": "application/json"},
+        resp = await supabase.rest(
+            "GET",
+            "reports",
+            accept_json=True,
             params={
                 "id": f"eq.{report_id}",
                 "select": "user_id",
@@ -321,7 +274,6 @@ class SupabaseReportRepository:
         message: str | None = None,
         user_id: str = "",
     ) -> None:
-        client = self._get_client()
         body: dict[str, str | None] = {
             "report_id": report_id,
             "status": status,
@@ -331,12 +283,10 @@ class SupabaseReportRepository:
         }
         if user_id:
             body["user_id"] = user_id
-        resp = await client.post(
-            self._url("report_status"),
-            headers={
-                **self._headers(),
-                "Prefer": "resolution=merge-duplicates,return=minimal",
-            },
+        resp = await supabase.rest(
+            "POST",
+            "report_status",
+            prefer="resolution=merge-duplicates,return=minimal",
             json=body,
         )
         if resp.status_code not in (200, 201):
@@ -347,10 +297,10 @@ class SupabaseReportRepository:
             )
 
     async def get_status(self, report_id: str) -> dict | None:
-        client = self._get_client()
-        resp = await client.get(
-            self._url("report_status"),
-            headers={**self._headers(), "Accept": "application/json"},
+        resp = await supabase.rest(
+            "GET",
+            "report_status",
+            accept_json=True,
             params={
                 "report_id": f"eq.{report_id}",
                 "select": "report_id,status,query,error_code,message,updated_at,user_id",
@@ -367,10 +317,10 @@ class SupabaseReportRepository:
         return rows[0]
 
     async def remove_status(self, report_id: str) -> None:
-        client = self._get_client()
-        await client.delete(
-            self._url("report_status"),
-            headers=self._headers(),
+        await supabase.rest(
+            "DELETE",
+            "report_status",
+            prefer="return=representation",
             params={"report_id": f"eq.{report_id}"},
         )
 
@@ -378,12 +328,8 @@ class SupabaseReportRepository:
 
     async def cleanup_expired(self) -> int:
         """Call the DB function to clean up expired reports."""
-        client = self._get_client()
-        settings = get_settings()
-        resp = await client.post(
-            f"{settings.supabase_url}/rest/v1/rpc/cleanup_expired_reports",
-            headers=self._headers(),
-            json={"p_ttl_hours": self._ttl_hours},
+        resp = await supabase.rpc(
+            "cleanup_expired_reports", {"p_ttl_hours": self._ttl_hours}
         )
         if resp.status_code != 200:
             logger.warning("cleanup_expired failed: {}", resp.status_code)
