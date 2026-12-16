@@ -49,7 +49,7 @@ _entries: dict[str, tuple[float, str, SessionState]] = {}
 
 
 def _ttl_seconds() -> float:
-    return float(getattr(get_settings(), "auth_session_cache_ttl_seconds", 0) or 0)
+    return float(get_settings().auth_session_cache_ttl_seconds)
 
 
 def get(session_id: str) -> SessionState | None:

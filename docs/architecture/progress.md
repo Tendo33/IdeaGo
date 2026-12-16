@@ -474,3 +474,15 @@ intended: App Store, GitHub and Hacker News now raise `SourceSearchError`
 for bad JSON (handled the same as before by `QuerySource`); the Product Hunt
 message is the shared "Invalid JSON response"; ArrowDown from the menu
 container now lands on the first item.
+
+## Batch 29 — Deferred internal duplicates
+
+- `useReportStatusResolution` loaded the report in two copies (first load
+  in an effect, manual refresh in a callback) that differed only in the
+  reveal animation, abort signal and processing callback; both now call one
+  `loadReport`. The result type no longer redeclares `retryQuery`.
+- `auth/supabase_admin.py` and `auth/session_cache.py` read
+  `daily_analysis_limit` and `auth_session_cache_ttl_seconds` through
+  `getattr` with a second default; the defaults live only in `Settings`.
+- Result: backend 778 passed, mypy clean; frontend lint/typecheck green,
+  258 tests passed.

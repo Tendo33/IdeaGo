@@ -192,7 +192,6 @@ function useRevealReport(dispatch: Dispatch<ResolutionAction>) {
 }
 
 export interface ReportStatusResolutionResult extends ResolutionState {
-  retryQuery: string | null
   setSystemError: (message: string) => void
   checkCurrentStatus: () => void
   refreshCurrentReport: (options?: { onProcessing?: () => void }) => void
@@ -356,31 +355,39 @@ export function useReportStatusResolution(id: string | undefined): ReportStatusR
     dispatch({ type: 'set_system_error', message })
   }, [clearRevealTimer])
 
+  // First load (revealed with animation) and manual refresh share one path.
+  const loadReport = useCallback(
+    (
+      reportId: string,
+      { signal, reveal, onProcessing }: { signal?: AbortSignal; reveal: boolean; onProcessing?: () => void },
+    ) =>
+      getReportWithStatus(reportId, { signal })
+        .then(async result => {
+          if (result.status === 'ready') {
+            setReadyReportState(result.report, reveal)
+            return
+          }
+
+          if (result.status === 'missing') {
+            await resolveMissingReportStatus(reportId, signal)
+            return
+          }
+
+          dispatch({ type: 'set_processing' })
+          onProcessing?.()
+        })
+        .catch(error => {
+          if (isRequestAbortError(error)) return
+          setSystemError(error instanceof Error ? error.message : t('report.error.unavailableStatus'))
+        }),
+    [resolveMissingReportStatus, setReadyReportState, setSystemError, t],
+  )
+
   const refreshCurrentReport = useCallback((options?: { onProcessing?: () => void }) => {
     if (!id) return
-
     dispatch({ type: 'clear_errors' })
-
-    getReportWithStatus(id)
-      .then(async result => {
-        if (result.status === 'ready') {
-          setReadyReportState(result.report, false)
-          return
-        }
-
-        if (result.status === 'missing') {
-          await resolveMissingReportStatus(id)
-          return
-        }
-
-        dispatch({ type: 'set_processing' })
-        options?.onProcessing?.()
-      })
-      .catch(error => {
-        if (isRequestAbortError(error)) return
-        setSystemError(error instanceof Error ? error.message : t('report.error.unavailableStatus'))
-      })
-  }, [id, resolveMissingReportStatus, setReadyReportState, setSystemError, t])
+    void loadReport(id, { reveal: false, onProcessing: options?.onProcessing })
+  }, [id, loadReport])
 
   const checkCurrentStatus = useCallback(() => {
     refreshCurrentReport()
@@ -389,25 +396,9 @@ export function useReportStatusResolution(id: string | undefined): ReportStatusR
   useEffect(() => {
     if (!id) return
     const controller = new AbortController()
-    getReportWithStatus(id, { signal: controller.signal })
-      .then(result => {
-        if (result.status === 'ready') {
-          setReadyReportState(result.report, true)
-          return
-        }
-
-        if (result.status === 'missing') {
-          return resolveMissingReportStatus(id, controller.signal)
-        }
-
-        dispatch({ type: 'set_processing' })
-      })
-      .catch(error => {
-        if (isRequestAbortError(error)) return
-        setSystemError(error instanceof Error ? error.message : t('report.error.unavailableStatus'))
-      })
+    void loadReport(id, { signal: controller.signal, reveal: true })
     return () => controller.abort()
-  }, [id, resolveMissingReportStatus, setReadyReportState, setSystemError, t])
+  }, [id, loadReport])
 
   const reconcileAfterStreamComplete = useCallback(async (signal?: AbortSignal) => {
     if (!id) return
@@ -448,7 +439,6 @@ export function useReportStatusResolution(id: string | undefined): ReportStatusR
 
   return {
     ...state,
-    retryQuery: state.retryQuery,
     setSystemError,
     checkCurrentStatus,
     refreshCurrentReport,

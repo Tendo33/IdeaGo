@@ -30,7 +30,7 @@ def _daily_analysis_limit() -> int:
     without a deploy. Must stay in step with public.get_plan_limit() in the
     database, which is the authority for the RPC path.
     """
-    return int(getattr(get_settings(), "daily_analysis_limit", 5))
+    return get_settings().daily_analysis_limit
 
 
 class BillingProfileLookupError(RuntimeError):
