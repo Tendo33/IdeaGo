@@ -35,7 +35,7 @@ const getQuotaInfoMock = vi.fn()
 
 vi.mock('@/lib/auth/useAuth', () => ({
   useAuth: () => ({
-    session: authState.user ? { user: authState.user, access_token: 'tok' } : null,
+    session: authState.user ? { user: authState.user, provider: 'supabase' } : null,
     user: authState.user,
     loading: authState.loading,
     role: 'user',

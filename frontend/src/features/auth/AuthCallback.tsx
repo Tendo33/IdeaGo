@@ -2,9 +2,9 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { supabase } from '@/lib/supabase/client'
-import { getMe } from '@/lib/api/client'
 import { buildLoginRedirectTarget, normalizeAuthReturnTo } from '@/lib/auth/redirect'
 import { useAuth } from '@/lib/auth/useAuth'
+import { recoverCookieSession } from '@/lib/auth/sessionBootstrap'
 import { ArrowLeft, AlertTriangle, KeyRound, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { buttonVariants } from '@/components/ui/buttonVariants'
@@ -59,19 +59,12 @@ export function AuthCallback() {
     let cancelled = false
     setCallbackMode('linuxdo')
 
-    getMe({ allowUnauthorized: true })
-      .then(async user => {
+    recoverCookieSession()
+      .then(async cookieSession => {
         if (cancelled) return
         await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
         if (cancelled) return
-        applyCustomSession({
-          access_token: '',
-          provider: 'linuxdo',
-          user: {
-            id: user.id,
-            email: user.email ?? '',
-          },
-        })
+        applyCustomSession(cookieSession)
         navigate(returnTo, { replace: true })
       })
       .catch((error: unknown) => {

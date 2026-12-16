@@ -7,7 +7,6 @@ export interface AuthSessionUser {
 }
 
 export interface AuthSession {
-  access_token: string
   provider: string
   user: AuthSessionUser
 }

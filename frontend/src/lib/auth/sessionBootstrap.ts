@@ -4,7 +4,6 @@ import { getMe, getMyProfile } from '@/lib/api/client'
 
 export function toSupabaseSession(session: SupabaseSession): AuthSession {
   return {
-    access_token: session.access_token,
     provider: 'supabase',
     user: {
       id: session.user.id,
@@ -29,10 +28,10 @@ export async function bootstrapSupabaseSession(
   return null
 }
 
-export async function recoverCookieSession(): Promise<AuthSession | null> {
+/** Restore a backend cookie session (LinuxDo sign-in); rejects when there is none. */
+export async function recoverCookieSession(): Promise<AuthSession> {
   const me = await getMe({ allowUnauthorized: true })
   return {
-    access_token: '',
     provider: 'linuxdo',
     user: { id: me.id, email: me.email ?? '' },
   }

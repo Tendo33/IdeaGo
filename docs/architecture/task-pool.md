@@ -7,12 +7,6 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T04b Auth session state has two owners
-`AuthContext.session.access_token` is written but never read; `lib/auth/token.ts`
-is the real owner and is updated after refresh while the context copy goes
-stale. `AuthCallback.tsx:61-75` re-implements `sessionBootstrap.recoverCookieSession`.
-End state: drop `access_token` from `AuthSession`; reuse `recoverCookieSession`.
-
 ### T05 Source adapters: one base, honest protocol
 Six byte-identical copies of `_resolve_query`, `_extract_query_*`,
 `set_runtime_max_concurrent_queries`, `consume_last_search_diagnostics`;

@@ -655,7 +655,6 @@ describe('LoginPage registration locale metadata', () => {
     })
 
     expect(applyCustomSessionMock).toHaveBeenCalledWith({
-      access_token: '',
       provider: 'linuxdo',
       user: {
         id: 'user-123',

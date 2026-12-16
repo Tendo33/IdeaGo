@@ -12,7 +12,7 @@ const authState = vi.hoisted(() => ({
 
 vi.mock('../useAuth', () => ({
   useAuth: () => ({
-    session: authState.user ? { user: authState.user, access_token: 'tok' } : null,
+    session: authState.user ? { user: authState.user, provider: 'supabase' } : null,
     user: authState.user,
     role: authState.role,
     loading: authState.loading,

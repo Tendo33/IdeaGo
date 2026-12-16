@@ -98,3 +98,12 @@ risks were fixed:
 - `main.tsx` comment corrected; SSE auth tests unstub `fetch`.
 - Result: backend 747 passed, coverage 84.3%; frontend lint/typecheck/build
   green, 255 tests passed.
+
+## Batch 7 — One owner for the access token (T04b)
+
+- `AuthSession.access_token` was written but never read and went stale after
+  every refresh; `lib/auth/token.ts` is the only owner now and the field is
+  gone from the type (the compiler is the guard).
+- `AuthCallback` reuses `sessionBootstrap.recoverCookieSession` instead of a
+  hand-built copy; `recoverCookieSession` no longer claims to return `null`.
+- Result: frontend lint/typecheck green, 255 tests passed.

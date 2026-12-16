@@ -30,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const applyCustomSession = useCallback((nextSession: AuthSession) => {
     setSession(nextSession)
-    setAccessToken(nextSession.access_token || null)
+    setAccessToken(null)
     setRole('')
     setRoleLoading(true)
     setRoleError(null)
