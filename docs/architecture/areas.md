@@ -21,13 +21,14 @@ guard that keeps it that way, and what is still open. Paths are relative to
 
 - **Owner:** report and research models in `models/research.py`; pipeline
   stages in `pipeline/` (intent → query planning → sources → extraction →
-  aggregation → assembly); quota enforcement in the database
-  (`get_plan_limit`, quota RPCs) behind `auth/supabase_admin.py`.
+  aggregation → assembly); the daily quota in the database
+  (`get_plan_limit`, per-user `plan_limit_override`, quota RPCs) behind
+  `auth/supabase_admin.py`, whose `DEFAULT_DAILY_LIMIT` mirror is pinned to the
+  SQL by `tests/test_quota_default.py`.
 - **Guards:** layer ranks (`test_packages_only_import_lower_layers`);
   contract tests on the report shape (`research.contract.test.ts`).
 - **Open:** D02 (two query-family vocabularies, including two `_slugify`
-  helpers), D08 (phantom `Platform.GOOGLE_TRENDS`), D09 (the default daily
-  quota lives in both SQL and settings).
+  helpers), D08 (phantom `Platform.GOOGLE_TRENDS`).
 
 ## 3. API and data contracts
 

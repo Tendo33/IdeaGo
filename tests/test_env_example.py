@@ -56,7 +56,6 @@ def test_example_environment_value_is_accepted() -> None:
         "TURNSTILE_SITE_KEY",
         "OPENAI_API_KEY",
         "FORWARDED_ALLOW_IPS",
-        "DAILY_ANALYSIS_LIMIT",
         "AUTH_SESSION_CACHE_TTL_SECONDS",
     ],
 )

@@ -12,7 +12,6 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ideago.auth import session_cache
-from ideago.config.settings import get_settings
 from ideago.http import supabase
 from ideago.http.errors import DependencyUnavailableError
 from ideago.observability.error_catalog import log_error_event
@@ -24,14 +23,10 @@ logger = get_logger(__name__)
 _DAILY_PLAN_NAME = "daily"
 
 
-def _daily_analysis_limit() -> int:
-    """Default daily quota.
-
-    Read from settings rather than hard-coded so the free tier can be changed
-    without a deploy. Must stay in step with public.get_plan_limit() in the
-    database, which is the authority for the RPC path.
-    """
-    return get_settings().daily_analysis_limit
+# The database decides the daily quota: public.get_plan_limit() (migration 002)
+# for everyone, profiles.plan_limit_override per user. This mirror only serves
+# displays and Supabase-less dev; tests/test_quota_default.py keeps it equal.
+DEFAULT_DAILY_LIMIT = 5
 
 
 class BillingProfileLookupError(RuntimeError):
@@ -45,7 +40,7 @@ class BillingProfileLookupError(RuntimeError):
 def _effective_plan_limit(override: object) -> int:
     """A per-user override when it is a valid count, else the default."""
     limit = non_negative_int(override)
-    return _daily_analysis_limit() if limit is None else limit
+    return DEFAULT_DAILY_LIMIT if limit is None else limit
 
 
 @dataclass
@@ -96,7 +91,7 @@ async def check_and_increment_quota(user_id: str) -> QuotaResult:
         return QuotaResult(
             allowed=True,
             usage_count=0,
-            plan_limit=_daily_analysis_limit(),
+            plan_limit=DEFAULT_DAILY_LIMIT,
             plan=_DAILY_PLAN_NAME,
         )
 
@@ -155,7 +150,7 @@ async def get_quota_info(user_id: str) -> dict:
     if not supabase.is_configured():
         return {
             "usage_count": 0,
-            "plan_limit": _daily_analysis_limit(),
+            "plan_limit": DEFAULT_DAILY_LIMIT,
             "plan": _DAILY_PLAN_NAME,
             "reset_at": "",
         }

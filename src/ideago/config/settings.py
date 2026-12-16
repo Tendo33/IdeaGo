@@ -618,16 +618,6 @@ class Settings(BaseSettings):
     )
 
     # --- Quota / 配额 ---
-    daily_analysis_limit: int = Field(
-        default=5,
-        ge=0,
-        le=10000,
-        description=(
-            "Default analyses per user per day when no per-user override "
-            "exists. Must match public.get_plan_limit() in the database. "
-            "/ 每用户每日默认分析次数"
-        ),
-    )
     quota_warning_threshold: float = Field(
         default=0.8,
         ge=0.0,

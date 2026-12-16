@@ -739,3 +739,18 @@ real data is unaffected, and the frontend helpers are equivalent for every
 status value. Accepted difference: framer-motion's `useReducedMotion` is read
 at mount, so toggling the OS setting applies after the component remounts
 (it used to be read at click time).
+
+## Batch 44 — One source for the default daily quota (D09, decided)
+
+Decision (user): the database is the authority.
+
+- `public.get_plan_limit()` enforces the default; `DAILY_ANALYSIS_LIMIT` only
+  changed what displays and dev mode showed, so changing it made the UI
+  disagree with enforcement. The setting is gone (Settings ignores unknown
+  env vars, so deployments that still set it keep starting).
+- `auth/supabase_admin.DEFAULT_DAILY_LIMIT` mirrors the SQL for displays and
+  Supabase-less dev; `tests/test_quota_default.py` parses the newest
+  `get_plan_limit` migration and fails if the two differ (checked by changing
+  the constant).
+- `.env.example` explains where the limit lives instead of offering a knob.
+- Result: backend 787 passed, mypy clean.
