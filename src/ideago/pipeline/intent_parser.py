@@ -5,15 +5,14 @@
 
 from __future__ import annotations
 
-import asyncio
 import re
-from typing import Any
 
 from ideago.llm.chat_model import ChatModelClient
 from ideago.llm.prompt_loader import load_prompt
 from ideago.models.research import Intent
 from ideago.observability.log_config import get_logger
 from ideago.pipeline.exceptions import IntentParsingError
+from ideago.pipeline.llm_metrics import TaskLLMMetrics
 
 logger = get_logger(__name__)
 _VALID_SEARCH_GOALS = {
@@ -117,12 +116,12 @@ _ENTITY_CONTEXT_WORDS = {
 }
 
 
-class IntentParser:
+class IntentParser(TaskLLMMetrics):
     """Parses a user's natural language query into a structured Intent."""
 
     def __init__(self, llm: ChatModelClient) -> None:
         self._llm = llm
-        self._llm_metrics_by_task: dict[int, dict[str, Any]] = {}
+        super().__init__()
 
     async def parse(self, query: str) -> Intent:
         """Parse user query into Intent with per-platform search queries.
@@ -149,18 +148,6 @@ class IntentParser:
             raise
         except Exception as exc:
             raise IntentParsingError(f"Failed to parse intent: {exc}") from exc
-
-    def pop_llm_metrics_for_current_task(self) -> dict[str, Any]:
-        task = asyncio.current_task()
-        if task is None:
-            return {}
-        return self._llm_metrics_by_task.pop(id(task), {})
-
-    def _store_metrics_for_current_task(self, metrics: dict[str, Any]) -> None:
-        task = asyncio.current_task()
-        if task is None:
-            return
-        self._llm_metrics_by_task[id(task)] = metrics
 
 
 def _normalize_intent(intent: Intent, *, query: str) -> Intent:

@@ -7,12 +7,6 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T06 Pipeline helper duplicates
-`_localized_text` x5, `_dedupe_evidence_items` x2, `_clean_keywords` x2,
-`_dedupe_preserve_order`/`_dedupe_terms`, per-task LLM-metrics plumbing x4.
-End state: one `pipeline/_text.py` (or similar) plus one metrics recorder.
-Note: `_slugify` has two **different** behaviours; keep both semantics explicit.
-
 ### T09 Frontend API client: one request helper
 18 endpoints repeat `fetchWithTimeout + buildErrorMessage`; 16 lose the error
 `code`. `client.ts` is a forwarding barrel with unused exports. Pagination

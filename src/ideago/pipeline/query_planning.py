@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections import OrderedDict
 from typing import Any
@@ -18,6 +17,8 @@ from ideago.models.research import (
     QueryRewrite,
 )
 from ideago.observability.log_config import get_logger
+from ideago.pipeline.llm_metrics import TaskLLMMetrics
+from ideago.pipeline.text import clean_keywords
 
 logger = get_logger(__name__)
 _MAX_REWRITES_PER_GROUP = 4
@@ -38,12 +39,12 @@ _QUERY_FAMILY_ALIASES = {
 }
 
 
-class QueryPlanner:
+class QueryPlanner(TaskLLMMetrics):
     """LLM-first query planner with deterministic fallback."""
 
     def __init__(self, llm: ChatModelClient) -> None:
         self._llm = llm
-        self._llm_metrics_by_task: dict[int, dict[str, Any]] = {}
+        super().__init__()
 
     async def plan(self, intent: Intent) -> QueryPlan:
         """Generate a typed query plan, falling back to deterministic rules."""
@@ -76,25 +77,13 @@ class QueryPlanner:
                 )
         return fallback_plan
 
-    def pop_llm_metrics_for_current_task(self) -> dict[str, Any]:
-        task = asyncio.current_task()
-        if task is None:
-            return {}
-        return self._llm_metrics_by_task.pop(id(task), {})
-
-    def _store_metrics_for_current_task(self, metrics: dict[str, Any]) -> None:
-        task = asyncio.current_task()
-        if task is None:
-            return
-        self._llm_metrics_by_task[id(task)] = metrics
-
 
 def build_query_plan(intent: Intent) -> QueryPlan:
     """Create a typed query plan from intent anchors, comparisons, and keywords."""
     explicit_anchor_terms = _dedupe_preserve_order(intent.exact_entities)
     anchor_terms = explicit_anchor_terms or _fallback_anchors(intent)
     comparison_anchors = _dedupe_preserve_order(intent.comparison_anchors)
-    keywords = _clean_keywords(intent.keywords_en)
+    keywords = clean_keywords(intent.keywords_en)
     generic_base_terms = _build_generic_base_terms(
         anchor_terms=explicit_anchor_terms,
         keywords=keywords,
@@ -193,7 +182,7 @@ def adapt_query_plan_for_platform(
 ) -> dict[str, list[str]]:
     """Translate planning groups into legacy platform query families."""
     families: OrderedDict[str, list[str]] = OrderedDict()
-    keywords = _clean_keywords(intent.keywords_en)
+    keywords = clean_keywords(intent.keywords_en)
 
     for group in plan.query_groups:
         for rewrite in group.rewritten_queries:
@@ -563,18 +552,6 @@ def _dedupe_preserve_order(values: list[str]) -> list[str]:
         if lowered in seen:
             continue
         seen.add(lowered)
-        result.append(normalized)
-    return result
-
-
-def _clean_keywords(keywords: list[str]) -> list[str]:
-    seen: set[str] = set()
-    result: list[str] = []
-    for keyword in keywords:
-        normalized = keyword.strip().lower()
-        if not normalized or normalized in seen:
-            continue
-        seen.add(normalized)
         result.append(normalized)
     return result
 

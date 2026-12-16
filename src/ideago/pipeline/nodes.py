@@ -70,14 +70,6 @@ _DEGRADE_CONSECUTIVE_FAILURES = 2
 _RECOVERY_SUCCESS_STREAK = 3
 
 
-def _is_zh(output_language: str) -> bool:
-    return output_language == "zh"
-
-
-def _localized_text(output_language: str, zh: str, en: str) -> str:
-    return zh if _is_zh(output_language) else en
-
-
 async def _emit(
     callback: ProgressCallback | None,
     event_type: EventType,

@@ -15,6 +15,7 @@ from ideago.models.research import Intent, Platform, QueryPlan
 from ideago.pipeline.query_planning import (
     adapt_query_plan_for_platform,
 )
+from ideago.pipeline.text import clean_keywords
 from ideago.sources.query import DEFAULT_LAUNCH_TOPICS
 
 _MAX_QUERIES_PER_PLATFORM = 5
@@ -100,7 +101,7 @@ def build_query_families(
     query_plan: QueryPlan | None = None,
 ) -> dict[str, list[QueryString]]:
     """Build deterministic query groups keyed by research intent family."""
-    keywords = _clean_keywords(intent.keywords_en)
+    keywords = clean_keywords(intent.keywords_en)
     if not keywords:
         return {}
 
@@ -343,18 +344,6 @@ def _build_reddit_families(
 def _build_generic(keywords: list[str]) -> list[str]:
     joined = " ".join(keywords[:_MAX_JOINED_KEYWORDS])
     return [joined] if joined else []
-
-
-def _clean_keywords(keywords: list[str]) -> list[str]:
-    """Normalize and deduplicate keywords."""
-    seen: set[str] = set()
-    result: list[str] = []
-    for kw in keywords:
-        normalized = kw.strip().lower()
-        if normalized and normalized not in seen:
-            seen.add(normalized)
-            result.append(normalized)
-    return result
 
 
 def _slugify(text: str) -> str:

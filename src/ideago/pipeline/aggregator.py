@@ -6,11 +6,9 @@ market analysis, recommendation, and differentiation only.
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Any
 
 from ideago.llm.chat_model import ChatModelClient
 from ideago.llm.prompt_loader import load_prompt
@@ -25,6 +23,7 @@ from ideago.models.research import (
 )
 from ideago.observability.log_config import emit_observability_event, get_logger
 from ideago.pipeline.exceptions import AggregationError
+from ideago.pipeline.llm_metrics import TaskLLMMetrics
 
 logger = get_logger(__name__)
 
@@ -79,12 +78,12 @@ class AggregationResult:
     uncertainty_notes: list[str] = field(default_factory=list)
 
 
-class Aggregator:
+class Aggregator(TaskLLMMetrics):
     """Market analysis using LLM on already-deduplicated competitors."""
 
     def __init__(self, llm: ChatModelClient) -> None:
         self._llm = llm
-        self._llm_metrics_by_task: dict[int, dict[str, Any]] = {}
+        super().__init__()
 
     async def analyze(
         self,
@@ -229,18 +228,6 @@ class Aggregator:
             raise
         except Exception as exc:
             raise AggregationError(f"Failed to analyze: {exc}") from exc
-
-    def pop_llm_metrics_for_current_task(self) -> dict[str, Any]:
-        task = asyncio.current_task()
-        if task is None:
-            return {}
-        return self._llm_metrics_by_task.pop(id(task), {})
-
-    def _store_metrics_for_current_task(self, metrics: dict[str, Any]) -> None:
-        task = asyncio.current_task()
-        if task is None:
-            return
-        self._llm_metrics_by_task[id(task)] = metrics
 
     def build_failure_result(
         self,

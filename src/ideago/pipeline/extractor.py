@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
@@ -27,12 +26,10 @@ from ideago.models.research import (
 )
 from ideago.observability.log_config import get_logger
 from ideago.pipeline.exceptions import ExtractionError
+from ideago.pipeline.llm_metrics import TaskLLMMetrics
+from ideago.pipeline.text import localized_text
 
 logger = get_logger(__name__)
-
-
-def _localized_text(output_language: str, zh: str, en: str) -> str:
-    return zh if output_language == "zh" else en
 
 
 class ExtractionOutput(BaseModel):
@@ -45,12 +42,12 @@ class ExtractionOutput(BaseModel):
     evidence_items: list[EvidenceItem] = Field(default_factory=list)
 
 
-class Extractor:
+class Extractor(TaskLLMMetrics):
     """Extracts structured Competitor objects from raw search results using LLM."""
 
     def __init__(self, llm: ChatModelClient) -> None:
         self._llm = llm
-        self._llm_metrics_by_task: dict[int, dict[str, Any]] = {}
+        super().__init__()
 
     async def extract_structured(
         self,
@@ -117,18 +114,6 @@ class Extractor:
             raise
         except Exception as exc:
             raise ExtractionError(f"Failed to extract competitors: {exc}") from exc
-
-    def pop_llm_metrics_for_current_task(self) -> dict[str, Any]:
-        task = asyncio.current_task()
-        if task is None:
-            return {}
-        return self._llm_metrics_by_task.pop(id(task), {})
-
-    def _store_metrics_for_current_task(self, metrics: dict[str, Any]) -> None:
-        task = asyncio.current_task()
-        if task is None:
-            return
-        self._llm_metrics_by_task[id(task)] = metrics
 
     def _parse_structured_output(
         self,
@@ -459,7 +444,7 @@ def _build_fallback_strengths(
     if features:
         lead_features = ", ".join(features[:2])
         fallback.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 f"覆盖的能力点较明确，重点包括 {lead_features}。",
                 f"Feature coverage is explicit, especially around {lead_features}.",
@@ -467,7 +452,7 @@ def _build_fallback_strengths(
         )
     if competitor.pricing:
         fallback.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 "定价信息公开，便于采购方快速判断预算匹配度。",
                 "Pricing is explicitly stated, which helps buyers evaluate fit quickly.",
@@ -475,7 +460,7 @@ def _build_fallback_strengths(
         )
     if not fallback and competitor.one_liner.strip():
         fallback.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 "定位描述相对清晰，能快速看出产品主要解决的问题。",
                 "The positioning is clear enough to understand the primary use case quickly.",
@@ -493,7 +478,7 @@ def _build_fallback_weaknesses(
     fallback: list[str] = []
     if len(competitor.source_platforms) <= 1:
         fallback.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 "当前证据主要来自单一来源，集成深度、部署复杂度等细节仍不够明确。",
                 "Current evidence comes from a single source, so integration depth and deployment complexity remain unclear.",
@@ -501,7 +486,7 @@ def _build_fallback_weaknesses(
         )
     if not competitor.pricing:
         fallback.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 "现有材料没有给出明确价格，采购门槛与商业模式仍需进一步核实。",
                 "Pricing is not explicit in the available evidence, so buying friction and business model still need verification.",
@@ -509,7 +494,7 @@ def _build_fallback_weaknesses(
         )
     elif len(features) < 2:
         fallback.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 "公开信息对功能边界描述有限，暂时难以判断能力覆盖是否完整。",
                 "Public information only describes a narrow slice of functionality, making overall coverage harder to assess.",
@@ -517,7 +502,7 @@ def _build_fallback_weaknesses(
         )
     if not fallback:
         fallback.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 "现有公开材料更偏概览描述，真实落地效果仍需要更多一手验证。",
                 "Available material is still high-level, so real-world execution quality needs more first-hand validation.",

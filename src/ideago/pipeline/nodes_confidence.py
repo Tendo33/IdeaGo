@@ -14,6 +14,7 @@ from ideago.models.research import (
     SourceResult,
     SourceStatus,
 )
+from ideago.pipeline.text import localized_text
 
 
 def build_confidence_metrics(
@@ -27,7 +28,7 @@ def build_confidence_metrics(
     generated_at: datetime | None = None,
     output_language: str = "en",
 ) -> ConfidenceMetrics:
-    normalized_evidence_items = _dedupe_evidence_items(evidence_items or [])
+    normalized_evidence_items = dedupe_evidence_items(evidence_items or [])
     normalized_pain_signals = list(pain_signals or [])
     normalized_commercial_signals = list(commercial_signals or [])
     normalized_uncertainty_notes = [
@@ -136,7 +137,7 @@ def build_confidence_penalty_reasons(
     )
     if degraded_count > 0 and confidence.degradation_penalty > 0:
         reasons.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 f"{degraded_count} 个来源出现降级或失败，已下调置信度。",
                 f"{degraded_count} sources were degraded or failed, reducing confidence.",
@@ -148,7 +149,7 @@ def build_confidence_penalty_reasons(
     ]
     if confidence.contradiction_penalty > 0 and normalized_uncertainty_notes:
         reasons.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 "存在冲突或不确定证据，已下调置信度。",
                 "Conflicting or uncertain evidence reduced confidence.",
@@ -174,29 +175,29 @@ def build_relative_freshness_hint(
     )
     delta_seconds = max(0, int((now_ts - created_ts).total_seconds()))
     if delta_seconds < 60:
-        return _localized_text(output_language, "刚刚生成", "Generated just now")
+        return localized_text(output_language, "刚刚生成", "Generated just now")
     if delta_seconds < 3600:
         minutes = max(1, delta_seconds // 60)
-        return _localized_text(
+        return localized_text(
             output_language,
             f"{minutes} 分钟前生成",
             f"Generated {minutes}m ago",
         )
     if delta_seconds < 86400:
         hours = max(1, delta_seconds // 3600)
-        return _localized_text(
+        return localized_text(
             output_language,
             f"{hours} 小时前生成",
             f"Generated {hours}h ago",
         )
     if delta_seconds < 7 * 86400:
         days = max(1, delta_seconds // 86400)
-        return _localized_text(
+        return localized_text(
             output_language,
             f"{days} 天前生成",
             f"Generated {days}d ago",
         )
-    return _localized_text(
+    return localized_text(
         output_language,
         f"生成于 {created_ts.date().isoformat()}",
         f"Generated on {created_ts.date().isoformat()}",
@@ -347,7 +348,7 @@ def _build_confidence_reasons(
     reasons: list[str] = []
     if source_diversity >= 3:
         reasons.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 f"证据覆盖 {source_diversity} 个独立来源平台。",
                 f"Evidence spans {source_diversity} distinct source platforms.",
@@ -355,7 +356,7 @@ def _build_confidence_reasons(
         )
     if evidence_density >= 0.6:
         reasons.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 "证据密度较高，痛点与商业信号互相印证。",
                 "Evidence density is strong with corroborating pain and commercial signals.",
@@ -363,7 +364,7 @@ def _build_confidence_reasons(
         )
     if recency_score >= 0.75:
         reasons.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 "关键证据较新，时效性较好。",
                 "Key evidence is recent enough to support current-market interpretation.",
@@ -378,7 +379,7 @@ def _build_confidence_reasons(
     )
     if degraded_count > 0 and degradation_penalty > 0:
         reasons.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 f"{degraded_count} 个来源出现降级或失败，已下调置信度。",
                 f"{degraded_count} sources were degraded or failed, reducing confidence.",
@@ -386,7 +387,7 @@ def _build_confidence_reasons(
         )
     if contradiction_penalty > 0 and uncertainty_notes:
         reasons.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 "存在冲突或不确定证据，已下调置信度。",
                 "Conflicting or uncertain evidence reduced confidence.",
@@ -395,7 +396,7 @@ def _build_confidence_reasons(
     return reasons
 
 
-def _dedupe_evidence_items(evidence_items: list[EvidenceItem]) -> list[EvidenceItem]:
+def dedupe_evidence_items(evidence_items: list[EvidenceItem]) -> list[EvidenceItem]:
     deduped: list[EvidenceItem] = []
     seen: set[tuple[str, str, str, str, str]] = set()
     for item in evidence_items:
@@ -426,7 +427,3 @@ def _parse_iso_datetime(value: str) -> datetime | None:
     if parsed.tzinfo is None:
         return parsed.replace(tzinfo=timezone.utc)
     return parsed.astimezone(timezone.utc)
-
-
-def _localized_text(output_language: str, zh: str, en: str) -> str:
-    return zh if output_language == "zh" else en

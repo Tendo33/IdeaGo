@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from ideago.models.research import Competitor, Platform, RawResult
+from ideago.pipeline.text import localized_text
 from ideago.utils.text_utils import decode_entities_and_strip_html
 
 
 def extraction_degraded_message(output_language: str) -> str:
-    return _localized_text(
+    return localized_text(
         output_language,
         "结构化提取暂不可用，当前展示原始结果。",
         "Extraction unavailable; showing raw results.",
@@ -29,7 +30,7 @@ def degrade_raw_to_competitors(
         one_liner = (
             normalized_description[:200]
             if normalized_description
-            else _localized_text(
+            else localized_text(
                 output_language,
                 "暂无可用描述",
                 "No description available",
@@ -46,7 +47,7 @@ def degrade_raw_to_competitors(
             stars = _safe_int(rd.get("stargazers_count", 0))
             if stars:
                 features.append(
-                    _localized_text(
+                    localized_text(
                         output_language,
                         f"{stars} 星标",
                         f"{stars} stars",
@@ -66,7 +67,7 @@ def degrade_raw_to_competitors(
             score = _safe_int(rd.get("score", 0))
             if score:
                 features.append(
-                    _localized_text(
+                    localized_text(
                         output_language,
                         f"{score} 赞同",
                         f"{score} upvotes",
@@ -75,7 +76,7 @@ def degrade_raw_to_competitors(
             comments = _safe_int(rd.get("num_comments", 0))
             if comments:
                 features.append(
-                    _localized_text(
+                    localized_text(
                         output_language,
                         f"{comments} 条评论",
                         f"{comments} comments",
@@ -94,7 +95,3 @@ def degrade_raw_to_competitors(
             )
         )
     return result
-
-
-def _localized_text(output_language: str, zh: str, en: str) -> str:
-    return zh if output_language == "zh" else en

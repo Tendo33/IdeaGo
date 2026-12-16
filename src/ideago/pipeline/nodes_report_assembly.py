@@ -18,7 +18,12 @@ from ideago.models.research import (
     SourceResult,
     SourceStatus,
 )
-from ideago.pipeline.nodes_confidence import score_freshness_hint, sorted_platforms
+from ideago.pipeline.nodes_confidence import (
+    dedupe_evidence_items,
+    score_freshness_hint,
+    sorted_platforms,
+)
+from ideago.pipeline.text import localized_text
 
 
 def build_evidence_summary(
@@ -28,7 +33,7 @@ def build_evidence_summary(
     source_results: list[SourceResult] | None = None,
     uncertainty_notes: list[str] | None = None,
 ) -> EvidenceSummary:
-    normalized_evidence_items = _dedupe_evidence_items(evidence_items or [])
+    normalized_evidence_items = dedupe_evidence_items(evidence_items or [])
     top_evidence = [
         _truncate_text(
             f"{item.title}: {item.snippet}"
@@ -124,7 +129,7 @@ def apply_recommendation_quality_guard(
     adjusted_text = (
         go_no_go.strip()
         if go_no_go.strip()
-        else _localized_text(
+        else localized_text(
             output_language,
             "建议待补充。",
             "Recommendation pending.",
@@ -138,7 +143,7 @@ def apply_recommendation_quality_guard(
     )
     if low_evidence:
         warnings.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 "当前证据置信度较低，建议保守解读本次结论。",
                 "Low evidence confidence: recommendation is calibrated conservatively.",
@@ -152,7 +157,7 @@ def apply_recommendation_quality_guard(
             output_language=output_language,
         )
         warnings.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 "由于证据不足，建议已从 GO 下调为 CAUTION。",
                 "Recommendation downgraded from GO to CAUTION due to insufficient evidence.",
@@ -165,7 +170,7 @@ def apply_recommendation_quality_guard(
             output_language=output_language,
         )
         warnings.append(
-            _localized_text(
+            localized_text(
                 output_language,
                 "由于证据不足，建议已从 NO_GO 放宽为 CAUTION。",
                 "Recommendation softened from NO_GO to CAUTION due to insufficient evidence.",
@@ -173,7 +178,7 @@ def apply_recommendation_quality_guard(
         )
 
     if adjusted_type != recommendation_type:
-        guardrail_note = _localized_text(
+        guardrail_note = localized_text(
             output_language,
             "由于当前证据不足，这条建议已做保守调整；在做最终判断前，建议先补充更多已验证竞品。",
             "This recommendation is adjusted due to insufficient evidence; collect more validated competitors before making a final decision.",
@@ -221,24 +226,6 @@ def _truncate_text(value: str, limit: int) -> str:
     return f"{text[: limit - 3].rstrip()}..."
 
 
-def _dedupe_evidence_items(evidence_items: list[EvidenceItem]) -> list[EvidenceItem]:
-    deduped: list[EvidenceItem] = []
-    seen: set[tuple[str, str, str, str, str]] = set()
-    for item in evidence_items:
-        key = (
-            item.url.strip().lower(),
-            item.category.value,
-            item.platform.value if item.platform is not None else "",
-            item.title.strip().lower(),
-            item.snippet.strip().lower(),
-        )
-        if key in seen:
-            continue
-        seen.add(key)
-        deduped.append(item)
-    return deduped
-
-
 def _build_freshness_distribution(
     evidence_items: list[EvidenceItem],
 ) -> dict[str, int]:
@@ -258,7 +245,3 @@ def _build_evidence_category_counts(
         category_key = item.category.value
         counts[category_key] = counts.get(category_key, 0) + 1
     return counts
-
-
-def _localized_text(output_language: str, zh: str, en: str) -> str:
-    return zh if output_language == "zh" else en

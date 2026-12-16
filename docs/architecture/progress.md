@@ -148,3 +148,15 @@ risks were fixed:
   checked the cause and Tavily only the error itself).
 - Guard: the layering test now has no known upward imports.
 - Result: backend 749 passed, coverage 84.8%.
+
+## Batch 10 — Pipeline helper duplicates (T06)
+
+- `pipeline/text.py` owns `localized_text` (was 5 copies) and `clean_keywords`
+  (2 copies); `nodes_confidence.dedupe_evidence_items` is the one evidence
+  de-duplicator; `pipeline/llm_metrics.TaskLLMMetrics` replaces four copies of
+  per-task LLM metrics bookkeeping in IntentParser, QueryPlanner, Extractor
+  and Aggregator.
+- Kept apart on purpose: the two `_slugify` functions (GitHub topic slugs vs.
+  planner family slugs behave differently) and the two one-line evidence
+  category counters.
+- Result: backend 751 passed, coverage 84.9%.

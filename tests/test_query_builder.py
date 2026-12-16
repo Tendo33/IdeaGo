@@ -15,7 +15,6 @@ from ideago.models.research import (
     QueryRewrite,
 )
 from ideago.pipeline.query_builder import (
-    _clean_keywords,
     _slugify,
     build_queries,
     build_query_families,
@@ -25,6 +24,7 @@ from ideago.pipeline.query_planning import (
     adapt_query_plan_for_platform,
     build_query_plan,
 )
+from ideago.pipeline.text import clean_keywords
 from ideago.sources.query import infer_query_family
 
 
@@ -575,11 +575,11 @@ class TestQueryPlanningRewriting:
 
 class TestHelpers:
     def test_clean_keywords_deduplicates(self) -> None:
-        result = _clean_keywords(["Markdown", "markdown", "MARKDOWN"])
+        result = clean_keywords(["Markdown", "markdown", "MARKDOWN"])
         assert result == ["markdown"]
 
     def test_clean_keywords_strips(self) -> None:
-        result = _clean_keywords(["  notes  ", "  api  "])
+        result = clean_keywords(["  notes  ", "  api  "])
         assert result == ["notes", "api"]
 
     def test_slugify_basic(self) -> None:
