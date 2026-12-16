@@ -15,7 +15,7 @@ import { useAuth } from '@/lib/auth/useAuth'
 import { useReportsList } from '@/features/history/useReportsList'
 import { clearHistoryCache } from '@/features/history/historyCache'
 
-import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useDocumentTitle } from '@/lib/utils/useDocumentTitle'
 
 const PAGE_SIZE = 20
 
@@ -70,7 +70,7 @@ export function HistoryPage() {
   const { user } = useAuth()
   const language = i18n.resolvedLanguage ?? i18n.language
   const currentUserId = user?.id ?? ''
-  useDocumentTitle(t('history.title') + ' — IdeaGo')
+  useDocumentTitle(t('history.title'))
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set())

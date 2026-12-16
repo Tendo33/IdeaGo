@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, Lightbulb, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { toPercent } from '@/features/reports/model/format'
 
 export interface InsightCardProps {
   angle?: string
@@ -19,13 +20,6 @@ const TONE_STYLES: Record<NonNullable<InsightCardProps['tone']>, string> = {
   default: 'border-cta/20 bg-cta/5 hover:border-cta/40 hover:bg-cta/8',
   success: 'border-success/25 bg-success/8 hover:border-success/45 hover:bg-success/12',
   warning: 'border-warning/25 bg-warning/8 hover:border-warning/45 hover:bg-warning/12',
-}
-
-function toPercent(value: number | null | undefined): number | null {
-  if (typeof value !== 'number' || Number.isNaN(value)) {
-    return null
-  }
-  return Math.max(0, Math.min(100, Math.round(value * 100)))
 }
 
 function InsightCardBody({

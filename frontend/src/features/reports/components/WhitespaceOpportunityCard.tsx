@@ -2,18 +2,12 @@ import { Compass, Sparkles, Target } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { InsightCard } from '@/features/reports/components/InsightCard'
 import type { OpportunityScoreBreakdown, WhitespaceOpportunity } from '@/lib/types/research'
+import { toPercent } from '@/features/reports/model/format'
 
 export interface WhitespaceOpportunityCardProps {
   opportunities: WhitespaceOpportunity[]
   opportunityScore?: OpportunityScoreBreakdown | null
   differentiationAngles?: string[]
-}
-
-function toPercent(value: number | null | undefined): number {
-  if (typeof value !== 'number' || Number.isNaN(value)) {
-    return 0
-  }
-  return Math.max(0, Math.min(100, Math.round(value * 100)))
 }
 
 export function WhitespaceOpportunityCard({
@@ -36,7 +30,7 @@ export function WhitespaceOpportunityCard({
     return null
   }
 
-  const score = toPercent(opportunityScore?.score)
+  const score = toPercent(opportunityScore?.score) ?? 0
 
   return (
     <div className="card h-full space-y-5">

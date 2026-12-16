@@ -7,13 +7,6 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T19 Frontend copy-paste helpers and constants
-Five `toPercent` copies with different NaN handling; the platform badge JSX
-twice; pipeline event types listed three times; platform order twice;
-`ViewMode`/`SectionNavItem` types twice; Terms/Privacy pages identical apart
-from copy; two full-page loaders outside `RouteLoading`; page-title suffix
-hand-written at 9 call sites with two separators.
-
 ### T20 Toolchain drift
 Dev dependencies split across two extras and a dependency group (AGENTS.md's
 `uv sync` misses pytest-cov/ruff/mypy); unused `langchain`, `pytest-mock`,

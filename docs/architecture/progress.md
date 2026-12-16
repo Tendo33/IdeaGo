@@ -327,3 +327,22 @@ in the batches below.
   on `user.id`.
 - Page tests seed the cache through `writeHistoryCache`, not the storage
   format. Result: frontend lint/typecheck green, 256 tests passed.
+
+## Batch 20 — Frontend copy-paste (T19)
+
+- One `toPercent` (`features/reports/model/format.ts`) replaces five copies
+  that disagreed on null/NaN/Infinity; one `PlatformBadge` replaces two
+  identical JSX blocks.
+- Pipeline event types: the `EventType` union, the parser's list and the SSE
+  hook's set are now one `PIPELINE_EVENT_TYPES` array the type is derived
+  from. The searched-platform list (progress model, competitor filter) is one
+  `SEARCH_PLATFORMS`. `ViewMode` and `SectionNavItem` are defined once.
+- Terms and Privacy share `features/legal/LegalDocument.tsx`; each page keeps
+  only its copy (229 → 116 lines each).
+- `useDocumentTitle` moved to `lib/utils` (the stray `src/hooks/` is gone) and
+  owns the " — IdeaGo" suffix. Fixed: Home and Landing set the tab title to
+  "Idea — Go" (the two halves of the logo); they now show "IdeaGo". Legal pages
+  use the same separator as every other page.
+- Profile and the OAuth callback use `RouteLoading` (with an optional label)
+  instead of two more hand-written loaders.
+- Result: frontend lint/typecheck/build green, 256 tests passed.

@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/Button'
+import { RouteLoading } from '@/components/RouteLoading'
 import { buttonVariants } from '@/components/ui/buttonVariants'
 import { useEffect, useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -19,7 +20,7 @@ import {
 import { ArrowLeft, Save, Loader2, User, Mail, FileText, Shield, BarChart3, Trash2, AlertTriangle } from 'lucide-react'
 import { formatAppDate, formatAppDateTime } from '@/lib/utils/dateLocale'
 
-import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useDocumentTitle } from '@/lib/utils/useDocumentTitle'
 import { safeImageUrl } from '@/lib/utils/safeUrl'
 
 function getDeleteAccountErrorMessage(
@@ -100,7 +101,7 @@ export function ProfilePage() {
   const { t, i18n } = useTranslation()
   const language = i18n.resolvedLanguage ?? i18n.language
   const navigate = useNavigate()
-  useDocumentTitle(t('profile.title', 'Profile') + ' — IdeaGo')
+  useDocumentTitle(t('profile.title', 'Profile'))
   const { user, signOut, patchUser } = useAuth()
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [quota, setQuota] = useState<QuotaInfo | null>(null)
@@ -184,16 +185,7 @@ export function ProfilePage() {
   }
 
   if (loading) {
-    return (
-      <div className="app-shell pt-16 flex items-center justify-center">
-        <div className="border-4 border-border bg-card px-12 py-8 text-center shadow-lg">
-          <div className="w-8 h-8 bg-primary border-2 border-border mx-auto mb-4 animate-spin" />
-          <p className="text-sm font-black uppercase tracking-widest text-muted-foreground">
-            {t('loading.page', 'Loading...')}
-          </p>
-        </div>
-      </div>
-    )
+    return <RouteLoading />
   }
 
   const preferredIdentity = profile?.display_name?.trim() || getUserDisplayName(user)

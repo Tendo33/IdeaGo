@@ -8,7 +8,8 @@ import { VirtualizedCompetitorList } from '@/features/reports/components/Virtual
 import { getCompetitorDomIdFromId, getCompetitorId } from '@/features/reports/model/competitor'
 import type { Platform, ResearchReport } from '@/lib/types/research'
 import type { SortKey, ViewMode } from '@/features/reports/hooks/useCompetitorFilters'
-import { PLATFORM_OPTIONS, SORT_OPTIONS } from '@/features/reports/hooks/useCompetitorFilters'
+import { SORT_OPTIONS } from '@/features/reports/hooks/useCompetitorFilters'
+import { SEARCH_PLATFORMS } from '@/lib/types/research'
 
 const cardStagger = {
   hidden: { opacity: 0, y: 16 },
@@ -115,7 +116,7 @@ export function ReportCompetitorSection({
             />
           </div>
 
-          {PLATFORM_OPTIONS.map(platform => (
+          {SEARCH_PLATFORMS.map(platform => (
             <button
               key={platform}
               onClick={() => togglePlatform(platform)}

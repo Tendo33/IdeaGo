@@ -9,7 +9,7 @@ import type { ReportListItem } from '../../lib/types/research'
 import { formatAppDate } from '@/lib/utils/dateLocale'
 import { useReportsList } from '@/features/history/useReportsList'
 import { useAuth } from '@/lib/auth/useAuth'
-import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useDocumentTitle } from '@/lib/utils/useDocumentTitle'
 
 interface RecentReportItemProps {
   report: ReportListItem;
@@ -51,7 +51,7 @@ export function HomePage() {
   const { user } = useAuth()
   const currentUserId = user?.id ?? ''
   const language = i18n.resolvedLanguage ?? i18n.language
-  useDocumentTitle(`${t('app.title')} — ${t('app.titleHighlight')}`)
+  useDocumentTitle()
 
   const handleNavigate = useCallback((id: string) => {
     navigate(`/reports/${id}`)

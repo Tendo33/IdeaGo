@@ -7,7 +7,7 @@ import { EvidenceCostCard } from '@/features/reports/components/EvidenceCostCard
 import { MarketOverview } from '@/features/reports/components/MarketOverview'
 import { PainSignalsCard } from '@/features/reports/components/PainSignalsCard'
 import { ReportHeader } from '@/features/reports/components/ReportHeader'
-import { SectionNav } from '@/features/reports/components/SectionNav'
+import { SectionNav, type SectionNavItem } from '@/features/reports/components/SectionNav'
 import { WhitespaceOpportunityCard } from '@/features/reports/components/WhitespaceOpportunityCard'
 import { AllFailedState, BlueOceanState } from '@/features/reports/components/ReportStatusStates'
 import { getCompetitorId } from '@/features/reports/model/competitor'
@@ -53,12 +53,6 @@ interface ReportContentPaneProps {
   cancelledMessage: string | null
   /** The page's analysis launcher, so quota errors surface in one place. */
   createAnalysis: (query: string) => Promise<{ report_id: string }>
-}
-
-type SectionNavItem = {
-  id: string
-  label: string
-  count?: number
 }
 
 function DeferredLandscapeChart({ competitors }: { competitors: ResearchReport['competitors'] }) {

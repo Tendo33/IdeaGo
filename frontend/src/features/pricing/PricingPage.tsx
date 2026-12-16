@@ -10,11 +10,11 @@ import { createCheckoutSession, getSubscriptionStatus } from '@/lib/api/client'
 
 import { Alert } from '@/components/ui/Alert'
 
-import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useDocumentTitle } from '@/lib/utils/useDocumentTitle'
 
 export function PricingPage() {
   const { t } = useTranslation()
-  useDocumentTitle(t('pricing.title') + ' — IdeaGo')
+  useDocumentTitle(t('pricing.title'))
   const { user } = useAuth()
   const [loading, setLoading] = useState(false)
   const [currentPlan, setCurrentPlan] = useState<string | null>(null)

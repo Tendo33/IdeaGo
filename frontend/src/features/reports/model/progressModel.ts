@@ -3,6 +3,7 @@ import {
   parseExtractionCompletedProgressData,
   parseIntentProgressData,
   parseSourceCompletedProgressData,
+  SEARCH_PLATFORMS,
   type PipelineEvent,
 } from '@/lib/types/research'
 
@@ -49,7 +50,6 @@ export interface ProgressModel {
   feed: ProgressFeedItem[]
 }
 
-export const DEFAULT_SOURCE_ORDER = ['github', 'tavily', 'hackernews', 'appstore', 'producthunt', 'reddit'] as const
 
 function getDefaultSourceShortLabel(platform: string): string {
   switch (platform) {
@@ -77,7 +77,7 @@ export function getSourcePlatformFromEvent(event: PipelineEvent): string | null 
     return stage.slice(0, -'_extraction'.length)
   }
 
-  const knownPlatform = DEFAULT_SOURCE_ORDER.find(platform => stage.includes(platform))
+  const knownPlatform = SEARCH_PLATFORMS.find(platform => stage.includes(platform))
   return knownPlatform ?? null
 }
 
@@ -98,9 +98,9 @@ function deriveSteps(events: PipelineEvent[], t: TFunction): ProgressStep[] {
     .map(getSourcePlatformFromEvent)
     .filter((platform): platform is string => platform !== null)
   const extraPlatforms = Array.from(
-    new Set(eventSourcePlatforms.filter(platform => !DEFAULT_SOURCE_ORDER.includes(platform as (typeof DEFAULT_SOURCE_ORDER)[number]))),
+    new Set(eventSourcePlatforms.filter(platform => !SEARCH_PLATFORMS.includes(platform as (typeof SEARCH_PLATFORMS)[number]))),
   ).sort()
-  const orderedPlatforms = [...DEFAULT_SOURCE_ORDER, ...extraPlatforms]
+  const orderedPlatforms = [...SEARCH_PLATFORMS, ...extraPlatforms]
 
   const steps: ProgressStep[] = [
     {

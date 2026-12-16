@@ -10,7 +10,7 @@ import { useReportLifecycle } from '@/features/reports/hooks/useReportLifecycle'
 import { useReportCreateFlow } from '@/features/reports/hooks/useReportCreateFlow'
 import { useCreateAnalysis } from '@/features/reports/hooks/useCreateAnalysis'
 
-import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useDocumentTitle } from '@/lib/utils/useDocumentTitle'
 import { formatAppDateTime } from '@/lib/utils/dateLocale'
 
 const ReportContentPane = lazy(async () => {
@@ -97,7 +97,7 @@ export function ReportPage() {
     createFlow.retry()
   }, [createFlow])
 
-  useDocumentTitle(report ? `${report.query} — IdeaGo` : isNewAnalysis ? t('report.analyzing', 'Analyzing...') + ' — IdeaGo' : 'IdeaGo')
+  useDocumentTitle(report ? report.query : isNewAnalysis ? t('report.analyzing', 'Analyzing...') : undefined)
 
 
   const quotaExceeded = Boolean(quotaInfo)

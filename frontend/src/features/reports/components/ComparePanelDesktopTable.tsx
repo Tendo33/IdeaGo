@@ -1,8 +1,7 @@
-import { Check, Globe, Minus, X } from 'lucide-react'
+import { Check, Minus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/components/ui/Badge'
 import { getCompetitorId } from '@/features/reports/model/competitor'
-import { PlatformIcon, platformColors } from './PlatformIcons'
+import { PlatformBadge } from './PlatformBadge'
 import { RelevanceRing } from './RelevanceRing'
 import type { Competitor } from '@/lib/types/research'
 
@@ -149,15 +148,9 @@ export function ComparePanelDesktopTable({ competitors, allFeatures, onRemove }:
             {competitors.map(competitor => (
               <td key={`${getCompetitorId(competitor)}-sources`} className="px-4 py-3 border-l-2 border-border">
                 <div className="flex gap-2 flex-wrap shrink-0 max-w-[150px]">
-                  {competitor.source_platforms.map(platform => {
-                    const Icon = PlatformIcon[platform] || Globe
-                    return (
-                      <Badge key={platform} variant="default" className={`text-[10px] pl-1 pr-1.5 py-0.5 whitespace-nowrap ${platformColors[platform] || ''}`}>
-                        <Icon className="w-3 h-3" />
-                        {platform}
-                      </Badge>
-                    )
-                  })}
+                  {competitor.source_platforms.map(platform => (
+                    <PlatformBadge key={platform} platform={platform} />
+                  ))}
                 </div>
               </td>
             ))}

@@ -1,14 +1,10 @@
 import { BanknoteArrowUp, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { CommercialSignal } from '@/lib/types/research'
+import { toPercent } from '@/features/reports/model/format'
 
 export interface CommercialSignalsCardProps {
   signals: CommercialSignal[]
-}
-
-function toPercent(value: number): number {
-  if (Number.isNaN(value)) return 0
-  return Math.max(0, Math.min(100, Math.round(value * 100)))
 }
 
 export function CommercialSignalsCard({ signals }: CommercialSignalsCardProps) {
@@ -37,7 +33,7 @@ export function CommercialSignalsCard({ signals }: CommercialSignalsCardProps) {
 
       <div className="space-y-4">
         {signals.slice(0, 3).map(signal => {
-          const intent = toPercent(signal.intent_strength)
+          const intent = toPercent(signal.intent_strength) ?? 0
 
           return (
             <div key={signal.theme} className="border-2 border-border bg-muted/35 p-4">

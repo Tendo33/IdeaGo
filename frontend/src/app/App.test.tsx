@@ -84,7 +84,7 @@ vi.mock('@/features/history/HistoryPage', async () => {
   }
 })
 
-vi.mock('@/hooks/useDocumentTitle', () => ({
+vi.mock('@/lib/utils/useDocumentTitle', () => ({
   useDocumentTitle: vi.fn(),
 }))
 

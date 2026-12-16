@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getCompetitorDomIdFromId, getCompetitorId } from '@/features/reports/model/competitor'
 import type { Competitor } from '@/lib/types/research'
+import type { ViewMode } from '@/features/reports/hooks/useCompetitorFilters'
 import { CompetitorCard } from './CompetitorCard'
 import { CompetitorRow } from './CompetitorRow'
 
@@ -9,7 +10,6 @@ const ESTIMATED_LIST_ROW_HEIGHT = 82
 const ESTIMATED_GRID_ROW_HEIGHT = 360
 const DEFAULT_VIEWPORT_HEIGHT = 640
 
-type ViewMode = 'grid' | 'list'
 
 interface VirtualizedCompetitorListProps {
   competitors: Competitor[]

@@ -1,10 +1,9 @@
-import { ExternalLink, Globe } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/components/ui/Badge'
 import { getCompetitorDomId, getCompetitorId } from '@/features/reports/model/competitor'
 import { RelevanceRing } from './RelevanceRing'
-import { PlatformIcon, platformColors } from './PlatformIcons'
+import { PlatformBadge } from './PlatformBadge'
 import type { Competitor } from '@/lib/types/research'
 import { safeHttpUrl } from '@/lib/utils/safeUrl'
 
@@ -40,15 +39,7 @@ export const CompetitorRow = memo(function CompetitorRow({ competitor, rank, dom
       </div>
 
       <div className="flex flex-wrap gap-1.5 shrink-0 max-w-40 justify-end">
-        {competitor.source_platforms.map(p => {
-          const Icon = PlatformIcon[p] || Globe
-          return (
-            <Badge key={p} variant="default" className={`text-[10px] pl-1 pr-1.5 py-0.5 whitespace-nowrap ${platformColors[p] || ''}`}>
-              <Icon className="w-3 h-3" />
-              {p}
-            </Badge>
-          )
-        })}
+        {competitor.source_platforms.map(p => <PlatformBadge key={p} platform={p} />)}
       </div>
 
       <div className="flex items-center gap-2 shrink-0">

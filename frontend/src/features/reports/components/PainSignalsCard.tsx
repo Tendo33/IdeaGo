@@ -3,14 +3,10 @@ import { ChevronDown, ExternalLink, Flame, Link2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { PainSignal } from '@/lib/types/research'
 import { safeHttpUrl, safeUrlHostname } from '@/lib/utils/safeUrl'
+import { toPercent } from '@/features/reports/model/format'
 
 export interface PainSignalsCardProps {
   signals: PainSignal[]
-}
-
-function toPercent(value: number): number {
-  if (Number.isNaN(value)) return 0
-  return Math.max(0, Math.min(100, Math.round(value * 100)))
 }
 
 export function PainSignalsCard({ signals }: PainSignalsCardProps) {
@@ -39,8 +35,8 @@ export function PainSignalsCard({ signals }: PainSignalsCardProps) {
 
       <div className="space-y-4">
         {signals.slice(0, 3).map(signal => {
-          const intensity = toPercent(signal.intensity)
-          const frequency = toPercent(signal.frequency)
+          const intensity = toPercent(signal.intensity) ?? 0
+          const frequency = toPercent(signal.frequency) ?? 0
           const evidenceCount = signal.evidence_urls.length
 
           return (

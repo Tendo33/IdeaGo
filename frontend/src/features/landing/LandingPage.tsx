@@ -146,7 +146,7 @@ const DATA_SOURCES = [
   { icon: MessageCircle, labelKey: 'landing.sourceNames.reddit', color: 'var(--foreground)' },
 ] as const
 
-import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useDocumentTitle } from '@/lib/utils/useDocumentTitle'
 
 export function LandingPage({
   themeMode,
@@ -156,7 +156,7 @@ export function LandingPage({
   onSelectThemeMode: (mode: ThemeMode) => void
 }) {
   const { t } = useTranslation()
-  useDocumentTitle(`${t('app.title')} — ${t('app.titleHighlight')}`)
+  useDocumentTitle()
 
   const motionMode = useLandingMotionMode()
 

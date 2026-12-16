@@ -1,14 +1,14 @@
 import { useTranslation } from 'react-i18next'
 import { useEffect, useMemo, useState } from 'react'
 
-interface NavSection {
+export interface SectionNavItem {
   id: string
   label: string
   count?: number
 }
 
 interface SectionNavProps {
-  sections: NavSection[]
+  sections: SectionNavItem[]
   sectionIdsKey?: string
 }
 

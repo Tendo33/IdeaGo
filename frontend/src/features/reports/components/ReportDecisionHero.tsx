@@ -2,14 +2,7 @@ import { CircleSlash, Sparkles, TriangleAlert, TrendingUp } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RecommendationType, ResearchReport } from '@/lib/types/research'
-
-function toPercent(value: number | undefined): number {
-  const normalized = Number(value)
-  if (!Number.isFinite(normalized)) {
-    return 0
-  }
-  return Math.max(0, Math.min(100, Math.round(normalized * 100)))
-}
+import { toPercent } from '@/features/reports/model/format'
 
 function getDecisionTone(
   recommendationType: RecommendationType,
@@ -86,7 +79,7 @@ export function ReportDecisionHero({ report, keywordText }: ReportDecisionHeroPr
     [report.recommendation_type, t],
   )
   const summaryBullets = useMemo(() => buildSummaryBullets(report, t), [report, t])
-  const opportunityPercent = toPercent(report.opportunity_score?.score)
+  const opportunityPercent = toPercent(report.opportunity_score?.score) ?? 0
   const DecisionIcon = decisionTone.icon
 
   return (

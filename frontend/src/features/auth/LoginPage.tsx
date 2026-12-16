@@ -23,13 +23,13 @@ import { AuthProviderButtons } from './components/AuthProviderButtons'
 import { AuthCredentialForm } from './components/AuthCredentialForm'
 import { getTurnstileMessage } from './components/turnstileUtils'
 
-import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useDocumentTitle } from '@/lib/utils/useDocumentTitle'
 
 export type AuthMode = 'login' | 'register' | 'reset'
 
 export function LoginPage() {
   const { t, i18n } = useTranslation()
-  useDocumentTitle(t('auth.loginTitle', 'Sign In') + ' — IdeaGo')
+  useDocumentTitle(t('auth.loginTitle', 'Sign In'))
 
   const navigate = useNavigate()
   const location = useLocation()

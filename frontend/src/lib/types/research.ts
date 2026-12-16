@@ -7,23 +7,36 @@ export type Platform =
   | 'reddit'
   | 'google_trends'
 
+/** Platforms the pipeline searches, in display order. */
+export const SEARCH_PLATFORMS = [
+  'github',
+  'tavily',
+  'hackernews',
+  'appstore',
+  'producthunt',
+  'reddit',
+] as const satisfies readonly Platform[]
+
 export type SourceStatus = 'ok' | 'failed' | 'cached' | 'timeout' | 'degraded'
 
-export type EventType =
-  | 'intent_started'
-  | 'intent_parsed'
-  | 'query_planning_started'
-  | 'query_planning_completed'
-  | 'source_started'
-  | 'source_completed'
-  | 'source_failed'
-  | 'extraction_started'
-  | 'extraction_completed'
-  | 'aggregation_started'
-  | 'aggregation_completed'
-  | 'report_ready'
-  | 'cancelled'
-  | 'error'
+export const PIPELINE_EVENT_TYPES = [
+  'intent_started',
+  'intent_parsed',
+  'query_planning_started',
+  'query_planning_completed',
+  'source_started',
+  'source_completed',
+  'source_failed',
+  'extraction_started',
+  'extraction_completed',
+  'aggregation_started',
+  'aggregation_completed',
+  'report_ready',
+  'cancelled',
+  'error',
+] as const
+
+export type EventType = (typeof PIPELINE_EVENT_TYPES)[number]
 
 export interface PipelineEventData {
   app_type?: string
@@ -78,29 +91,12 @@ export interface ProgressExtractionCompletedData {
   count?: number
 }
 
-const PIPELINE_EVENT_TYPES: EventType[] = [
-  'intent_started',
-  'intent_parsed',
-  'query_planning_started',
-  'query_planning_completed',
-  'source_started',
-  'source_completed',
-  'source_failed',
-  'extraction_started',
-  'extraction_completed',
-  'aggregation_started',
-  'aggregation_completed',
-  'report_ready',
-  'cancelled',
-  'error',
-]
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function isEventType(value: unknown): value is EventType {
-  return typeof value === 'string' && PIPELINE_EVENT_TYPES.includes(value as EventType)
+export function isEventType(value: unknown): value is EventType {
+  return typeof value === 'string' && (PIPELINE_EVENT_TYPES as readonly string[]).includes(value)
 }
 
 function readString(value: unknown): string | undefined {

@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
+import { RouteLoading } from '@/components/RouteLoading'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { supabase } from '@/lib/supabase/client'
@@ -303,14 +304,5 @@ export function AuthCallback() {
     )
   }
 
-  return (
-    <div className="app-shell px-4 min-h-[50vh] flex items-center justify-center">
-      <div className="border-4 border-border bg-card px-12 py-8 text-center shadow-lg">
-        <div className="w-8 h-8 bg-primary border-2 border-border mx-auto mb-4 animate-spin" />
-        <p className="text-sm font-black uppercase tracking-widest text-muted-foreground">
-          {t('auth.signingIn', 'Signing in...')}
-        </p>
-      </div>
-    </div>
-  )
+  return <RouteLoading label={t('auth.signingIn', 'Signing in...')} />
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react'
 import i18n from '@/lib/i18n/i18n'
-import { parsePipelineEvent, type PipelineEvent } from '@/lib/types/research'
+import { isEventType, parsePipelineEvent, type PipelineEvent } from '@/lib/types/research'
 import { getStreamUrl } from '@/lib/api/client'
 import { authHeaders, expireSession, refreshSessionOnce } from '@/lib/api/core'
 import { findLastSseBoundary, parseSseChunk, shouldRetrySseStatus } from '@/lib/api/sse/parser'
@@ -10,22 +10,6 @@ import { recordClientMetric } from '@/lib/telemetry/clientMetrics'
 const BASE_DELAY_MS = 1000
 const MAX_DELAY_MS = 15000
 const MAX_RECONNECT_ATTEMPTS = 5
-const STREAM_EVENT_TYPES = new Set([
-  'intent_started',
-  'intent_parsed',
-  'query_planning_started',
-  'query_planning_completed',
-  'source_started',
-  'source_completed',
-  'source_failed',
-  'extraction_started',
-  'extraction_completed',
-  'aggregation_started',
-  'aggregation_completed',
-  'report_ready',
-  'cancelled',
-  'error',
-])
 
 export interface UseSSEResult {
   events: PipelineEvent[]
@@ -152,10 +136,10 @@ export function useSSE(reportId: string | null): UseSSEResult {
               confirmConnection()
               continue
             }
-            if (!STREAM_EVENT_TYPES.has(eventType)) continue
+            if (!isEventType(eventType)) continue
 
             try {
-              const parsed = parsePipelineEvent(JSON.parse(data), eventType as PipelineEvent['type'])
+              const parsed = parsePipelineEvent(JSON.parse(data), eventType)
               if (!parsed) continue
               const event: PipelineEvent = parsed
               confirmConnection()

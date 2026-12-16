@@ -36,10 +36,6 @@ vi.mock('react-i18next', () => ({
   }),
 }))
 
-vi.mock('@/hooks/useDocumentTitle', () => ({
-  useDocumentTitle: vi.fn(),
-}))
-
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
