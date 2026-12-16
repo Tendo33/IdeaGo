@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useEffect, useMemo, useState } from 'react'
+import { useReducedMotion } from 'framer-motion'
 
 export interface SectionNavItem {
   id: string
@@ -16,6 +17,7 @@ export function SectionNav({ sections, sectionIdsKey }: SectionNavProps) {
   const { t } = useTranslation()
   const [activeId, setActiveId] = useState<string>(sections[0]?.id ?? '')
   const [visible, setVisible] = useState(false)
+  const prefersReducedMotion = useReducedMotion()
   const stableSectionIdsKey = sectionIdsKey ?? sections.map(section => section.id).join('|')
   const sectionIds = useMemo(
     () => stableSectionIdsKey.split('|').filter(Boolean),
@@ -60,10 +62,6 @@ export function SectionNav({ sections, sectionIdsKey }: SectionNavProps) {
   const handleClick = (id: string) => {
     const el = document.getElementById(id)
     if (el) {
-      const prefersReducedMotion =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
       el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' })
     }
   }

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { supabase } from '@/lib/supabase/client'
 import { buildLoginRedirectTarget, normalizeAuthReturnTo } from '@/lib/auth/redirect'
 import { useAuth } from '@/lib/auth/useAuth'
-import { recoverCookieSession } from '@/lib/auth/sessionBootstrap'
+import { isUsableSession, recoverCookieSession } from '@/lib/auth/sessionBootstrap'
 import { ArrowLeft, AlertTriangle, KeyRound, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { buttonVariants } from '@/components/ui/buttonVariants'
@@ -114,7 +114,7 @@ export function AuthCallback() {
     void supabase.auth.getSession()
       .then(({ data: { session } }) => {
         if (cancelled) return
-        if (!session?.access_token || !session.user?.id) return
+        if (!isUsableSession(session)) return
         if (hasRecoveryHint) {
           enterRecoveryMode()
           return
@@ -130,8 +130,7 @@ export function AuthCallback() {
       }
       if (
         (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') &&
-        session?.access_token &&
-        session.user?.id
+        isUsableSession(session)
       ) {
         if (hasRecoveryHint) {
           enterRecoveryMode()

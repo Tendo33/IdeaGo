@@ -6,6 +6,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { supabase } from '@/lib/supabase/client'
 import { useAuth } from '@/lib/auth/useAuth'
+import { isUsableSession } from '@/lib/auth/sessionBootstrap'
 import {
   DEFAULT_AUTH_RETURN_TO,
   buildAuthCallbackUrl,
@@ -197,9 +198,7 @@ export function LoginPage() {
             },
           })
           err = result.error
-          activeSession = Boolean(
-            result.data?.session?.access_token && result.data.session.user?.id,
-          )
+          activeSession = isUsableSession(result.data?.session)
         } finally {
           resetCaptcha()
         }

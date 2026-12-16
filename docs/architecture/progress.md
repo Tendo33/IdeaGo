@@ -686,3 +686,20 @@ against the code; this batch and the next fix what it found.
   were reproduced by hand (see `areas.md`, area 12); the app served health,
   SPA and config with 200 and shut down cleanly.
 - Result: backend 787 passed, mypy clean.
+
+## Batch 42 — Frontend findings from the per-area check
+
+- "The run is over" was spelled as the same four-status check three times
+  (`ReportPage` twice, `useReportLifecycle`); it is now
+  `isSettledRuntimeStatus` next to the `RuntimeStatus` type.
+- "A Supabase session we can act on" (`access_token && user.id`) was
+  checked by hand in five places across `lib/auth` and `features/auth`; it is
+  now `isUsableSession` in `lib/auth/sessionBootstrap`.
+- `SectionNav` and `LandscapeChart` read `prefers-reduced-motion` through
+  `matchMedia` while the rest of the report feature uses framer-motion's
+  `useReducedMotion`; they now use the hook too. The landing page keeps its
+  own reader on purpose (it keeps framer-motion out of the landing chunk),
+  now with a comment saying so.
+- The report header menu's button item is a `<Button>`; only its download
+  link keeps `buttonVariants`. The chart placeholder is written once.
+- Result: frontend lint/typecheck/build green, 260 tests passed.

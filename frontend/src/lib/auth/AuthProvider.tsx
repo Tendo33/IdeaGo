@@ -7,6 +7,7 @@ import { logoutAuthSession } from '@/lib/api/client'
 import {
   bootstrapSupabaseSession,
   hydrateProfileRole,
+  isUsableSession,
   recoverCookieSession,
   shouldRecoverCookieSession,
   toSupabaseSession,
@@ -126,7 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (nextSession?.access_token && nextSession.user?.id) {
+      if (isUsableSession(nextSession)) {
         applySupabaseSession(nextSession)
         return
       }

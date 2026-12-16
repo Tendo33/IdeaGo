@@ -102,6 +102,8 @@ function StaggerReveal({ children, delay = 0, className = '', motionMode = 'full
   )
 }
 
+// Reads prefers-reduced-motion itself instead of framer-motion's
+// useReducedMotion so the landing chunk does not pull in framer-motion.
 function useLandingMotionMode(): MotionMode {
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {

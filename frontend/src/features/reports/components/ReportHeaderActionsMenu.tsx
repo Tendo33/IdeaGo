@@ -73,15 +73,16 @@ function DropdownItem({
   onClick?: () => void
   href?: string
 }) {
-  const cls = buttonVariants({
-    variant: 'ghost',
-    size: 'sm',
-    className: 'w-full justify-start gap-2.5 px-3.5 text-left normal-case tracking-normal',
-  })
+  const itemClassName = 'w-full justify-start gap-2.5 px-3.5 text-left normal-case tracking-normal'
 
   if (href) {
     return (
-      <a href={href} download className={cls} role="menuitem">
+      <a
+        href={href}
+        download
+        className={buttonVariants({ variant: 'ghost', size: 'sm', className: itemClassName })}
+        role="menuitem"
+      >
         <Icon className="h-4 w-4 shrink-0" />
         {label}
       </a>
@@ -89,10 +90,18 @@ function DropdownItem({
   }
 
   return (
-    <button type="button" onClick={onClick} className={cls} role="menuitem" tabIndex={0}>
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className={itemClassName}
+      onClick={onClick}
+      role="menuitem"
+      tabIndex={0}
+    >
       <Icon className="h-4 w-4 shrink-0" />
       {label}
-    </button>
+    </Button>
   )
 }
 

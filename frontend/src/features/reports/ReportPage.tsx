@@ -12,6 +12,7 @@ import { useCreateAnalysis } from '@/features/reports/hooks/useCreateAnalysis'
 
 import { useDocumentTitle } from '@/lib/utils/useDocumentTitle'
 import { formatAppDateTime } from '@/lib/utils/dateLocale'
+import { isSettledRuntimeStatus } from '@/lib/types/research'
 
 const ReportContentPane = lazy(async () => {
   const module = await import('@/features/reports/components/ReportContentPane')
@@ -113,18 +114,10 @@ export function ReportPage() {
     (!isNewAnalysis &&
       runtimeStatus !== null &&
       !runtimeStatus.query &&
-      (runtimeStatus.status === 'not_found' ||
-        runtimeStatus.status === 'failed' ||
-        runtimeStatus.status === 'cancelled' ||
-        runtimeStatus.status === 'complete'))
+      isSettledRuntimeStatus(runtimeStatus.status))
   const errorActionLabel = usesHomeFallbackCta ? t('error.backToHome') : undefined
   const errorActionHandler = isNewAnalysis && createError ? handleCreateErrorAction : retryErrorState
-  const usesRestartAction =
-    !isNewAnalysis &&
-    (runtimeStatus?.status === 'failed' ||
-      runtimeStatus?.status === 'cancelled' ||
-      runtimeStatus?.status === 'not_found' ||
-      runtimeStatus?.status === 'complete')
+  const usesRestartAction = !isNewAnalysis && isSettledRuntimeStatus(runtimeStatus?.status)
   const sseErrorActions =
     !isNewAnalysis && sseError
       ? [

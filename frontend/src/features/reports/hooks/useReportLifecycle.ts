@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { NavigateFunction } from 'react-router-dom'
 import { cancelAnalysis } from '@/lib/api/client'
 import { useSSE } from '@/lib/api/useSSE'
-import type { ReportRuntimeStatus, ResearchReport } from '@/lib/types/research'
+import { isSettledRuntimeStatus, type ReportRuntimeStatus, type ResearchReport } from '@/lib/types/research'
 import {
   useReportStatusResolution,
   type LoadPhase,
@@ -118,12 +118,7 @@ export function useReportLifecycle(
   }, [report?.query, retryQuery, retryWithQuery, runtimeStatus?.query])
 
   const retryErrorState = useCallback(() => {
-    if (
-      runtimeStatus?.status === 'failed' ||
-      runtimeStatus?.status === 'cancelled' ||
-      runtimeStatus?.status === 'not_found' ||
-      runtimeStatus?.status === 'complete'
-    ) {
+    if (isSettledRuntimeStatus(runtimeStatus?.status)) {
       retryCurrentQuery()
       return
     }

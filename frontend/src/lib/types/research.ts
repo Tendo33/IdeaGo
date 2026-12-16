@@ -367,6 +367,11 @@ export type RuntimeStatus =
   | 'complete'
   | 'not_found'
 
+/** The run is over (any outcome other than still processing); it can only be restarted. */
+export function isSettledRuntimeStatus(status: RuntimeStatus | null | undefined): boolean {
+  return status != null && status !== 'processing'
+}
+
 export interface ReportRuntimeStatus {
   status: RuntimeStatus
   report_id: string

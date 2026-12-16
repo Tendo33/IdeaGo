@@ -1,5 +1,6 @@
 import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer, Cell, type ScatterProps } from 'recharts'
 import { useEffect, useRef } from 'react'
+import { useReducedMotion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { getCompetitorDomId } from '@/features/reports/model/competitor'
@@ -84,6 +85,7 @@ function getClickedDataPoint(entry: ScatterClickEntry): DataPoint | null {
 export function LandscapeChart({ competitors }: LandscapeChartProps) {
   const { t } = useTranslation()
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const prefersReducedMotion = useReducedMotion()
   const highlightedElementRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => () => {
@@ -113,10 +115,6 @@ export function LandscapeChart({ competitors }: LandscapeChartProps) {
   const handleClick = (d: DataPoint) => {
     const el = document.getElementById(d.domId)
     if (el) {
-      const prefersReducedMotion =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
       if (highlightTimerRef.current) {
         clearTimeout(highlightTimerRef.current)
         highlightTimerRef.current = null

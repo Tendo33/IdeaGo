@@ -85,14 +85,17 @@ function DeferredLandscapeChart({ competitors }: { competitors: ResearchReport['
     }
   }, [shouldRender])
 
+  const placeholder = (
+    <div data-testid="chart-loading" className="h-64 rounded-none border-2 border-border bg-card animate-pulse" />
+  )
   return (
     <div ref={containerRef}>
       {shouldRender ? (
-        <Suspense fallback={<div data-testid="chart-loading" className="h-64 rounded-none border-2 border-border bg-card animate-pulse" />}>
+        <Suspense fallback={placeholder}>
           <LandscapeChart competitors={competitors} />
         </Suspense>
       ) : (
-        <div data-testid="chart-loading" className="h-64 rounded-none border-2 border-border bg-card animate-pulse" />
+        placeholder
       )}
     </div>
   )
