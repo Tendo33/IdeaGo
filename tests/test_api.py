@@ -29,6 +29,7 @@ from pydantic import ValidationError
 from ideago.api import app as app_module
 from ideago.api import dependencies as deps
 from ideago.api import rate_limit as rate_limit_module
+from ideago.api import report_access
 from ideago.api.app import create_app
 from ideago.api.errors import AppError, ErrorCode
 from ideago.api.routes import admin as admin_route
@@ -1814,7 +1815,7 @@ async def test_cancel_analysis_without_local_task_marks_shared_status(
             "ideago.api.routes.analyze.release_processing_report",
             new=release_processing,
         ),
-        patch("ideago.api.routes.analyze._assert_owner_or_deny", new=AsyncMock()),
+        patch("ideago.api.routes.analyze.assert_report_owner", new=AsyncMock()),
     ):
         result = await analyze_route.cancel_analysis(report_id, user=mock_user)
 
@@ -1998,16 +1999,19 @@ async def test_mark_cancelled_status_terminal_event_and_owner_checks(tmp_path) -
         assert complete_event.type == EventType.REPORT_READY
         assert await analyze_route._status_terminal_event("missing-report") is None
 
-        assert await analyze_route._get_effective_owner(report_id) == "owner-1"
-        await analyze_route._assert_owner_or_deny(report_id, "owner-1")
+        assert await report_access.resolve_report_owner(cache, report_id) == "owner-1"
+        await report_access.assert_report_owner(cache, report_id, "owner-1")
 
         with pytest.raises(AppError) as wrong_owner:
-            await analyze_route._assert_owner_or_deny(report_id, "owner-2")
+            await report_access.assert_report_owner(cache, report_id, "owner-2")
         assert wrong_owner.value.status_code == 404
 
         with pytest.raises(AppError) as missing_owner:
-            await analyze_route._assert_owner_or_deny("missing-report", "owner-1")
+            await report_access.assert_report_owner(cache, "missing-report", "owner-1")
         assert missing_owner.value.status_code == 404
+
+        # No owner and an empty caller id must still fail closed.
+        assert not await report_access.owns_report(cache, "missing-report", "")
 
 
 @pytest.mark.asyncio
@@ -2102,7 +2106,7 @@ async def test_cancel_analysis_else_branch_and_stream_progress_owner_check(
     refund_quota.assert_awaited_once_with("owner-1")
     release_processing.assert_awaited_once_with(report_id)
 
-    with patch("ideago.api.routes.analyze._assert_owner_or_deny", new=AsyncMock()):
+    with patch("ideago.api.routes.analyze.assert_report_owner", new=AsyncMock()):
         response = await analyze_route.stream_progress(report_id, user=user)
     assert isinstance(response, analyze_route.EventSourceResponse)
 
@@ -3153,8 +3157,13 @@ async def test_admin_role_resolution_and_require_admin() -> None:
     user = auth_deps.AuthUser(id="user-1", email="u@example.com", role="user")
     admin_user = auth_deps.AuthUser(id="admin-1", email="a@example.com", role="admin")
 
-    resolved_admin = await auth_deps._resolve_admin_role(admin_user)
-    assert resolved_admin.role == "admin"
+    # A role claimed on the user (e.g. from a token) grants nothing by itself.
+    with patch(
+        "ideago.auth.supabase_admin.get_profile",
+        new=AsyncMock(return_value={"role": "user"}),
+    ):
+        demoted = await auth_deps._resolve_admin_role(admin_user)
+    assert demoted.role == "user"
 
     with patch(
         "ideago.auth.supabase_admin.get_profile",
@@ -3165,7 +3174,7 @@ async def test_admin_role_resolution_and_require_admin() -> None:
 
     with patch(
         "ideago.auth.supabase_admin.get_profile",
-        new=AsyncMock(side_effect=RuntimeError("boom")),
+        new=AsyncMock(return_value={"error": "network_error"}),
     ):
         unchanged = await auth_deps._resolve_admin_role(user)
     assert unchanged.role == "user"
@@ -4089,7 +4098,7 @@ async def test_stream_events_live_queue_and_cancel_not_found_branch() -> None:
 
     user = analyze_route.AuthUser(id="owner-1", email="owner@example.com")
     with (
-        patch("ideago.api.routes.analyze._assert_owner_or_deny", new=AsyncMock()),
+        patch("ideago.api.routes.analyze.assert_report_owner", new=AsyncMock()),
         patch(
             "ideago.api.routes.analyze.get_pipeline_task_for_report",
             new=AsyncMock(return_value=None),

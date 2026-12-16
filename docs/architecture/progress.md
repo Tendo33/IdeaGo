@@ -297,3 +297,19 @@ in the batches below.
 - Guards: AST rule against pure re-mapping in routes; handler test; release
   test.
 - Result: ruff/mypy clean, backend 774 passed, coverage 86.1%.
+
+## Batch 18 — Auth duplicates (T15, T16, T17)
+
+- Report ownership ("report owner, else status owner, else 404") had three
+  copies in `reports.py`/`analyze.py`; now `api/report_access.py`. The status
+  endpoint keeps answering `not_found` instead of 404.
+- Session tokens: issue, decode, audience and bearer/cookie extraction moved
+  to `auth/session.py`; the routes, the auth dependency and the CSRF
+  middleware call it. The "AUTH_SESSION_SECRET is not configured" 503 went from
+  five copies to one `_session_secret()`.
+- Admin comes only from `profiles.role`; the JWT `role` claim (the Postgres
+  role for Supabase tokens, absent from backend tokens) is no longer read, and
+  the dead `try/except` around `get_profile` is gone.
+- Guard: AST rule that the audience literal and the session cookie name appear
+  only in `auth/session.py`.
+- Result: ruff/mypy clean, backend 776 passed.

@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
+import jwt
 from fastapi import Request, Response
 
 from ideago.config.settings import get_settings
 
 AUTH_SESSION_COOKIE_NAME = "ideago_session"
 OAUTH_STATE_COOKIE_NAME = "ideago_oauth_state"
+SESSION_TOKEN_AUDIENCE = "ideago-auth"
+_SESSION_TOKEN_ALGORITHM = "HS256"
 # The OAuth round trip is a few seconds; 10 minutes is generous and matches the
 # `exp` baked into the signed state token.
 OAUTH_STATE_COOKIE_MAX_AGE_SECONDS = 600
@@ -96,3 +100,46 @@ def clear_oauth_state_cookie(response: Response, request: Request) -> None:
         samesite="lax",
         path="/",
     )
+
+
+def issue_session_token(
+    *, secret: str, user_id: str, email: str, provider: str, session_id: str = ""
+) -> str:
+    """Sign a backend session token (custom OAuth providers such as LinuxDo)."""
+    now = datetime.now(timezone.utc)
+    lifetime = timedelta(hours=get_settings().auth_session_expire_hours)
+    payload = {
+        "sub": user_id,
+        "email": email,
+        "provider": provider,
+        "sid": session_id,
+        "aud": SESSION_TOKEN_AUDIENCE,
+        "iat": int(now.timestamp()),
+        "exp": int((now + lifetime).timestamp()),
+    }
+    return jwt.encode(payload, secret, algorithm=_SESSION_TOKEN_ALGORITHM)
+
+
+def decode_session_token(
+    token: str, secret: str, *, verify_exp: bool = True
+) -> dict[str, Any]:
+    """Verify a backend session token; raises ``jwt.InvalidTokenError``."""
+    return jwt.decode(
+        token,
+        secret,
+        algorithms=[_SESSION_TOKEN_ALGORITHM],
+        audience=SESSION_TOKEN_AUDIENCE,
+        options={"verify_exp": verify_exp},
+    )
+
+
+def session_cookie_token(request: Request) -> str:
+    """The backend session cookie's token, or ``""``."""
+    cookie_jar = getattr(request, "cookies", {}) or {}
+    return str(cookie_jar.get(AUTH_SESSION_COOKIE_NAME, "")).strip()
+
+
+def session_tokens_from_request(request: Request) -> list[str]:
+    """Candidate tokens in priority order: ``Authorization: Bearer``, then cookie."""
+    bearer = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    return [token for token in (bearer, session_cookie_token(request)) if token]

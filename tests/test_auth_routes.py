@@ -6,6 +6,7 @@ import pytest
 from fastapi import Response
 
 from ideago.api.routes import auth as auth_route
+from ideago.auth.session import AUTH_SESSION_COOKIE_NAME
 from tests.test_api import reset_runtime_state  # noqa: F401
 
 
@@ -38,13 +39,11 @@ async def test_delete_account_keeps_session_when_deletion_fails() -> None:
     fake_settings = _fake_auth_settings()
     request = _cookie_backed_request()
     with patch("ideago.api.routes.auth.get_settings", return_value=fake_settings):
-        request.cookies[auth_route.AUTH_SESSION_COOKIE_NAME] = (
-            auth_route._issue_auth_token(
-                user_id=user.id,
-                email=user.email,
-                provider="linuxdo",
-                session_id="session-1",
-            )
+        request.cookies[AUTH_SESSION_COOKIE_NAME] = auth_route._issue_auth_token(
+            user_id=user.id,
+            email=user.email,
+            provider="linuxdo",
+            session_id="session-1",
         )
 
     with (
@@ -77,13 +76,11 @@ async def test_delete_account_revokes_session_when_failure_leaves_account_stuck_
     fake_settings = _fake_auth_settings()
     request = _cookie_backed_request()
     with patch("ideago.api.routes.auth.get_settings", return_value=fake_settings):
-        request.cookies[auth_route.AUTH_SESSION_COOKIE_NAME] = (
-            auth_route._issue_auth_token(
-                user_id=user.id,
-                email=user.email,
-                provider="linuxdo",
-                session_id="session-1",
-            )
+        request.cookies[AUTH_SESSION_COOKIE_NAME] = auth_route._issue_auth_token(
+            user_id=user.id,
+            email=user.email,
+            provider="linuxdo",
+            session_id="session-1",
         )
 
     with (
@@ -121,13 +118,11 @@ async def test_delete_account_revokes_session_when_failure_only_restores_access(
     fake_settings = _fake_auth_settings()
     request = _cookie_backed_request()
     with patch("ideago.api.routes.auth.get_settings", return_value=fake_settings):
-        request.cookies[auth_route.AUTH_SESSION_COOKIE_NAME] = (
-            auth_route._issue_auth_token(
-                user_id=user.id,
-                email=user.email,
-                provider="linuxdo",
-                session_id="session-1",
-            )
+        request.cookies[AUTH_SESSION_COOKIE_NAME] = auth_route._issue_auth_token(
+            user_id=user.id,
+            email=user.email,
+            provider="linuxdo",
+            session_id="session-1",
         )
 
     with (

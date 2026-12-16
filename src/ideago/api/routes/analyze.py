@@ -32,6 +32,7 @@ from ideago.api.dependencies import (
     reserve_processing_report,
 )
 from ideago.api.errors import AppError, ErrorCode
+from ideago.api.report_access import assert_report_owner
 from ideago.api.runtime_state import ReportRunState
 from ideago.api.schemas import AnalyzeRequest, AnalyzeResponse
 from ideago.auth.dependencies import get_current_user
@@ -638,37 +639,13 @@ async def _stream_events(report_id: str) -> AsyncGenerator[dict, None]:
         cleanup_report_runs()
 
 
-async def _get_effective_owner(report_id: str) -> str:
-    """Return the effective owner of a report, checking both report and status."""
-    cache = get_cache()
-    owner_id = await cache.get_report_user_id(report_id)
-    if owner_id:
-        return owner_id
-    status = await cache.get_status(report_id)
-    if status:
-        return status.get("user_id", "") or ""
-    return ""
-
-
-async def _assert_owner_or_deny(report_id: str, user_id: str) -> None:
-    """Raise 404 if the report/status belongs to another user or has no owner.
-
-    Fail-close: when no owner can be resolved, treat the report as not found.
-    """
-    owner_id = await _get_effective_owner(report_id)
-    if not owner_id:
-        raise AppError(404, ErrorCode.REPORT_NOT_FOUND, "Report not found")
-    if owner_id != user_id:
-        raise AppError(404, ErrorCode.REPORT_NOT_FOUND, "Report not found")
-
-
 @router.get("/reports/{report_id}/stream")
 async def stream_progress(
     report_id: str,
     user: AuthUser = Depends(get_current_user),
 ) -> EventSourceResponse:
     """SSE endpoint — stream pipeline progress events for a report."""
-    await _assert_owner_or_deny(report_id, user.id)
+    await assert_report_owner(get_cache(), report_id, user.id)
     return EventSourceResponse(_stream_events(report_id))
 
 
@@ -678,7 +655,7 @@ async def cancel_analysis(
     user: AuthUser = Depends(get_current_user),
 ) -> dict:
     """Cancel an in-progress analysis task."""
-    await _assert_owner_or_deny(report_id, user.id)
+    await assert_report_owner(get_cache(), report_id, user.id)
     task = await get_pipeline_task_for_report(report_id)
     report_is_processing = await is_processing_report(report_id)
     if (task is None or task.done()) and not report_is_processing:

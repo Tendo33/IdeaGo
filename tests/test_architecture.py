@@ -310,3 +310,28 @@ def test_routes_do_not_remap_dependency_errors() -> None:
     assert not offenders, (
         f"Let the shared handler map DependencyUnavailableError: {offenders}"
     )
+
+
+# Backend session tokens are issued, decoded and read from requests only in
+# auth/session.py (README, canonical table).
+_SESSION_TOKEN_OWNER = "auth/session.py"
+
+
+def test_session_tokens_have_one_owner() -> None:
+    offenders: list[str] = []
+    for path in _modules():
+        rel = _rel(path)
+        if rel == _SESSION_TOKEN_OWNER:
+            continue
+        tree = ast.parse(path.read_text())
+        offenders += [
+            f"{rel}:{line} audience literal"
+            for line, value in _string_constants(tree)
+            if value == "ideago-auth"
+        ]
+        offenders += [
+            f"{rel}:{node.lineno} reads the session cookie"
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Name) and node.id == "AUTH_SESSION_COOKIE_NAME"
+        ]
+    assert not offenders, f"Use ideago.auth.session helpers: {offenders}"

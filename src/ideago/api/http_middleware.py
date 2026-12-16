@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import RequestResponseEndpoint
 
 from ideago.api.errors import ErrorCode
-from ideago.auth.session import AUTH_SESSION_COOKIE_NAME
+from ideago.auth.session import session_cookie_token
 from ideago.config.settings import get_settings
 from ideago.observability.metrics import metrics as app_metrics
 
@@ -40,8 +40,7 @@ def _extract_request_origin(request: Request) -> str:
 
 
 def _request_uses_cookie_session(request: Request) -> bool:
-    cookie_jar = getattr(request, "cookies", {}) or {}
-    return bool(str(cookie_jar.get(AUTH_SESSION_COOKIE_NAME, "")).strip())
+    return bool(session_cookie_token(request))
 
 
 def _metrics_path(request: Request) -> str:

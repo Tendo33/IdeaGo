@@ -18,10 +18,12 @@ from ideago.auth.account_deletion import delete_user_account
 from ideago.auth.dependencies import get_current_user
 from ideago.auth.models import AuthUser
 from ideago.auth.session import (
-    AUTH_SESSION_COOKIE_NAME,
     OAUTH_STATE_COOKIE_NAME,
     clear_auth_session_cookie,
     clear_oauth_state_cookie,
+    decode_session_token,
+    issue_session_token,
+    session_tokens_from_request,
     set_auth_session_cookie,
     set_oauth_state_cookie,
 )
@@ -103,11 +105,7 @@ def _build_state_token(*, redirect_to: str) -> tuple[str, str]:
     callback then requires both halves, which is what stops an attacker from
     replaying a state they minted into a victim's browser.
     """
-    settings = get_settings()
-    if not settings.auth_session_secret:
-        raise HTTPException(
-            status_code=503, detail="AUTH_SESSION_SECRET is not configured"
-        )
+    secret = _session_secret()
     now = datetime.now(timezone.utc)
     binding = secrets.token_urlsafe(32)
     payload = {
@@ -117,7 +115,7 @@ def _build_state_token(*, redirect_to: str) -> tuple[str, str]:
         "exp": int((now + timedelta(minutes=10)).timestamp()),
         "aud": "ideago-linuxdo-state",
     }
-    return jwt.encode(payload, settings.auth_session_secret, algorithm="HS256"), binding
+    return jwt.encode(payload, secret, algorithm="HS256"), binding
 
 
 def _hash_state_binding(binding: str) -> str:
@@ -134,15 +132,11 @@ def _state_binding_matches(payload: dict, presented: str) -> bool:
 
 
 def _parse_state_token(state: str) -> dict:
-    settings = get_settings()
-    if not settings.auth_session_secret:
-        raise HTTPException(
-            status_code=503, detail="AUTH_SESSION_SECRET is not configured"
-        )
+    secret = _session_secret()
     try:
         return jwt.decode(
             state,
-            settings.auth_session_secret,
+            secret,
             algorithms=["HS256"],
             audience="ideago-linuxdo-state",
         )
@@ -210,27 +204,26 @@ def _build_internal_user_id(linuxdo_id: str) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"linuxdo:{linuxdo_id}"))
 
 
-def _issue_auth_token(
-    *, user_id: str, email: str, provider: str, session_id: str = ""
-) -> str:
-    settings = get_settings()
-    if not settings.auth_session_secret:
+def _session_secret() -> str:
+    """The signing secret for session and OAuth state tokens, or 503."""
+    secret = get_settings().auth_session_secret
+    if not secret:
         raise HTTPException(
             status_code=503, detail="AUTH_SESSION_SECRET is not configured"
         )
-    now = datetime.now(timezone.utc)
-    payload = {
-        "sub": user_id,
-        "email": email,
-        "provider": provider,
-        "sid": session_id,
-        "aud": "ideago-auth",
-        "iat": int(now.timestamp()),
-        "exp": int(
-            (now + timedelta(hours=settings.auth_session_expire_hours)).timestamp()
-        ),
-    }
-    return jwt.encode(payload, settings.auth_session_secret, algorithm="HS256")
+    return secret
+
+
+def _issue_auth_token(
+    *, user_id: str, email: str, provider: str, session_id: str = ""
+) -> str:
+    return issue_session_token(
+        secret=_session_secret(),
+        user_id=user_id,
+        email=email,
+        provider=provider,
+        session_id=session_id,
+    )
 
 
 def _hash_email(email: str) -> str:
@@ -256,33 +249,25 @@ def _redirect_error(redirect_to: str, message: str) -> RedirectResponse:
     )
 
 
-def _custom_session_token_from_request(request: Request) -> str:
-    auth_header = request.headers.get("Authorization", "")
-    token = auth_header.removeprefix("Bearer ").strip()
-    if token:
-        return token
-    cookie_jar = getattr(request, "cookies", {}) or {}
-    return str(cookie_jar.get(AUTH_SESSION_COOKIE_NAME, "")).strip()
-
-
 def _decode_custom_session_token(
     token: str, *, verify_exp: bool = True
 ) -> dict[str, object]:
-    settings = get_settings()
-    if not settings.auth_session_secret:
-        raise HTTPException(
-            status_code=503, detail="AUTH_SESSION_SECRET is not configured"
-        )
     try:
-        return jwt.decode(
-            token,
-            settings.auth_session_secret,
-            algorithms=["HS256"],
-            audience="ideago-auth",
-            options={"verify_exp": verify_exp},
-        )
+        return decode_session_token(token, _session_secret(), verify_exp=verify_exp)
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid token") from None
+
+
+def _session_id_from_request(request: Request) -> str:
+    """Best-effort session id of the caller's backend token ("" if none/invalid)."""
+    tokens = session_tokens_from_request(request)
+    if not tokens:
+        return ""
+    try:
+        payload = _decode_custom_session_token(tokens[0])
+    except HTTPException:
+        return ""
+    return str(payload.get("sid") or "")
 
 
 def _profile_is_deleted_or_pending(profile: dict[str, object]) -> bool:
@@ -533,24 +518,11 @@ async def refresh_token(request: Request, response: Response) -> dict:
     clients can renew without forcing a full re-login.
     Supabase-native sessions should use the Supabase SDK refresh flow.
     """
-    settings = get_settings()
-    if not settings.auth_session_secret:
-        raise HTTPException(
-            status_code=503, detail="AUTH_SESSION_SECRET is not configured"
-        )
-
-    auth_header = request.headers.get("Authorization", "")
-    token = auth_header.removeprefix("Bearer ").strip()
-    if not token:
-        cookie_jar = getattr(request, "cookies", {}) or {}
-        token = str(cookie_jar.get(AUTH_SESSION_COOKIE_NAME, "")).strip()
-    if not token:
+    _session_secret()
+    tokens = session_tokens_from_request(request)
+    if not tokens:
         raise HTTPException(status_code=401, detail="Missing token")
-
-    try:
-        payload = _decode_custom_session_token(token, verify_exp=False)
-    except HTTPException:
-        raise
+    payload = _decode_custom_session_token(tokens[0], verify_exp=False)
 
     user_id = str(payload.get("sub") or "")
     if not user_id:
@@ -594,15 +566,9 @@ async def logout(
     user: AuthUser = Depends(get_current_user),
 ) -> dict:
     """Clear backend-managed auth session cookie."""
-    token = _custom_session_token_from_request(request)
-    if token:
-        try:
-            payload = _decode_custom_session_token(token)
-        except HTTPException:
-            payload = {}
-        session_id = str(payload.get("sid") or "")
-        if session_id:
-            await revoke_auth_session(session_id)
+    session_id = _session_id_from_request(request)
+    if session_id:
+        await revoke_auth_session(session_id)
     clear_auth_session_cookie(response, request)
     await log_audit_event(
         actor_id=user.id,
@@ -650,14 +616,7 @@ async def delete_account(
     user: AuthUser = Depends(get_current_user),
 ) -> dict:
     """Permanently delete the authenticated user's account and all data."""
-    session_id = ""
-    token = _custom_session_token_from_request(request)
-    if token:
-        try:
-            payload = _decode_custom_session_token(token)
-        except HTTPException:
-            payload = {}
-        session_id = str(payload.get("sid") or "")
+    session_id = _session_id_from_request(request)
     result = await delete_user_account(user.id)
     if result.get("error"):
         phase = str(result.get("phase") or "unknown_phase")

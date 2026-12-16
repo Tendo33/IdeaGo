@@ -18,6 +18,7 @@ from ideago.api.dependencies import (
     release_processing_report,
 )
 from ideago.api.errors import AppError, ErrorCode
+from ideago.api.report_access import assert_report_owner, owns_report
 from ideago.api.schemas import (
     PaginatedReportList,
     ReportDetailV2,
@@ -71,25 +72,6 @@ def _report_to_detail_v2(report: ResearchReport) -> ReportDetailV2:
         cost_breakdown=report.cost_breakdown,
         report_meta=report.report_meta,
     )
-
-
-async def _assert_report_owner(
-    cache: ReportRepository, report_id: str, user_id: str
-) -> None:
-    """Raise 403/404 if the report/status belongs to another user or has no owner.
-
-    Fail-close: when no owner can be resolved, treat the report as not found
-    to prevent unauthorized access to orphaned data.
-    """
-    owner_id = await cache.get_report_user_id(report_id)
-    if not owner_id:
-        status = await cache.get_status(report_id)
-        if status:
-            owner_id = status.get("user_id", "") or ""
-    if not owner_id:
-        raise AppError(404, ErrorCode.REPORT_NOT_FOUND, "Report not found")
-    if owner_id != user_id:
-        raise AppError(404, ErrorCode.REPORT_NOT_FOUND, "Report not found")
 
 
 def _parse_status_updated_at(raw_value: object) -> datetime | None:
@@ -170,7 +152,7 @@ async def get_report(
 ) -> ReportDetailV2 | JSONResponse:
     """Get a completed report by ID. Returns 202 if still processing, 404 if not found."""
     cache = get_cache()
-    await _assert_report_owner(cache, report_id, user.id)
+    await assert_report_owner(cache, report_id, user.id)
     report = await cache.get_by_id(report_id, user_id=user.id)
     if report is not None:
         return _report_to_detail_v2(report)
@@ -203,15 +185,7 @@ async def get_report_status(
 ) -> ReportRuntimeStatus:
     """Get report runtime status for processing/failed/cancelled/complete/not_found."""
     cache = get_cache()
-    owner_id = await cache.get_report_user_id(report_id)
-    if not owner_id:
-        status_payload = await cache.get_status(report_id)
-        if status_payload:
-            owner_id = status_payload.get("user_id", "") or ""
-    if not owner_id:
-        app_metrics.increment_event("report_status_not_found", reason="missing_owner")
-        return ReportRuntimeStatus(status="not_found", report_id=report_id)
-    if owner_id != user.id:
+    if not await owns_report(cache, report_id, user.id):
         app_metrics.increment_event("report_status_not_found", reason="missing_owner")
         return ReportRuntimeStatus(status="not_found", report_id=report_id)
 
@@ -262,7 +236,7 @@ async def delete_report(
 ) -> dict:
     """Delete a cached report owned by the authenticated user."""
     cache = get_cache()
-    await _assert_report_owner(cache, report_id, user.id)
+    await assert_report_owner(cache, report_id, user.id)
     deleted = await cache.delete(report_id, user_id=user.id)
     if not deleted:
         raise AppError(404, ErrorCode.REPORT_NOT_FOUND, "Report not found")
@@ -286,7 +260,7 @@ async def export_report(
 ) -> PlainTextResponse:
     """Export a report as Markdown."""
     cache = get_cache()
-    await _assert_report_owner(cache, report_id, user.id)
+    await assert_report_owner(cache, report_id, user.id)
     report = await cache.get_by_id(report_id, user_id=user.id)
     if report is None:
         raise AppError(404, ErrorCode.REPORT_NOT_FOUND, "Report not found")

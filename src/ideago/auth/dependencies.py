@@ -18,7 +18,7 @@ from fastapi import Depends, HTTPException, Request
 
 from ideago.auth import session_cache, supabase_admin
 from ideago.auth.models import AuthUser
-from ideago.auth.session import AUTH_SESSION_COOKIE_NAME
+from ideago.auth.session import decode_session_token, session_tokens_from_request
 from ideago.auth.session_store import is_auth_session_active
 from ideago.config.settings import get_settings
 from ideago.http import supabase
@@ -74,12 +74,7 @@ def reset_auth_state() -> None:
 def _verify_ideago_jwt(token: str, jwt_secret: str) -> dict[str, Any] | None:
     """Verify and decode a backend-issued JWT for custom OAuth sessions."""
     try:
-        return jwt.decode(
-            token,
-            jwt_secret,
-            algorithms=["HS256"],
-            audience="ideago-auth",
-        )
+        return decode_session_token(token, jwt_secret)
     except jwt.ExpiredSignatureError:
         logger.debug("IdeaGo JWT expired")
     except jwt.InvalidTokenError as exc:
@@ -246,9 +241,7 @@ def _extract_user_from_jwt_payload(payload: dict[str, Any]) -> AuthUser | None:
     user_id = payload.get("sub", "")
     if not user_id:
         return None
-    email = payload.get("email", "")
-    role = payload.get("role", "user")
-    return AuthUser(id=user_id, email=email, role=role)
+    return AuthUser(id=user_id, email=payload.get("email", ""))
 
 
 def _extract_user_from_api_response(data: dict[str, Any]) -> AuthUser | None:
@@ -264,11 +257,9 @@ def _extract_user_from_ideago_payload(payload: dict[str, Any]) -> AuthUser | Non
     user_id = payload.get("sub", "")
     if not user_id:
         return None
-    role = payload.get("role", "user")
     return AuthUser(
         id=user_id,
         email=payload.get("email", ""),
-        role=role,
         provider=str(payload.get("provider") or ""),
         session_id=str(payload.get("sid") or ""),
     )
@@ -333,11 +324,7 @@ async def get_optional_user(request: Request) -> AuthUser | None:
 
 
 async def _resolve_user(request: Request) -> AuthUser | None:
-    auth_header = request.headers.get("Authorization", "")
-    bearer_token = auth_header.removeprefix("Bearer ").strip()
-    cookie_jar = getattr(request, "cookies", {}) or {}
-    cookie_token = str(cookie_jar.get(AUTH_SESSION_COOKIE_NAME, "")).strip()
-    candidate_tokens = [token for token in (bearer_token, cookie_token) if token]
+    candidate_tokens = session_tokens_from_request(request)
     if not candidate_tokens:
         return None
 
@@ -406,16 +393,15 @@ async def get_current_user(
 
 
 async def _resolve_admin_role(user: AuthUser) -> AuthUser:
-    """Fetch role from profiles if not already embedded in the JWT."""
-    if user.role == "admin":
-        return user
-    try:
-        profile = await supabase_admin.get_profile(user.id)
-        if profile and profile.get("role") == "admin":
-            return user.model_copy(update={"role": "admin"})
-    except Exception:
-        logger.debug("Could not fetch profile role for admin check")
-    return user
+    """Admin comes only from ``profiles.role``, never from a token claim.
+
+    A Supabase token's ``role`` claim is the Postgres role (``authenticated``)
+    and backend tokens carry none, so the profile row is the one authority.
+    """
+    profile = await supabase_admin.get_profile(user.id)
+    if isinstance(profile, dict) and profile.get("role") == "admin":
+        return user.model_copy(update={"role": "admin"})
+    return user.model_copy(update={"role": "user"})
 
 
 async def require_admin(
