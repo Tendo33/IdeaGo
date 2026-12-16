@@ -6,7 +6,7 @@ Baseline at the cut: backend 920 passed / 1 failed (`test_settings` asserted
 the checkout directory is named `IdeaGo`); ruff, mypy, frontend lint,
 249 frontend tests and the build all green.
 
-## Status: converged (40 batches)
+## Status: converged (43 batches)
 
 - One commit per batch on top of `e53fab2`.
 - Every concern listed under "Canonical implementations" in the
@@ -18,13 +18,18 @@ the checkout directory is named `IdeaGo`); ruff, mypy, frontend lint,
   batches: three area audits (batches 17–28) and one full sweep (batches
   29–36). Every confirmed finding is either done or recorded in the task
   pool. Each range had an independent regression review (17–18, 19–24,
-  25–28, 29–36, 37–40); the 29–36 review found a test-isolation leak, fixed
-  in batch 37. Batches 38–39 took the non-visual parts of T24/T13b.
-- Final check (batch 40): backend ruff/format/mypy clean, 787 passed,
-  coverage 86.5%; frontend lint/typecheck green, 260 tests passed, build
-  green. The Docker image was not built locally (no Docker on this machine).
+  25–28, 29–36, 37–40, 41–43); the 29–36 review found a test-isolation
+  leak, fixed in batch 37. Batches 38–39 took the non-visual parts of
+  T24/T13b. [areas.md](areas.md) maps all twelve governance areas to owner,
+  guard and open items; an independent per-area verification drove batches
+  41–43.
+- Final check (batch 43): backend ruff/format/mypy clean, 787 passed,
+  coverage 86.6%; frontend lint/typecheck green, 260 tests passed, build
+  green; `pre-commit run --all-files` passes. The Docker image was not built
+  (no container runtime here); its stages were reproduced by hand and the
+  app served health, SPA and config (batch 41).
 - What remains is in [task-pool.md](task-pool.md): T13b/T24 need per-screen
-  visual review; D01–D08 need product, contract or deployment decisions.
+  visual review; D01–D09 need product, contract or deployment decisions.
   None of them blocks the others.
 
 ## Batch 1 — Supabase gateway (ADR-001)
@@ -723,3 +728,14 @@ against the code; this batch and the next fix what it found.
   items. New decision D09: the default daily quota has two sources (SQL
   `get_plan_limit` returns 5; display uses `DAILY_ANALYSIS_LIMIT`).
 - Result: backend 787 passed, mypy clean; frontend lint green.
+
+## Review of batches 41–43
+
+No regressions: the seven error responses keep their status codes and
+bodies (none carried headers before), OAuth state claims/TTL/audience and
+the 400/503 paths are unchanged, the normalised `SUPABASE_URL` keeps the
+issuer `<url>/auth/v1`, plan-limit overrides are `int >= 0` in the schema so
+real data is unaffected, and the frontend helpers are equivalent for every
+status value. Accepted difference: framer-motion's `useReducedMotion` is read
+at mount, so toggling the OS setting applies after the component remounts
+(it used to be read at click time).

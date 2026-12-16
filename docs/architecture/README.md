@@ -6,6 +6,7 @@ governance batch updates it in the same commit as the code it describes.
 - Decisions and the rules they create: [decisions.md](decisions.md)
 - Open work, ranked: [task-pool.md](task-pool.md)
 - Batch log: [progress.md](progress.md)
+- The twelve governance areas, owner and guard for each: [areas.md](areas.md)
 
 ## Product in one paragraph
 
