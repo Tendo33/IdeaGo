@@ -180,7 +180,7 @@ risks were fixed:
   errors and admin pagination existed in neither locale, so Chinese users saw
   the English fallback strings. Added to both locales.
 - Deleted test-only `HeroPanel`, `ConfidenceCard`, the unused
-  `InsightsSection`, and 101 unused translation keys per locale (591 -> 490).
+  `InsightsSection`, and 83 unused translation keys per locale (591 + 16 - 83 = 524).
 - Kept: keys built at runtime (`home.prompt*`, `report.sort.*`,
   `report.stepper.steps.*`) and the subscription strings waiting on D01.
 - Guard: `lib/i18n/__tests__/translations.test.ts` checks locale parity, that
