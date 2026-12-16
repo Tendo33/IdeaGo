@@ -6,7 +6,7 @@ Baseline at the cut: backend 920 passed / 1 failed (`test_settings` asserted
 the checkout directory is named `IdeaGo`); ruff, mypy, frontend lint,
 249 frontend tests and the build all green.
 
-## Status: converged (43 batches)
+## Status: converged (46 batches)
 
 - One commit per batch on top of `e53fab2`.
 - Every concern listed under "Canonical implementations" in the
@@ -29,7 +29,8 @@ the checkout directory is named `IdeaGo`); ruff, mypy, frontend lint,
   (no container runtime here); its stages were reproduced by hand and the
   app served health, SPA and config (batch 41).
 - What remains is in [task-pool.md](task-pool.md): T13b/T24 need per-screen
-  visual review; D01–D09 need product, contract or deployment decisions.
+  visual review; D01–D04 and D06 need product, contract or deployment
+  decisions (D05, D07, D08, D09 were decided and done in batches 44–46).
   None of them blocks the others.
 
 ## Batch 1 — Supabase gateway (ADR-001)
