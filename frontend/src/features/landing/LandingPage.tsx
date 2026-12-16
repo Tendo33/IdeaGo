@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { buttonVariants } from '@/components/ui/buttonVariants'
-import { ThemeModeMenu, type ThemeMode } from '@/components/ThemeModeMenu'
+import { ThemeModeMenu } from '@/components/ThemeModeMenu'
 import { LanguageToggle } from '@/components/LanguageToggle'
 import { isPricingEnabled } from '@/lib/featureFlags'
 import {
@@ -148,13 +148,7 @@ const DATA_SOURCES = [
 
 import { useDocumentTitle } from '@/lib/utils/useDocumentTitle'
 
-export function LandingPage({
-  themeMode,
-  onSelectThemeMode,
-}: {
-  themeMode: ThemeMode
-  onSelectThemeMode: (mode: ThemeMode) => void
-}) {
+export function LandingPage() {
   const { t } = useTranslation()
   useDocumentTitle()
 
@@ -168,7 +162,7 @@ export function LandingPage({
           {t('app.title')} {t('app.titleHighlight')}
         </Link>
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-          <ThemeModeMenu themeMode={themeMode} onSelectThemeMode={onSelectThemeMode} />
+          <ThemeModeMenu />
           <LanguageToggle />
           {isPricingEnabled() && (
             <Link

@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/Button'
+import { useTheme } from '@/components/theme/themeContext'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -52,11 +53,7 @@ export function LoginPage() {
   const [resetSent, setResetSent] = useState(false)
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
   const [captchaStatus, setCaptchaStatus] = useState<TurnstileStatus>('verifying')
-  const [turnstileTheme, setTurnstileTheme] = useState<TurnstileTheme>(() =>
-    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
-      ? 'dark'
-      : 'light',
-  )
+  const turnstileTheme: TurnstileTheme = useTheme().resolvedTheme
   const turnstileSiteKey = getRuntimeConfig().turnstileSiteKey
   const emailLanguage = (i18n.resolvedLanguage ?? i18n.language ?? 'en').toLowerCase().startsWith('zh') ? 'zh' : 'en'
   const authBlocked = !turnstileSiteKey || captchaStatus !== 'success' || !captchaToken
@@ -84,19 +81,6 @@ export function LoginPage() {
       setCaptchaStatus('unsupported')
     }
   }, [turnstileSiteKey])
-
-  useEffect(() => {
-    if (typeof document === 'undefined') return
-    const root = document.documentElement
-    const syncTheme = () => {
-      setTurnstileTheme(root.classList.contains('dark') ? 'dark' : 'light')
-    }
-
-    syncTheme()
-    const observer = new MutationObserver(syncTheme)
-    observer.observe(root, { attributes: true, attributeFilter: ['class'] })
-    return () => observer.disconnect()
-  }, [])
 
   if (user) return null
 

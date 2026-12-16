@@ -12,10 +12,11 @@ under "Pending decision" and are not started.
 lines of focus/escape/arrow handling; `UserMenu` hand-counts items. Extract
 `useMenuNavigation` after adding keyboard tests.
 
-### T24 Pager and theme ownership (visible or cross-cutting)
+### T24 One pager (visible)
 Admin and History each implement debounce + page reset + prev/next, with two
-sets of locale keys; theme mode is owned by `App` and prop-drilled while
-`LoginPage` re-derives it with a `MutationObserver`.
+sets of locale keys (`prevPage/nextPage` vs `history.previous/next`).
+Extracting `useDebouncedValue` + a `Pager` component unifies the visible copy,
+so it belongs with the T13b visual pass.
 
 ### T13b Design system adoption (needs visual review)
 38 raw `<button>` vs `<Button>`: most are menu items, chips and toggles with no

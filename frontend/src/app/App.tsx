@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/Button'
 import * as Sentry from '@sentry/react'
-import { Component, Suspense, lazy, useEffect, useState, type ReactNode, type ErrorInfo } from 'react'
+import { Component, Suspense, lazy, useEffect, type ReactNode, type ErrorInfo } from 'react'
 import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation, withTranslation, type WithTranslation } from 'react-i18next'
 import { History, ArrowLeft, AlertTriangle } from 'lucide-react'
@@ -12,7 +12,8 @@ import { isPricingEnabled } from '@/lib/featureFlags'
 import { onSessionEnd } from '@/lib/auth/token'
 import { UserMenu } from '@/features/auth/components/UserMenu'
 import { clearHistoryCache } from '@/features/history/historyCache'
-import { ThemeModeMenu, type ThemeMode } from '@/components/ThemeModeMenu'
+import { ThemeModeMenu } from '@/components/ThemeModeMenu'
+import { ThemeProvider } from '@/components/theme/ThemeProvider'
 import { LanguageToggle } from '@/components/LanguageToggle'
 import { RouteLoading } from '@/components/RouteLoading'
 
@@ -85,35 +86,6 @@ interface ErrorBoundaryProps extends WithTranslation {
   children: ReactNode
 }
 
-const THEME_MODE_STORAGE_KEY = 'ideago-theme-mode'
-const THEME_MEDIA_QUERY = '(prefers-color-scheme: dark)'
-
-function isThemeMode(value: string | null): value is ThemeMode {
-  return value === 'system' || value === 'light' || value === 'dark'
-}
-
-function getSystemPrefersDark() {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false
-  }
-  return window.matchMedia(THEME_MEDIA_QUERY).matches
-}
-
-function readStoredThemeMode(): ThemeMode {
-  if (typeof window === 'undefined') {
-    return 'system'
-  }
-  const stored = window.localStorage.getItem(THEME_MODE_STORAGE_KEY)
-  return isThemeMode(stored) ? stored : 'system'
-}
-
-function applyTheme(mode: ThemeMode, systemPrefersDark: boolean) {
-  const root = document.documentElement
-  const shouldUseDark = mode === 'dark' || (mode === 'system' && systemPrefersDark)
-  root.classList.toggle('dark', shouldUseDark)
-  root.style.colorScheme = shouldUseDark ? 'dark' : 'light'
-}
-
 function resolveDocumentLanguage(language: string | undefined): string {
   if (!language) return 'en'
   const [normalized] = language.split('-')
@@ -127,36 +99,6 @@ function useDocumentLanguageSync() {
   useEffect(() => {
     document.documentElement.lang = resolveDocumentLanguage(currentLanguage)
   }, [currentLanguage])
-}
-
-function useThemeMode() {
-  const [themeMode, setThemeMode] = useState<ThemeMode>(() => readStoredThemeMode())
-  const [systemPrefersDark, setSystemPrefersDark] = useState(() => getSystemPrefersDark())
-
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return
-
-    const mediaQueryList = window.matchMedia(THEME_MEDIA_QUERY)
-    const listener = (event: MediaQueryListEvent) => setSystemPrefersDark(event.matches)
-
-    if (typeof mediaQueryList.addEventListener === 'function') {
-      mediaQueryList.addEventListener('change', listener)
-      return () => mediaQueryList.removeEventListener('change', listener)
-    }
-
-    mediaQueryList.addListener(listener)
-    return () => mediaQueryList.removeListener(listener)
-  }, [])
-
-  useEffect(() => {
-    window.localStorage.setItem(THEME_MODE_STORAGE_KEY, themeMode)
-    applyTheme(themeMode, systemPrefersDark)
-  }, [themeMode, systemPrefersDark])
-
-  return {
-    themeMode,
-    selectThemeMode: (mode: ThemeMode) => setThemeMode(mode),
-  }
 }
 
 class ErrorBoundaryInner extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -231,13 +173,7 @@ function NotFound() {
   )
 }
 
-function NavBar({
-  themeMode,
-  onSelectThemeMode,
-}: {
-  themeMode: ThemeMode
-  onSelectThemeMode: (mode: ThemeMode) => void
-}) {
+function NavBar() {
   const { t } = useTranslation()
   const { user } = useAuth()
   return (
@@ -249,7 +185,7 @@ function NavBar({
         {t('app.title')} {t('app.titleHighlight')}
       </Link>
       <div className="flex items-center gap-2 sm:gap-3 md:gap-4 shrink-0">
-        <ThemeModeMenu themeMode={themeMode} onSelectThemeMode={onSelectThemeMode} />
+        <ThemeModeMenu />
         <LanguageToggle />
         {isPricingEnabled() && (
           <Link
@@ -275,12 +211,12 @@ function NavBar({
   )
 }
 
-function HomeOrLanding({ themeMode, onSelectThemeMode }: { themeMode: ThemeMode; onSelectThemeMode: (mode: ThemeMode) => void }) {
+function HomeOrLanding() {
   const { user } = useAuth()
-  return user ? <HomePage /> : <LandingPage themeMode={themeMode} onSelectThemeMode={onSelectThemeMode} />
+  return user ? <HomePage /> : <LandingPage />
 }
 
-function AppShell({ themeMode, onSelectThemeMode }: { themeMode: ThemeMode; onSelectThemeMode: (m: ThemeMode) => void }) {
+function AppShell() {
   const { t } = useTranslation()
   const { user, loading } = useAuth()
   const { pathname } = useLocation()
@@ -297,7 +233,7 @@ function AppShell({ themeMode, onSelectThemeMode }: { themeMode: ThemeMode; onSe
       <a href="#main-content" className="skip-to-content">
         {t('app.skipToContent')}
       </a>
-      {showNav && <NavBar themeMode={themeMode} onSelectThemeMode={onSelectThemeMode} />}
+      {showNav && <NavBar />}
       <main
         id="main-content"
         className={`pb-16 min-h-screen bg-background text-foreground overflow-x-hidden ${showNav ? 'pt-24 sm:pt-32' : ''}`}
@@ -306,7 +242,7 @@ function AppShell({ themeMode, onSelectThemeMode }: { themeMode: ThemeMode; onSe
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/auth/callback" element={<AuthCallback />} />
-            <Route path="/" element={<HomeOrLanding themeMode={themeMode} onSelectThemeMode={onSelectThemeMode} />} />
+            <Route path="/" element={<HomeOrLanding />} />
             {isPricingEnabled() && <Route path="/pricing" element={<PricingPage />} />}
             <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
             <Route path="/reports/:id" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />
@@ -323,21 +259,21 @@ function AppShell({ themeMode, onSelectThemeMode }: { themeMode: ThemeMode; onSe
 }
 
 export default function App() {
-  const { themeMode, selectThemeMode } = useThemeMode()
-
   return (
-    <ErrorBoundary>
-      <BrowserRouter>
-        <AuthProvider>
-          <AppShell themeMode={themeMode} onSelectThemeMode={selectThemeMode} />
-          <Toaster
-            position="bottom-right"
-            toastOptions={{
-              className: 'border-2 border-border bg-background text-foreground font-bold shadow-lg',
-            }}
-          />
-        </AuthProvider>
-      </BrowserRouter>
-    </ErrorBoundary>
+    <ThemeProvider>
+      <ErrorBoundary>
+        <BrowserRouter>
+          <AuthProvider>
+            <AppShell />
+            <Toaster
+              position="bottom-right"
+              toastOptions={{
+                className: 'border-2 border-border bg-background text-foreground font-bold shadow-lg',
+              }}
+            />
+          </AuthProvider>
+        </BrowserRouter>
+      </ErrorBoundary>
+    </ThemeProvider>
   )
 }

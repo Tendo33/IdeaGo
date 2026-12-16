@@ -24,7 +24,7 @@ describe('LandingPage', () => {
   it('does not show a pricing entry in the public top navigation', () => {
     render(
       <MemoryRouter>
-        <LandingPage themeMode="system" onSelectThemeMode={vi.fn()} />
+        <LandingPage />
       </MemoryRouter>,
     )
 
@@ -34,7 +34,7 @@ describe('LandingPage', () => {
   it('exposes an accessible name for the compact sign-in control', () => {
     render(
       <MemoryRouter>
-        <LandingPage themeMode="system" onSelectThemeMode={vi.fn()} />
+        <LandingPage />
       </MemoryRouter>,
     )
 
@@ -44,7 +44,7 @@ describe('LandingPage', () => {
   it('shows the theme mode toggle in the public top navigation', () => {
     render(
       <MemoryRouter>
-        <LandingPage themeMode="system" onSelectThemeMode={vi.fn()} />
+        <LandingPage />
       </MemoryRouter>,
     )
 
@@ -54,7 +54,7 @@ describe('LandingPage', () => {
   it('keeps key landing copy readable without forced truncation or line clamps', () => {
     render(
       <MemoryRouter>
-        <LandingPage themeMode="system" onSelectThemeMode={vi.fn()} />
+        <LandingPage />
       </MemoryRouter>,
     )
 

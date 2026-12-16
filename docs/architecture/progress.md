@@ -385,3 +385,14 @@ in the batches below.
   at info). Sentry capture uses `is_initialized()`/`new_scope()` instead of the
   deprecated `Hub.current`/`push_scope`, with a test.
 - Result: ruff/format/mypy clean, backend 777 passed, coverage 86.2%.
+
+## Batch 23 — One theme owner (T24 part)
+
+- Theme mode lived in `App`'s `useThemeMode` and was passed through
+  `AppShell` → `NavBar`/`HomeOrLanding` → `LandingPage` → `ThemeModeMenu`,
+  while `LoginPage` re-derived it by watching `<html class>` with a
+  `MutationObserver`. Now `components/theme/ThemeProvider` owns it and
+  `useTheme()` reads it; the props and the observer are gone.
+- No visible change: storage key, `system` following the OS, and the `<html>`
+  class/color-scheme are as before.
+- Result: frontend lint/typecheck/build green, 256 tests passed.

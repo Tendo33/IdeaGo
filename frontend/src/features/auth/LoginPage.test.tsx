@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { ThemeProvider } from '@/components/theme/ThemeProvider'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { useContext, useState } from 'react'
@@ -230,12 +231,14 @@ describe('LoginPage registration locale metadata', () => {
   })
 
   it('passes dark theme to turnstile when app is in dark mode', async () => {
-    document.documentElement.classList.add('dark')
+    localStorage.setItem('ideago-theme-mode', 'dark')
 
     render(
-      <MemoryRouter initialEntries={['/login']}>
-        <LoginPage />
-      </MemoryRouter>,
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/login']}>
+          <LoginPage />
+        </MemoryRouter>
+      </ThemeProvider>,
     )
 
     await screen.findByText('Human verification')

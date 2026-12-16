@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, Monitor, Moon, Sun } from 'lucide-react'
 
-export type ThemeMode = 'system' | 'light' | 'dark'
+import { useTheme, type ThemeMode } from '@/components/theme/themeContext'
 
 const THEME_OPTIONS: Array<{
   mode: ThemeMode
@@ -15,14 +15,9 @@ const THEME_OPTIONS: Array<{
   { mode: 'light', labelKey: 'theme.light', shortLabelKey: 'theme.lightShort', Icon: Sun },
 ]
 
-export function ThemeModeMenu({
-  themeMode,
-  onSelectThemeMode,
-}: {
-  themeMode: ThemeMode
-  onSelectThemeMode: (mode: ThemeMode) => void
-}) {
+export function ThemeModeMenu() {
   const { t } = useTranslation()
+  const { themeMode, setThemeMode: onSelectThemeMode } = useTheme()
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const containerRef = useRef<HTMLDivElement>(null)
