@@ -128,7 +128,7 @@ docker compose up -d
 Pin a release or roll back with `IMAGE_TAG`:
 
 ```bash
-IMAGE_TAG=0.3.9 docker compose up -d
+IMAGE_TAG=0.4.0 docker compose up -d
 IMAGE_TAG=sha-abc1234 docker compose up -d
 ```
 

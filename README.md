@@ -7,7 +7,7 @@
 <h3>Decision-first source intelligence that turns a rough startup idea into an evidence-backed validation report.</h3>
 
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v0.3.9-6366F1?style=flat&labelColor=0D1117" alt="Release v0.3.9" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v0.4.0-6366F1?style=flat&labelColor=0D1117" alt="Release v0.4.0" /></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-1F2937?style=flat&labelColor=0D1117&logo=python&logoColor=E5E7EB" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/Stack-FastAPI_%2B_React_19-1F2937?style=flat&labelColor=0D1117&logo=fastapi&logoColor=E5E7EB" alt="FastAPI + React 19" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-1F2937?style=flat&labelColor=0D1117" alt="License: MIT" /></a>
@@ -94,7 +94,7 @@ docker compose pull
 docker compose up -d
 ```
 
-`latest` tracks `main`. Pin a release or commit with `IMAGE_TAG=0.3.9 docker compose up -d` or `IMAGE_TAG=sha-abc1234 docker compose up -d`. To build locally from source instead, run `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
+`latest` tracks `main`. Pin a release or commit with `IMAGE_TAG=0.4.0 docker compose up -d` or `IMAGE_TAG=sha-abc1234 docker compose up -d`. To build locally from source instead, run `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
 
 ## Gallery
 

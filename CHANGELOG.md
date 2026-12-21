@@ -7,13 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
+### Added
+- **Report Progress & Intelligence Contracts**: Added Google Trends labels and filters to report progress, synced intelligence contracts, and improved report loading UX.
+
 ### Changed
-- Documented the current anonymous `main`-branch runtime more explicitly across `README`, `README_CN`, `DEPLOYMENT`, and the legacy AI documentation, including the transient `/reports/new` creation flow, `pnpm`-only frontend package management, and stable anonymous `X-Session-Id` request behavior.
-- Clarified the decision-first report presentation contract so recommendation, why-now, pain, commercial, whitespace, competitors, evidence, and confidence stay aligned across backend, frontend, and AI tooling docs.
-- Recorded the current SSE reliability model in docs: capped reconnect attempts with `/status` fallback instead of unbounded reconnect loops.
+- **Failure Isolation & GHCR Publishing**: Isolated source failures in a single boundary, switched deployment images to prebuilt multi-arch GHCR builds (`linux/amd64`, `linux/arm64`) with isolated `uv` builder stages, and refreshed `README` / `README_CN` / `DEPLOYMENT` documentation and unified `AGENTS.md` rules.
+- **Runtime & Report Flow Documentation**: Documented the anonymous `main`-branch runtime, transient `/reports/new` flow, decision-first report presentation contract, and capped SSE reconnect behavior.
 
 ### Fixed
-- Documented the hardened runtime defaults added on `main`, including safer production logging defaults, baseline CSP headers, isolated `/reports*` rate-limit buckets, and restoration of per-source runtime concurrency overrides.
+- **Container & Security Hardening**: Ensured `/app` is writable for the default SQLite database inside Docker images, hardened production logging/CSP/rate-limit defaults, and resolved Python (`pip-audit`) and frontend (`npm`) dependency security advisories.
 
 ## [0.3.9] - 2026-04-02
 
