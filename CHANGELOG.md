@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2-saas] - 2026-12-21
+
+Hosted edition on `saas`. GitHub pre-release; Docker tag is `0.4.2-saas`
+only and does not move `latest` or `0.4`.
+
+### Changed
+- **Architecture & Governance Refactor**: Consolidated API error envelopes, auth/session boundaries, Supabase URL normalization, frontend route guards, shared search/paging hooks, and database-backed default quota limits (`DAILY_ANALYSIS_LIMIT` dropped).
+- **Runtime & Toolchain**: Raised Python floor to 3.13, removed the unused `google_trends` platform, aligned Node/pnpm toolchain sources, and migrated image builds to native `amd64`/`arm64` runners with isolated `uv` stages.
+
+### Fixed
+- **Reliability & Security**: Returned HTTP `503` on profile outages, ensured `/app` is writable for SQLite in container images, isolated source failures at one boundary, and added migration snapshot and architecture guard tests.
+
 ## [0.4.1-saas] - 2026-11-30
 
 Hosted edition on `saas`. GitHub pre-release; Docker tag is `0.4.1-saas`
