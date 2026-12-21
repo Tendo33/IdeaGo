@@ -1,9 +1,11 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
+  # Image (image.yml) already runs ci.yml on v* tags; release after it succeeds
+  # instead of running the same checks a second time.
+  workflow_run:
+    workflows: [Image]
+    types: [completed]
   workflow_dispatch:
     inputs:
       tag:
@@ -11,32 +13,29 @@ on:
         required: true
         type: string
 
-# 打 v* 标签：先跑 ci.yml，通过后生成 Release notes 并创建 GitHub Release。
+# 打 v* 标签：image.yml 跑完 ci.yml 并发布镜像成功后，生成 Release notes 并创建 GitHub Release。
 # 版本号镜像由 image.yml 负责，这里不碰镜像仓库。
 # 手动触发（补发某个已有标签的 Release）时不重跑检查。
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref_name || inputs.tag }}
+  group: release-${{ inputs.tag || github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
 jobs:
-  verify:
-    if: github.event_name == 'push'
-    uses: ./.github/workflows/ci.yml
-    permissions:
-      contents: read
-
   publish-release:
     name: Publish GitHub Release
-    needs: verify
-    if: ${{ !cancelled() && (needs.verify.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -49,7 +48,7 @@ jobs:
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             TAG="${{ inputs.tag }}"
           else
-            TAG="${{ github.ref_name }}"
+            TAG="${{ github.event.workflow_run.head_branch }}"
           fi
 
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
