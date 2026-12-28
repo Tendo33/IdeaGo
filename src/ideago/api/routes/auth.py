@@ -317,6 +317,15 @@ async def _ensure_active_profile_for_user(user_id: str) -> dict[str, object]:
     raise HTTPException(status_code=404, detail="profile_not_found")
 
 
+def _resolve_turnstile_remote_ip(request: Request) -> str | None:
+    """Resolve client IP for Turnstile siteverify behind Cloudflare/proxies."""
+    if getattr(get_settings(), "trust_proxy_headers", False):
+        cf_ip = request.headers.get("CF-Connecting-IP", "").strip()
+        if cf_ip:
+            return cf_ip
+    return request.client.host if request.client else None
+
+
 async def _verify_turnstile_token(*, token: str, remote_ip: str | None = None) -> bool:
     settings = get_settings()
     secret = settings.turnstile_secret_key.strip()
@@ -371,7 +380,7 @@ async def linuxdo_start(
         raise HTTPException(status_code=400, detail="Invalid redirect_to")
     is_valid_captcha = await _verify_turnstile_token(
         token=captcha_token,
-        remote_ip=request.client.host if request.client else None,
+        remote_ip=_resolve_turnstile_remote_ip(request),
     )
     if not is_valid_captcha:
         raise HTTPException(status_code=401, detail="Invalid captcha token")

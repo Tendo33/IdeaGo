@@ -439,8 +439,10 @@ describe('LoginPage registration locale metadata', () => {
     })
   })
 
-  it('clears captcha after a failed password login attempt', async () => {
-    signInWithPasswordMock.mockResolvedValueOnce({ error: { message: 'Invalid login credentials' } })
+  it('clears captcha and resets the Turnstile widget after a failed password login attempt so the user can retry', async () => {
+    signInWithPasswordMock
+      .mockResolvedValueOnce({ error: { message: 'Invalid login credentials' } })
+      .mockResolvedValueOnce({ error: null })
 
     render(
       <MemoryRouter initialEntries={['/login']}>
@@ -460,9 +462,34 @@ describe('LoginPage registration locale metadata', () => {
     })
     fireEvent.click(screen.getAllByRole('button', { name: 'Sign In' })[0])
 
-    expect(await screen.findByText('Invalid login credentials')).toBeInTheDocument()
-
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Invalid login credentials')
+    expect(turnstileResetMock).toHaveBeenCalledWith('widget-1')
     expect(screen.getAllByText('Verifying you are human...').length).toBeGreaterThan(0)
+
+    act(() => {
+      latestTurnstileOptions?.callback?.('turnstile-token-retry')
+    })
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: 'Sign In' })[0]).toBeEnabled()
+    })
+
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'correct-password' },
+    })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Sign In' })[0])
+
+    await waitFor(() => {
+      expect(signInWithPasswordMock).toHaveBeenLastCalledWith({
+        email: 'user@example.com',
+        password: 'correct-password',
+        options: {
+          captchaToken: 'turnstile-token-retry',
+        },
+      })
+    })
+    expect(navigateMock).toHaveBeenCalledWith('/', { replace: true })
   })
 
   it('clears captcha after a failed sign up attempt', async () => {

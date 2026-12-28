@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/Button'
 import { useUiLanguage } from '@/lib/i18n/language'
 import { useTheme } from '@/components/theme/themeContext'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { supabase } from '@/lib/supabase/client'
@@ -55,6 +55,8 @@ export function LoginPage() {
   const [resetSent, setResetSent] = useState(false)
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
   const [captchaStatus, setCaptchaStatus] = useState<TurnstileStatus>('verifying')
+  const [captchaResetKey, setCaptchaResetKey] = useState(0)
+  const errorBannerRef = useRef<HTMLDivElement | null>(null)
   const turnstileTheme: TurnstileTheme = useTheme().resolvedTheme
   const turnstileSiteKey = getRuntimeConfig().turnstileSiteKey
   const emailLanguage = useUiLanguage()
@@ -63,6 +65,9 @@ export function LoginPage() {
   const resetCaptcha = useCallback(() => {
     setCaptchaToken(null)
     setCaptchaStatus(turnstileSiteKey ? 'verifying' : 'unsupported')
+    if (turnstileSiteKey) {
+      setCaptchaResetKey(previous => previous + 1)
+    }
   }, [turnstileSiteKey])
   const authCallbackUrl = buildAuthCallbackUrl(window.location.origin, 'supabase', from)
   const loginHref = buildLoginRedirectTarget(from)
@@ -83,6 +88,12 @@ export function LoginPage() {
       setCaptchaStatus('unsupported')
     }
   }, [turnstileSiteKey])
+
+  useEffect(() => {
+    if (error) {
+      errorBannerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+    }
+  }, [error])
 
   if (user) return null
 
@@ -116,13 +127,14 @@ export function LoginPage() {
         options: { redirectTo: authCallbackUrl },
       })
       if (err) {
+        resetCaptcha()
         setError(err.message)
         return
       }
     } catch {
+      resetCaptcha()
       setError(t('auth.unexpectedError'))
     } finally {
-      resetCaptcha()
       setOauthLoading(null)
     }
   }
@@ -139,7 +151,6 @@ export function LoginPage() {
         redirectTo: linuxDoCallbackUrl,
         captchaToken: nextCaptchaToken,
       })
-      resetCaptcha()
       window.location.assign(redirectUrl)
     } catch (err) {
       resetCaptcha()
@@ -160,21 +171,16 @@ export function LoginPage() {
         if (!nextCaptchaToken) {
           return
         }
-        let err: { message: string } | null = null
-        try {
-          const result = await supabase.auth.signInWithPassword({
-            email,
-            password,
-            options: {
-              captchaToken: nextCaptchaToken,
-            },
-          })
-          err = result.error
-        } finally {
+        const result = await supabase.auth.signInWithPassword({
+          email,
+          password,
+          options: {
+            captchaToken: nextCaptchaToken,
+          },
+        })
+        if (result.error) {
           resetCaptcha()
-        }
-        if (err) {
-          setError(err.message)
+          setError(result.error.message)
           return
         }
         navigate(from, { replace: true })
@@ -183,36 +189,32 @@ export function LoginPage() {
         if (!nextCaptchaToken) {
           return
         }
-        let err: { message: string } | null = null
-        let activeSession = false
-        try {
-          const result = await supabase.auth.signUp({
-            email,
-            password,
-            options: {
-              captchaToken: nextCaptchaToken,
-              emailRedirectTo: authCallbackUrl,
-              data: {
-                language: emailLanguage,
-              },
+        const result = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            captchaToken: nextCaptchaToken,
+            emailRedirectTo: authCallbackUrl,
+            data: {
+              language: emailLanguage,
             },
-          })
-          err = result.error
-          activeSession = isUsableSession(result.data?.session)
-        } finally {
+          },
+        })
+        if (result.error) {
           resetCaptcha()
-        }
-        if (err) {
-          setError(err.message)
+          setError(result.error.message)
           return
         }
+        const activeSession = isUsableSession(result.data?.session)
         if (activeSession) {
           navigate(from, { replace: true })
           return
         }
+        resetCaptcha()
         setConfirmSent(true)
       }
     } catch {
+      resetCaptcha()
       setError(t('auth.unexpectedError'))
     } finally {
       setLoading(false)
@@ -232,15 +234,16 @@ export function LoginPage() {
         redirectTo: passwordResetCallbackUrl,
         captchaToken: nextCaptchaToken,
       })
+      resetCaptcha()
       if (err) {
         setError(err.message)
         return
       }
       setResetSent(true)
     } catch {
+      resetCaptcha()
       setError(t('auth.unexpectedError'))
     } finally {
-      resetCaptcha()
       setLoading(false)
     }
   }
@@ -292,11 +295,11 @@ export function LoginPage() {
   const anyLoading = loading || oauthLoading !== null
 
   return (
-    <div className="app-shell px-4 py-12 md:py-24 min-h-[85vh] flex items-center justify-center">
-      <div className="max-w-md w-full border-4 border-border bg-card p-8 md:p-12 shadow-lg">
+    <div className="app-shell px-4 py-4 md:py-8 min-h-[calc(100vh-8rem)] flex items-center justify-center">
+      <div className="max-w-md w-full border-4 border-border bg-card p-6 md:p-8 shadow-lg">
         <Link
           to="/"
-          className="topbar-action mb-8"
+          className="topbar-action mb-6"
         >
           <ArrowLeft className="w-4 h-4 mr-2" />
           {t('nav.home', 'Home')}
@@ -309,19 +312,13 @@ export function LoginPage() {
               ? t('auth.registerTitle', 'Create Account')
               : t('auth.resetTitle', 'Reset Password')}
         </h1>
-        <p className="text-muted-foreground font-bold mb-8">
+        <p className="text-muted-foreground font-bold mb-6">
           {mode === 'login'
             ? t('auth.loginSubtitle', 'Sign in to access your reports')
             : mode === 'register'
               ? t('auth.registerSubtitle', 'Start analyzing competitors today')
               : t('auth.resetSubtitle')}
         </p>
-
-        {error && (
-          <div className="border-2 border-destructive bg-destructive/10 p-4 mb-6">
-            <p className="text-sm font-bold text-destructive">{error}</p>
-          </div>
-        )}
 
         {/* OAuth buttons — only on login/register */}
         {mode !== 'reset' && (
@@ -356,10 +353,22 @@ export function LoginPage() {
           onForgotPassword={() => { setMode('reset'); setError('') }}
           t={t}
         >
+          {error && (
+            <div
+              ref={errorBannerRef}
+              role="alert"
+              aria-live="assertive"
+              className="border-2 border-destructive bg-destructive/10 p-4"
+            >
+              <p className="text-sm font-bold text-destructive break-words">{error}</p>
+            </div>
+          )}
+
           <TurnstilePanel
             siteKey={turnstileSiteKey}
             status={captchaStatus}
             theme={turnstileTheme}
+            resetKey={captchaResetKey}
             onTokenChange={setCaptchaToken}
             onStatusChange={setCaptchaStatus}
             t={t}

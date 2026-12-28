@@ -898,6 +898,48 @@ def test_linuxdo_start_prefetch_returns_error_payload_for_invalid_captcha(
     assert body["error"]["message"] == "Invalid captcha token"
 
 
+def test_linuxdo_start_prefers_cf_connecting_ip_for_turnstile_when_proxy_trusted(
+    client,
+) -> None:
+    fake_settings = type(
+        "Settings",
+        (),
+        {
+            "linuxdo_client_id": "ld-client",
+            "linuxdo_authorize_url": "https://connect.linux.do/oauth2/authorize",
+            "linuxdo_scope": "openid profile email",
+            "auth_session_secret": "state-secret-state-secret-state-secret",
+            "frontend_app_url": "https://ideago.cc",
+            "turnstile_secret_key": "turnstile-secret",
+            "trust_proxy_headers": True,
+        },
+    )()
+    verify_mock = AsyncMock(return_value=True)
+    with (
+        patch("ideago.api.routes.auth.get_settings", return_value=fake_settings),
+        patch("ideago.api.routes.auth._verify_turnstile_token", new=verify_mock),
+    ):
+        response = client.post(
+            "/api/v1/auth/linuxdo/start",
+            headers={
+                "X-Requested-With": "IdeaGo",
+                "CF-Connecting-IP": "203.0.113.42",
+            },
+            json={
+                "redirect_to": "https://ideago.cc/auth/callback",
+                "captcha_token": "test-token",
+                "prefetch": True,
+            },
+            follow_redirects=False,
+        )
+
+    assert response.status_code == 200
+    verify_mock.assert_awaited_once_with(
+        token="test-token",
+        remote_ip="203.0.113.42",
+    )
+
+
 def test_linuxdo_callback_sets_cookie_and_redirects_to_callback(client) -> None:
     fake_settings = type(
         "Settings",

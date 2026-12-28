@@ -3,7 +3,7 @@ import type { TurnstileStatus } from './TurnstilePanel'
 
 export const TURNSTILE_SCRIPT_ID = 'cf-turnstile-script'
 export const TURNSTILE_SCRIPT_SRC =
-  'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+  'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__ideagoTurnstileOnLoad'
 
 export function getTurnstileMessage(
   t: TFunction,

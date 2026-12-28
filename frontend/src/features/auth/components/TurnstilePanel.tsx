@@ -38,6 +38,7 @@ interface TurnstilePanelProps {
   siteKey: string
   status: TurnstileStatus
   theme: TurnstileTheme
+  resetKey?: number
   onTokenChange: (token: string | null) => void
   onStatusChange: (status: TurnstileStatus) => void
   t: TFunction
@@ -47,12 +48,24 @@ export function TurnstilePanel({
   siteKey,
   status,
   theme,
+  resetKey = 0,
   onTokenChange,
   onStatusChange,
   t,
 }: TurnstilePanelProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const widgetIdRef = useRef<string | null>(null)
+  const lastResetKeyRef = useRef<number>(resetKey)
+
+  useEffect(() => {
+    if (resetKey === lastResetKeyRef.current) {
+      return
+    }
+    lastResetKeyRef.current = resetKey
+    if (widgetIdRef.current !== null) {
+      window.turnstile?.reset(widgetIdRef.current)
+    }
+  }, [resetKey])
 
   useEffect(() => {
     if (!siteKey) {
@@ -64,7 +77,7 @@ export function TurnstilePanel({
     let disposed = false
 
     const renderWidget = () => {
-      if (disposed || !containerRef.current || !window.turnstile || widgetIdRef.current) {
+      if (disposed || !containerRef.current || !window.turnstile || widgetIdRef.current !== null) {
         return
       }
 
