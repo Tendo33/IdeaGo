@@ -1,4 +1,4 @@
-# Leftovers from the main/saas branches when switching in the same worktree
+# Leftovers from the main branch when switching in the same worktree
 /.cache/
 /.coverage
 /.env

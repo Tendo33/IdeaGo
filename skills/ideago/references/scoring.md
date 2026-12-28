@@ -41,5 +41,9 @@ confidence  = clamp(round(base − penalty), 0, 100)
 `contradiction` is 0 when signals agree, ~0.5 when some evidence points the other way,
 ~1 when the evidence is split or concentrated in one narrow segment.
 
+**Platform attribution & deduplication guard:**
+- Deduplicate canonical URLs before counting `cited_evidence_items` or `platforms_with_useful_evidence` (e.g. `twitter.com` vs `x.com`, mobile `m.` links, or the same thread surfaced via both `search.py` and web search count **once**).
+- Do not let a single web-search channel masquerade as 4+ independent sources: if domain links (`reddit.com`, `x.com`, `xiaohongshu.com`, etc.) were only reached via web search snippets without direct platform retrieval or fetched thread content, note that single-channel limitation explicitly in the confidence reasons.
+
 List the reasons that moved the number, e.g. "Reddit only reachable through web search",
 "pain evidence comes from a single thread", "no pricing data found".

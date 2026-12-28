@@ -4,7 +4,7 @@
 
 **在编码 agent 里验证一条产品想法。**
 
-IdeaGo 会检索网页、Hacker News、GitHub、Reddit 和 App Store，然后写出一份决策优先的报告：结论、痛点信号、付费意愿、市场空缺、竞品、带出处的证据，以及置信度。
+IdeaGo 会检索网页、Hacker News、GitHub、App Store、Product Hunt，以及小红书、B站、X 和 Reddit，然后写出一份决策优先的报告：结论、痛点信号、付费意愿、市场空缺、竞品、带出处的证据，以及置信度。
 
 [![Python](https://img.shields.io/badge/Python_3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white)](skills/ideago/scripts/search.py)
 [![Stdlib only](https://img.shields.io/badge/Dependencies-stdlib_only-4B8BBE?style=flat-square&logo=python&logoColor=white)](skills/ideago/SKILL.md)
@@ -23,7 +23,7 @@ IdeaGo 会检索网页、Hacker News、GitHub、Reddit 和 App Store，然后写
 
 ## 这是什么
 
-这个分支把原来的托管 Web 应用换成了一个 agent skill。Web 应用仍在 `main`（自托管）和 `saas`（托管）分支上。
+这个分支提供零第三方依赖的 IdeaGo Agent Skill；完整的托管/自部署 Web 应用（FastAPI + React）统一在 [`main` 分支](https://github.com/Tendo33/IdeaGo/tree/main) 上。
 
 不是查竞品列表的工具：报告围绕「这个方向值不值得做」来组织，竞品只是其中一节。
 
@@ -53,6 +53,8 @@ ln -s "$(pwd)/skills/ideago" ~/.codex/skills/ideago
 
 GitHub 检索建议配置 `GITHUB_TOKEN` 或 `GH_TOKEN`，或者用 `gh` 登录；这是可选的，但能避免触发限流。
 
+可选配置 `AGENT_REACH_API_KEY`（对接 [Agent Reach Cloud](https://agent-reach.ai) `/v1` 接口）后，`search.py` 会额外开启小红书、B站、X 与 Reddit 原生检索（纯英文查询会自动跳过小红书与 B站，0 请求、0 扣费）；未配置时自动降级为免费源 + agent 内置网页搜索。
+
 ## 使用
 
 用自然语言提问即可：
@@ -74,10 +76,12 @@ flowchart LR
     D --> E[Hacker News]
     D --> F[GitHub]
     D --> G[App Store]
-    D --> H[网页 / Reddit<br/>agent 抓取]
+    D --> S[小红书 / B站 / X / Reddit<br/>可选 Agent Reach Cloud]
+    D --> H[网页 / Product Hunt<br/>agent 抓取与兜底]
     E --> I[抽取与去重<br/>带出处]
     F --> I
     G --> I
+    S --> I
     H --> I
     I --> J[按 scoring.md 打分<br/>机会分 + 置信度]
     J --> K[按 report-template 成文<br/>reports/日期-slug.md]
@@ -90,7 +94,7 @@ flowchart LR
     class A,K client
     class B,C,I,J service
     class D data
-    class E,F,G,H external
+    class E,F,G,S,H external
 ```
 
 直接调检索脚本也可以：
@@ -108,7 +112,7 @@ skills/ideago/
   SKILL.md                      workflow: intent → query plan → gather → extract → synthesize → report
   references/scoring.md         机会分与置信度的计算公式
   references/report-template.md 报告结构
-  scripts/search.py             HN / GitHub / App Store 检索，输出归一化 JSON
+  scripts/search.py             HN / GitHub / App Store + 可选小红书 / B站 / X / Reddit 检索，输出归一化 JSON
 examples/                       一份完整报告示例
 ```
 

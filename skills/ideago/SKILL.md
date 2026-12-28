@@ -48,24 +48,28 @@ Build 2-6 query groups, 1-4 queries each, from these families — skip ones that
 
 Every query in direct / pain / commercial groups must keep the exact anchor. No near-duplicate rewrites.
 
+**Platform query adaptation:**
+- **Chinese social sources (`xiaohongshu`, `bilibili`)**: Only query these when the idea targets Chinese users or `keywords_zh` is genuinely relevant (`search.py` automatically skips non-CJK queries with zero API calls). Combine Chinese anchors/`keywords_zh` with native user-friction and review terms (`避坑`, `劝退`, `不好用`, `吐槽`, `平替`, `测评`, `横评`) instead of literal translations of long English sentences.
+- **X (`x`)**: Keep queries short (2-5 tokens: exact product/entity anchor + pain or alternative keyword).
+
 ### 3. Gather evidence
 
 Run the sources in parallel where you can:
 
-- **Web search** (your built-in search tool) — direct competitors, pricing pages, pain and commercial queries.
-  Reddit: search with `site:reddit.com <query>` (its JSON API blocks anonymous calls); if your search
-  tool ignores `site:`, try `reddit <query>` or a domain filter option.
-  Product Hunt: `site:producthunt.com <query>`.
-- **Hacker News + GitHub (+ App Store)** via the bundled script:
+- **Structured multi-source search (`search.py`, stdlib-only)** — Hacker News, GitHub, optional App Store, plus optional Agent Reach Cloud social sources (`xiaohongshu`, `bilibili`, `x`, `reddit` when `AGENT_REACH_API_KEY` is set):
 
   ```bash
   python3 <skill-dir>/scripts/search.py all "<query 1>" "<query 2>" [--with-appstore --country us]
   ```
 
-  Add `--with-appstore` for mobile ideas (use `--country cn` for a Chinese market). Single sources:
-  `search.py hn|github|appstore ...`. GitHub uses `GITHUB_TOKEN`/`GH_TOKEN` or an existing `gh` login; anonymous search is rate-limited
-  to a few queries per minute, so keep GitHub queries to the 2-4 that matter.
-  Output is JSON `{results: [{platform, title, url, snippet, date, metrics}], errors: [...]}`.
+  - Add `--with-appstore` for mobile ideas (use `--country cn` for a Chinese market).
+  - Single sources: `search.py hn|github|appstore|xiaohongshu|bilibili|x|reddit ...`.
+  - When `AGENT_REACH_API_KEY` is configured, `all` automatically includes `x` and `reddit`, and includes `xiaohongshu` + `bilibili` only for queries containing Chinese characters (pass Chinese queries separately or call `search.py xiaohongshu "<中文检索词>"` / `search.py bilibili "<中文检索词>"`). When unset, social sources are cleanly listed under `skipped` with zero errors.
+  - GitHub uses `GITHUB_TOKEN`/`GH_TOKEN` or an existing `gh` login; anonymous search is rate-limited to a few queries per minute, so keep GitHub queries to the 2-4 that matter.
+  - Output is JSON `{results: [{platform, title, url, snippet, date, metrics}], errors: [...], skipped?: [...]}` with cross-query canonical URL deduplication.
+- **Web search** (your built-in search tool) — direct competitor homepages, pricing pages, Product Hunt (`site:producthunt.com <query>`), and fallback social discovery whenever `AGENT_REACH_API_KEY` is not configured:
+  - Reddit fallback: `site:reddit.com <query>` (Reddit's anonymous JSON API blocks unauthenticated calls); if your search tool ignores `site:`, try `reddit <query>` or a domain filter option.
+  - X / Chinese social fallback (when `AGENT_REACH_API_KEY` is unset): `site:x.com <query>`, and for Chinese ideas `site:xiaohongshu.com <中文词>` / `site:bilibili.com <中文词>`.
 
 Then **open the 5-12 most promising items** (fetch tool): competitor homepages and pricing,
 high-engagement HN/Reddit threads (comments are where pain and willingness-to-pay live),
