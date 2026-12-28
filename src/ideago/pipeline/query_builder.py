@@ -113,6 +113,9 @@ def build_query_families(
         Platform.HACKERNEWS: _build_hackernews_families,
         Platform.TAVILY: _build_tavily_families,
         Platform.REDDIT: _build_reddit_families,
+        Platform.XIAOHONGSHU: _build_xiaohongshu_families,
+        Platform.BILIBILI: _build_bilibili_families,
+        Platform.X: _build_x_families,
     }
     raw_families = builders[platform](keywords, intent, hints)
     planned_families = OrderedDict()
@@ -325,6 +328,113 @@ def _build_reddit_families(
     queries["alternative_discovery"] = alternative_queries
     queries["migration_discovery"] = migration_queries
     queries["workflow_discovery"] = workflow_queries
+    return queries
+
+
+def _select_zh_terms(keywords: list[str], intent: Intent) -> list[str]:
+    """Pick Chinese keywords or entity anchors suitable for Chinese social feeds."""
+    zh_terms = [term.strip() for term in intent.keywords_zh if term.strip()]
+    if zh_terms:
+        return zh_terms
+    cjk_entities = [
+        entity.strip()
+        for entity in [*intent.exact_entities, *intent.comparison_anchors, *keywords]
+        if entity.strip() and re.search(r"[\u4e00-\u9fff]", entity)
+    ]
+    if cjk_entities:
+        return cjk_entities
+    concise_entities = [
+        entity.strip() for entity in intent.exact_entities if entity.strip()
+    ]
+    if concise_entities:
+        return concise_entities[:2]
+    return keywords[:2]
+
+
+def _build_xiaohongshu_families(
+    keywords: list[str],
+    intent: Intent,
+    hints: dict[str, Any],
+) -> OrderedDict[str, list[str]]:
+    del hints
+    queries: OrderedDict[str, list[str]] = OrderedDict()
+    zh_terms = _select_zh_terms(keywords, intent)
+    if not zh_terms:
+        return queries
+
+    primary = zh_terms[0]
+    joined = " ".join(zh_terms[:2])
+    queries["pain_discovery"] = [
+        f"{primary} 避坑",
+        f"{joined} 不好用 劝退",
+    ]
+    queries["alternative_discovery"] = [
+        f"{primary} 平替",
+        f"{joined} 替代 推荐",
+    ]
+    queries["competitor_discovery"] = [
+        f"{joined} 推荐 对比",
+    ]
+    queries["commercial_discovery"] = [
+        f"{primary} 会员 值得买吗",
+    ]
+    return queries
+
+
+def _build_bilibili_families(
+    keywords: list[str],
+    intent: Intent,
+    hints: dict[str, Any],
+) -> OrderedDict[str, list[str]]:
+    del hints
+    queries: OrderedDict[str, list[str]] = OrderedDict()
+    zh_terms = _select_zh_terms(keywords, intent)
+    if not zh_terms:
+        return queries
+
+    primary = zh_terms[0]
+    joined = " ".join(zh_terms[:2])
+    queries["discussion_discovery"] = [
+        f"{joined} 测评",
+        f"{primary} 横评 对比",
+    ]
+    queries["pain_discovery"] = [
+        f"{primary} 缺点 避坑",
+    ]
+    queries["alternative_discovery"] = [
+        f"{primary} 平替 推荐",
+    ]
+    queries["workflow_discovery"] = [
+        f"{joined} 使用体验",
+    ]
+    return queries
+
+
+def _build_x_families(
+    keywords: list[str],
+    intent: Intent,
+    hints: dict[str, Any],
+) -> OrderedDict[str, list[str]]:
+    del hints
+    queries: OrderedDict[str, list[str]] = OrderedDict()
+    entities = [e.strip() for e in intent.exact_entities if e.strip()]
+    primary = entities[0] if entities else keywords[0]
+    joined = " ".join(keywords[:3])
+
+    queries["pain_discovery"] = [
+        f"{primary} frustrating",
+        f"{joined} broken",
+    ]
+    queries["alternative_discovery"] = [
+        f"{primary} alternative",
+        f"switched from {primary}",
+    ]
+    queries["discussion_discovery"] = [
+        joined or primary,
+    ]
+    queries["competitor_discovery"] = [
+        f"{primary} vs",
+    ]
     return queries
 
 

@@ -15,6 +15,7 @@ import httpx
 
 from ideago.models.research import Platform, RawResult
 from ideago.observability.log_config import get_logger
+from ideago.sources.agent_reach_client import AgentReachCloudClient
 from ideago.sources.base import QuerySource
 from ideago.sources.errors import SourceSearchError, json_body
 from ideago.sources.query import ResolvedQuery, resolve_queries
@@ -62,10 +63,14 @@ class RedditSource(QuerySource):
         public_fallback_limit: int = _PUBLIC_SEARCH_LIMIT_CAP,
         public_fallback_delay_seconds: float = _PUBLIC_INTER_REQUEST_DELAY,
         max_age_days: int = 0,
+        agent_reach_client: AgentReachCloudClient | None = None,
+        enable_agent_reach_fallback: bool = True,
     ) -> None:
         self._client_id = client_id
         self._client_secret = client_secret
         self._enable_public_fallback = enable_public_fallback
+        self._agent_reach_client = agent_reach_client
+        self._enable_agent_reach_fallback = enable_agent_reach_fallback
         # Reddit closed unauthenticated search.json, so the public fallback now
         # 403s on every call — verified not to be a user-agent problem. The
         # fallback path is serialized (one request at a time behind a lock), so
@@ -102,13 +107,20 @@ class RedditSource(QuerySource):
     def _has_oauth_credentials(self) -> bool:
         return bool(self._client_id and self._client_secret)
 
+    def _has_agent_reach_fallback(self) -> bool:
+        return bool(
+            self._enable_agent_reach_fallback
+            and self._agent_reach_client is not None
+            and self._agent_reach_client.is_configured()
+        )
+
     def is_available(self) -> bool:
         return bool(
             self._has_oauth_credentials()
             or (
                 not self._client_id
                 and not self._client_secret
-                and self._enable_public_fallback
+                and (self._has_agent_reach_fallback() or self._enable_public_fallback)
             )
         )
 
@@ -116,6 +128,7 @@ class RedditSource(QuerySource):
         return {
             **super()._new_diagnostics(),
             "used_public_fallback": False,
+            "used_agent_reach_fallback": False,
             "fallback_reason": "none",
         }
 
@@ -124,6 +137,8 @@ class RedditSource(QuerySource):
             return False, "none"
         if self._client_id or self._client_secret:
             return False, "partial_credentials"
+        if self._has_agent_reach_fallback():
+            return False, "missing_credentials"
         if not self._enable_public_fallback:
             return False, "disabled_by_config"
         return True, "missing_credentials"
@@ -349,8 +364,18 @@ class RedditSource(QuerySource):
         if not resolved_queries:
             return []
 
+        use_cloud_primary = (
+            not self._has_oauth_credentials()
+            and not self._client_id
+            and not self._client_secret
+            and self._has_agent_reach_fallback()
+        )
         use_public_fallback, fallback_reason = self._should_use_public_fallback()
-        if not self.is_available() and not use_public_fallback:
+        if (
+            not self.is_available()
+            and not use_public_fallback
+            and not use_cloud_primary
+        ):
             self._start_diagnostics(diagnostics, fallback_reason=fallback_reason)
             if fallback_reason == "disabled_by_config":
                 logger.info(
@@ -366,18 +391,38 @@ class RedditSource(QuerySource):
         search_diagnostics = self._start_diagnostics(
             diagnostics,
             used_public_fallback=use_public_fallback,
-            fallback_reason=fallback_reason,
+            used_agent_reach_fallback=use_cloud_primary,
+            fallback_reason="missing_credentials"
+            if use_cloud_primary
+            else fallback_reason,
         )
+        if use_cloud_primary and self._agent_reach_client is not None:
+            cloud_client = self._agent_reach_client
+            return await self._search_all(
+                resolved_queries,
+                lambda rq: cloud_client.search_platform(
+                    platform=Platform.REDDIT,
+                    upstream_platform="reddit",
+                    resolved_query=rq,
+                    limit=limit,
+                    diagnostics=search_diagnostics,
+                ),
+                self._concurrency(max_concurrency),
+                search_diagnostics,
+            )
+
         request_lock = asyncio.Lock()
         inter_request_delay = (
             self._public_fallback_delay_seconds
             if use_public_fallback
             else _INTER_REQUEST_DELAY
         )
+        oauth_cloud_fallback_triggered = False
 
         async def search_one(resolved_query: ResolvedQuery) -> list[RawResult]:
-            async with request_lock:
-                if use_public_fallback:
+            nonlocal oauth_cloud_fallback_triggered
+            if use_public_fallback:
+                async with request_lock:
                     if self._public_fallback_forbidden:
                         raise SourceSearchError(
                             self.platform.value,
@@ -389,13 +434,62 @@ class RedditSource(QuerySource):
                         resolved_query,
                         limit,
                     )
+                    await asyncio.sleep(inter_request_delay)
+                    return result
+
+            if oauth_cloud_fallback_triggered and self._agent_reach_client is not None:
+                return await self._agent_reach_client.search_platform(
+                    platform=Platform.REDDIT,
+                    upstream_platform="reddit",
+                    resolved_query=resolved_query,
+                    limit=limit,
+                    diagnostics=search_diagnostics,
+                )
+
+            fallback_status: int | None = None
+            async with request_lock:
+                if (
+                    oauth_cloud_fallback_triggered
+                    and self._agent_reach_client is not None
+                ):
+                    fallback_status = -1
                 else:
-                    result = await self._search_single_query_oauth(
-                        resolved_query,
-                        limit,
+                    try:
+                        result = await self._search_single_query_oauth(
+                            resolved_query,
+                            limit,
+                        )
+                        await asyncio.sleep(inter_request_delay)
+                        return result
+                    except SourceSearchError as exc:
+                        if (
+                            exc.status_code in {401, 403, 429}
+                            and self._has_agent_reach_fallback()
+                            and self._agent_reach_client is not None
+                        ):
+                            oauth_cloud_fallback_triggered = True
+                            fallback_status = exc.status_code
+                            search_diagnostics["used_agent_reach_fallback"] = True
+                            search_diagnostics["fallback_reason"] = (
+                                f"oauth_status_{exc.status_code}"
+                            )
+                        else:
+                            raise
+
+            if fallback_status is not None and self._agent_reach_client is not None:
+                if fallback_status > 0:
+                    logger.warning(
+                        "Reddit OAuth returned {}; falling back to Agent Reach Cloud concurrently",
+                        fallback_status,
                     )
-                await asyncio.sleep(inter_request_delay)
-            return result
+                return await self._agent_reach_client.search_platform(
+                    platform=Platform.REDDIT,
+                    upstream_platform="reddit",
+                    resolved_query=resolved_query,
+                    limit=limit,
+                    diagnostics=search_diagnostics,
+                )
+            raise SourceSearchError(self.platform.value, "Reddit search aborted")
 
         return await self._search_all(
             resolved_queries,
@@ -405,9 +499,11 @@ class RedditSource(QuerySource):
         )
 
     def _dedup_key(self, result: RawResult) -> Hashable | None:
-        return str(result.raw_data.get("post_id", "")) or None
+        return str(result.raw_data.get("post_id", "")) or result.url or None
 
     async def close(self) -> None:
         await self._client.aclose()
         await self._public_client.aclose()
         await self._auth_client.aclose()
+        if self._agent_reach_client is not None:
+            await self._agent_reach_client.close()

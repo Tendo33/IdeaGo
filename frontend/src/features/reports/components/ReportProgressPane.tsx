@@ -2,8 +2,9 @@ import { motion, useReducedMotion, AnimatePresence } from 'framer-motion'
 import type { TFunction } from 'i18next'
 import { Activity, CheckCircle2, Hash, Radar, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/Button'
 import { HorizontalStepper } from '@/features/reports/components/HorizontalStepper'
-import { PlatformIcon } from '@/features/reports/components/PlatformIcons'
+import { PlatformIcon } from '@/components/platformIcons'
 import type { PipelineEvent, Platform } from '@/lib/types/research'
 import { deriveProgressModel, type ProgressStepStatus } from '@/features/reports/model/progressModel'
 import type { LoadPhase } from '@/features/reports/hooks/useReportLifecycle'
@@ -67,7 +68,7 @@ function ProgressPreview({ events }: { events: PipelineEvent[] }) {
               transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
               className="space-y-5"
             >
-              <div className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-primary/5 text-primary text-[10px] font-bold uppercase tracking-[0.25em]">
+              <div className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold uppercase tracking-[0.2em]">
                 {model.focusLabel}
               </div>
               <h2 className="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight text-foreground leading-[1.05]">
@@ -82,29 +83,29 @@ function ProgressPreview({ events }: { events: PipelineEvent[] }) {
           {/* Metric Numbers */}
           <div className="flex flex-wrap gap-x-12 gap-y-8 pt-4">
             <div className="flex flex-col gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-muted-foreground/50">
+              <span className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
                 {t('report.progress.metrics.sourcesDone')}
               </span>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-5xl font-light font-mono tracking-tighter text-foreground">{model.completedSources}</span>
-                <span className="text-xl text-muted-foreground/40 font-light font-mono">/ {totalSources}</span>
+                <span className="text-5xl font-light font-mono tracking-tighter text-foreground tabular-nums">{model.completedSources}</span>
+                <span className="text-xl text-muted-foreground font-light font-mono tabular-nums">/ {totalSources}</span>
               </div>
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-muted-foreground/50">
+              <span className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
                 {t('report.progress.metrics.extracted')}
               </span>
-              <span className="text-5xl font-light font-mono tracking-tighter text-foreground">
+              <span className="text-5xl font-light font-mono tracking-tighter text-foreground tabular-nums">
                 {model.aggregationCount ?? model.extractionCount}
               </span>
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-muted-foreground/50">
+              <span className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
                 {t('report.progress.metrics.activeSources')}
               </span>
-              <span className="text-5xl font-light font-mono tracking-tighter text-foreground">{model.activeSources}</span>
+              <span className="text-5xl font-light font-mono tracking-tighter text-foreground tabular-nums">{model.activeSources}</span>
             </div>
           </div>
         </div>
@@ -112,12 +113,12 @@ function ProgressPreview({ events }: { events: PipelineEvent[] }) {
         {/* Dynamic Source Tracking List (Staggered) */}
         <div className="space-y-8">
           <div className="flex items-center justify-between">
-            <h3 className="text-[10px] font-bold uppercase tracking-[0.25em] text-muted-foreground/60 flex items-center gap-2">
-              <Activity className="h-3.5 w-3.5" />
+            <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground flex items-center gap-2">
+              <Activity className="h-3.5 w-3.5" strokeWidth={2} />
               {t('report.progress.searchResults')}
             </h3>
             {model.failedSources > 0 && (
-              <span className="text-[10px] text-danger font-medium uppercase tracking-widest bg-danger/5 px-2 py-0.5 rounded-full">
+              <span className="text-xs text-danger font-medium uppercase tracking-widest bg-danger/10 px-2.5 py-0.5 rounded-full">
                 {t('report.progress.failedSources', { count: model.failedSources })}
               </span>
             )}
@@ -157,17 +158,17 @@ function ProgressPreview({ events }: { events: PipelineEvent[] }) {
                       <span className={`text-base font-medium truncate transition-colors duration-500 ${isActive ? 'text-foreground' : 'text-muted-foreground'}`}>
                         {source.label}
                       </span>
-                      <span className={`text-[10px] uppercase tracking-widest transition-colors duration-500 ${isActive ? 'text-primary' : isFailed ? 'text-danger' : 'text-muted-foreground/50'}`}>
+                      <span className={`text-xs uppercase tracking-widest transition-colors duration-500 ${isActive ? 'text-primary' : isFailed ? 'text-danger' : 'text-muted-foreground'}`}>
                         {getStatusLabel(t, source.status)}
                       </span>
                     </div>
                   </div>
 
                   <div className="flex flex-col items-end pl-4 gap-1">
-                    <span className={`text-3xl font-light font-mono leading-none transition-colors duration-500 ${isActive ? 'text-primary' : 'text-foreground/80'}`}>
+                    <span className={`text-3xl font-light font-mono leading-none tabular-nums transition-colors duration-500 ${isActive ? 'text-primary' : 'text-foreground'}`}>
                       {displayCount}
                     </span>
-                    <span className="text-[9px] uppercase tracking-[0.2em] text-muted-foreground/50">
+                    <span className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
                       {t('report.progress.resultUnit')}
                     </span>
                   </div>
@@ -194,15 +195,15 @@ function ProgressPreview({ events }: { events: PipelineEvent[] }) {
         {/* Idea Profile Metadata */}
         {hasIdeaProfileContent && (
           <div className="space-y-6">
-            <h3 className="text-[10px] font-bold uppercase tracking-[0.25em] text-muted-foreground/60 flex items-center gap-2">
-              <Radar className="h-3.5 w-3.5" />
+            <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground flex items-center gap-2">
+              <Radar className="h-3.5 w-3.5" strokeWidth={2} />
               {t('report.progress.ideaProfile')}
             </h3>
 
             <div className="flex flex-col gap-6">
               {model.appType && (
                 <div className="space-y-2">
-                  <p className="text-[9px] uppercase tracking-[0.2em] text-muted-foreground/50 font-semibold">
+                  <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground font-semibold">
                     {t('report.progress.appTypeLabel')}
                   </p>
                   <div className="text-sm font-medium text-foreground">
@@ -213,13 +214,13 @@ function ProgressPreview({ events }: { events: PipelineEvent[] }) {
 
               {model.keywords.length > 0 && (
                 <div className="space-y-2.5">
-                  <p className="text-[9px] uppercase tracking-[0.2em] text-muted-foreground/50 font-semibold">
+                  <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground font-semibold">
                     {t('report.progress.keywordsLabel')}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {model.keywords.map(keyword => (
                       <span key={keyword} className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                        <Hash className="h-3 w-3 opacity-40" />
+                        <Hash className="h-3 w-3 opacity-60" strokeWidth={2} />
                         {keyword}
                       </span>
                     ))}
@@ -229,7 +230,7 @@ function ProgressPreview({ events }: { events: PipelineEvent[] }) {
 
               {model.targetScenario && (
                 <div className="space-y-2">
-                  <p className="text-[9px] uppercase tracking-[0.2em] text-muted-foreground/50 font-semibold">
+                  <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground font-semibold">
                     {t('report.progress.targetScenarioLabel')}
                   </p>
                   <div className="text-sm text-muted-foreground leading-relaxed">
@@ -243,7 +244,7 @@ function ProgressPreview({ events }: { events: PipelineEvent[] }) {
 
         {/* Timeline Log */}
         <div className="space-y-8">
-          <h3 className="text-[10px] font-bold uppercase tracking-[0.25em] text-muted-foreground/60 flex items-center gap-2">
+          <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground flex items-center gap-2">
             <div className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
             {t('report.progress.timeline')}
           </h3>
@@ -271,7 +272,7 @@ function ProgressPreview({ events }: { events: PipelineEvent[] }) {
                       <div className={`absolute left-0 top-1.5 h-6 w-6 rounded-full border-[3px] border-background flex items-center justify-center ${isLatest ? 'bg-primary' : 'bg-muted-foreground/30'}`}>
                         <div className="h-1.5 w-1.5 rounded-full bg-background" />
                       </div>
-                      <span className={`text-[10px] font-mono tracking-widest ${isLatest ? 'text-primary' : 'text-muted-foreground/60'}`}>
+                      <span className={`text-xs font-mono tracking-widest tabular-nums ${isLatest ? 'text-primary' : 'text-muted-foreground'}`}>
                         STEP {String(model.feed.length - index).padStart(2, '0')}
                       </span>
                       <p className={`text-sm leading-relaxed ${isLatest ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>
@@ -326,15 +327,17 @@ export function ReportProgressPane({
 
       {(loadPhase === 'processing' || !reportId) && !isComplete && (
         <div className="flex justify-center pb-24">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={onCancel}
-            className="group inline-flex items-center gap-2 px-6 py-3 rounded-full text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground transition-all duration-300 hover:text-danger hover:bg-danger/5"
+            className="group gap-2 px-6 py-3 text-xs font-bold uppercase tracking-[0.16em] hover:text-danger hover:bg-danger/10"
             aria-label={t('report.progress.cancel')}
           >
-            <XCircle className="h-4 w-4 transition-transform group-hover:scale-110" />
+            <XCircle className="h-4 w-4 transition-transform group-hover:scale-110" strokeWidth={2} />
             {t('report.progress.cancel')}
-          </button>
+          </Button>
         </div>
       )}
     </section>

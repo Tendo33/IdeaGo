@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, ReceiptText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/Button'
 import type { EvidenceSummary } from '@/lib/types/research'
 import { EvidenceSummaryPanel } from './EvidenceSummaryPanel'
 
@@ -20,19 +21,23 @@ export function EvidenceCostCard({ evidenceSummary }: EvidenceCostCardProps) {
     <div className="card space-y-6">
       <div className="flex items-center justify-between gap-4">
         <h3 className="inline-flex items-center gap-2 text-sm font-semibold font-heading text-foreground">
-          <ReceiptText className="h-4 w-4 text-cta" />
+          <ReceiptText className="h-4 w-4 text-cta" strokeWidth={2} />
           {t('report.transparency.evidence.title')}
         </h3>
         {evidenceItems.length > 3 && (
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="inline"
             onClick={() => setExpanded(prev => !prev)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-none px-1 py-0.5 text-xs font-bold uppercase tracking-wider text-muted-foreground transition-colors hover:text-cta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="font-bold uppercase tracking-wider hover:text-cta hover:bg-transparent"
           >
             <ChevronDown
               className={`h-3.5 w-3.5 transition-transform duration-300 ease-out ${expanded ? 'rotate-180' : ''}`}
+              strokeWidth={2}
             />
             {expanded ? t('report.hero.showLess') : t('report.hero.readMore')}
-          </button>
+          </Button>
         )}
       </div>
 

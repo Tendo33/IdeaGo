@@ -7,23 +7,8 @@ under "Pending decision" and are not started.
 
 ## Ready
 
-### T24 One pager (visible)
-The search debounce and page reset are shared since batch 38
-(`lib/utils/useSearchPaging`). What remains is visible: Admin shows
-"n / total" with `history.previous/next` ("Previous"), History shows a
-"Page n" badge with `history.prevPage/nextPage` ("Previous page"), with
-different spacing. One `Pager` means choosing one look and one copy, so it
-belongs with the T13b visual pass.
-
-### T13b Design system adoption (needs visual review)
-Decided 2026-12-16: next round, as one visual pass with T24.
-Batch 39 moved the eight raw `<button>`s that already used `buttonVariants`
-to `<Button>` (same markup) and added a lint rule against the pattern. The
-~30 left are menu items, chips, toggles, auth-provider buttons, the search
-submit and top-bar actions with no matching variant; adding `link`/`chip`/`menuItem` variants and migrating
-changes visuals, so it needs a browser pass per screen. The app and landing
-top bars differ on purpose (blur, hover motion, pricing colour); unifying them
-is a design call. Arbitrary `text-[10px]` sizes belong to the same pass.
+None. Every non-decision item is resolved; remaining items sit under "Pending
+decision".
 
 ## Pending decision
 

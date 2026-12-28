@@ -170,3 +170,34 @@ quota request as "no quota shown".
 
 **Enforced by** `tests/test_architecture.py::test_routes_do_not_remap_dependency_errors`
 and the handler test in `tests/test_api.py`.
+
+## ADR-008 One Agent Reach Cloud client, decoupled from hosted auth and billing
+
+Status: accepted
+
+**Context.** Adding Xiaohongshu, Bilibili and X as live sources — plus an
+optional commercial fallback for Reddit when OAuth credentials are absent or
+throttled — talks to the Agent Reach Cloud HTTP `/v1` API
+(`POST /v1/search` and `GET /v1/tasks/{uuid}` with `idempotency_key` and an API
+key). Scattering `/v1/search` calls, task-polling loops or `agent_reach_api_key`
+reads across individual sources would duplicate idempotency handling (risking
+double billing or 409 conflicts on retries) and make key redaction harder to
+audit. Coupling the client to hosted `auth/`, `billing/` or `http/supabase.py`
+would also block future backporting to `main`.
+
+**Decision.**
+- `ideago.sources.agent_reach_client` (`AgentReachCloudClient`) is the only
+  module that builds Agent Reach Cloud `/v1/*` requests, holds the runtime API
+  key header, generates per-query idempotency keys and polls queued `202`
+  `task_ref` handles.
+- Concrete `QuerySource` adapters (`XiaohongshuSource`, `BilibiliSource`,
+  `XSource`) and `RedditSource`'s optional cloud fallback share one injected
+  `AgentReachCloudClient` instance created in `api/dependencies.py` and closed
+  during shutdown.
+- Neither `agent_reach_client` nor the Agent Reach sources may import `auth`,
+  `billing` or `http/supabase`; availability and platform allowlists are driven
+  purely by `Settings`.
+
+**Enforced by** `tests/test_architecture.py`:
+`test_agent_reach_cloud_calls_go_through_one_client` and
+`test_packages_only_import_lower_layers`.

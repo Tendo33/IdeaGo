@@ -3,6 +3,8 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  color-scheme: light;
+
   /* High contrast, stark off-white background */
   --background: oklch(0.99 0.01 100);
   --foreground: oklch(0.15 0 0); /* Near black */
@@ -13,37 +15,37 @@
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.15 0 0);
 
-  /* Striking Electric Blue for primary */
-  --primary: oklch(0.6 0.2 260);
+  /* Striking Electric Blue calibrated for >=5.2:1 WCAG AA with primary-foreground */
+  --primary: oklch(0.51 0.21 260);
   --primary-foreground: oklch(0.99 0 0);
 
   --secondary: oklch(0.95 0 0);
   --secondary-foreground: oklch(0.15 0 0);
 
   --muted: oklch(0.92 0.01 260);
-  --muted-foreground: oklch(0.4 0.02 260);
+  --muted-foreground: oklch(0.38 0.02 260);
 
-  --text-dim: oklch(0.5 0.02 260);
+  --text-dim: oklch(0.42 0.02 260);
 
   --accent: oklch(0.9 0.03 260);
   --accent-foreground: oklch(0.15 0 0);
 
-  --destructive: oklch(0.6 0.2 25); /* Bold Red/Orange */
+  --destructive: oklch(0.51 0.2 25); /* Bold Red/Orange >=5.0:1 WCAG AA */
   --destructive-foreground: oklch(1 0 0);
 
   --border: oklch(0.15 0 0); /* Black borders for brutalism */
   --input: oklch(0.15 0 0);
-  --ring: oklch(0.6 0.2 260);
+  --ring: oklch(0.51 0.21 260);
 
   /* Bold chart colors */
-  --chart-1: oklch(0.6 0.2 260);
-  --chart-2: oklch(0.6 0.2 25);
-  --chart-3: oklch(0.7 0.15 150);
-  --chart-4: oklch(0.5 0.2 300);
-  --chart-5: oklch(0.8 0.15 80);
+  --chart-1: oklch(0.51 0.21 260);
+  --chart-2: oklch(0.51 0.2 25);
+  --chart-3: oklch(0.52 0.16 150);
+  --chart-4: oklch(0.48 0.2 300);
+  --chart-5: oklch(0.62 0.15 80);
 
-  --warning: oklch(0.8 0.2 80);
-  --success: oklch(0.6 0.2 150);
+  --warning: oklch(0.48 0.13 75);
+  --success: oklch(0.48 0.16 150);
   --success-foreground: oklch(0.99 0.01 150);
 
   --font-sans: 'DM Sans', system-ui, sans-serif;
@@ -70,6 +72,8 @@
 }
 
 .dark {
+  color-scheme: dark;
+
   /* Deep charcoal background with subtle blue tint */
   --background: oklch(0.15 0.005 260);
   --foreground: oklch(0.98 0 0); /* Off white */
@@ -80,24 +84,30 @@
   --popover: oklch(0.18 0.005 260);
   --popover-foreground: oklch(0.98 0 0);
 
-  --primary: oklch(0.7 0.2 260); /* Brighter blue for dark mode */
-  --primary-foreground: oklch(0.1 0.01 260);
+  --primary: oklch(0.73 0.17 260); /* Brighter blue for dark mode >=7:1 with dark fg */
+  --primary-foreground: oklch(0.11 0.02 260);
 
   --secondary: oklch(0.25 0.005 260);
   --secondary-foreground: oklch(0.98 0 0);
 
   --muted: oklch(0.25 0.005 260);
-  --muted-foreground: oklch(0.7 0 0);
+  --muted-foreground: oklch(0.76 0.01 260);
 
-  --text-dim: oklch(0.6 0 0);
+  --text-dim: oklch(0.68 0.01 260);
 
   --accent: oklch(0.25 0.005 260);
   --accent-foreground: oklch(0.98 0 0);
 
+  --destructive: oklch(0.72 0.18 25);
+  --destructive-foreground: oklch(0.12 0.02 25);
+
+  --warning: oklch(0.82 0.16 80);
+  --success: oklch(0.76 0.16 150);
+  --success-foreground: oklch(0.11 0.04 150);
+
   --border: oklch(0.98 0 0); /* White borders for brutalism in dark mode */
   --input: oklch(0.98 0 0);
-  --ring: oklch(0.7 0.2 260);
-  --success-foreground: oklch(0.1 0.05 150);
+  --ring: oklch(0.73 0.17 260);
 }
 
 @theme inline {
@@ -206,7 +216,7 @@
   }
 
   .topbar-action {
-    @apply min-h-12 min-w-12 inline-flex items-center justify-center gap-2 border-2 border-border bg-background px-4 font-semibold tracking-wide text-foreground transition-all duration-150 ease-brutal cursor-pointer shadow;
+    @apply min-h-11 min-w-11 sm:min-h-12 sm:min-w-12 inline-flex items-center justify-center gap-2 border-2 border-border bg-background px-2.5 sm:px-4 font-semibold tracking-wide text-foreground transition-all duration-150 ease-brutal cursor-pointer shadow;
   }
   .topbar-action:hover {
     @apply translate-x-[1px] translate-y-[1px] shadow-sm bg-muted;
@@ -226,9 +236,14 @@
   body {
     margin: 0;
     @apply bg-background text-foreground font-sans selection:bg-primary selection:text-primary-foreground;
-    letter-spacing: var(--tracking-normal);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    letter-spacing: var(--tracking-normal);
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
   }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-heading);
@@ -264,5 +279,20 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  [data-stagger-reveal],
+  [data-motion-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  button:disabled {
+    opacity: 1;
+    background-color: Canvas;
+    color: CanvasText;
+    border-style: dashed;
+    border-color: GrayText;
   }
 }

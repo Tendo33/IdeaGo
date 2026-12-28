@@ -2,9 +2,11 @@ import { useState, memo } from 'react'
 import { ExternalLink, ThumbsUp, ThumbsDown, DollarSign, ChevronDown, Globe } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import { getCompetitorDomId, getCompetitorId } from '@/features/reports/model/competitor'
+import { getPlatformDisplayName } from '@/lib/i18n/platforms'
 import { RelevanceRing } from './RelevanceRing'
-import { PlatformIcon } from './PlatformIcons'
+import { PlatformIcon } from '@/components/platformIcons'
 import type { Competitor } from '@/lib/types/research'
 import { safeHttpUrl, safeUrlHostname } from '@/lib/utils/safeUrl'
 
@@ -80,7 +82,7 @@ export const CompetitorCard = memo(function CompetitorCard({
           <div className="flex items-center gap-2.5 mb-2 flex-wrap">
             <span className="text-sm font-mono text-muted-foreground font-bold">{String(rank).padStart(2, '0')}</span>
             {isFeatured && (
-              <Badge variant="outline" className="px-2.5 py-0.5 text-[10px] bg-foreground text-background">
+              <Badge variant="outline" className="px-2.5 py-0.5 text-xs bg-foreground text-background">
                 {t('report.competitors.top')}
               </Badge>
             )}
@@ -95,7 +97,7 @@ export const CompetitorCard = memo(function CompetitorCard({
             {competitor.one_liner}
           </p>
         </div>
-        <RelevanceRing score={competitor.relevance_score} size={isFeatured ? 48 : 40} />
+        <RelevanceRing score={competitor.relevance_score} size={isFeatured ? 48 : 44} />
       </div>
 
       {/* Feature Tags */}
@@ -164,10 +166,11 @@ export const CompetitorCard = memo(function CompetitorCard({
           <div className="flex flex-wrap gap-2 shrink-0 max-w-[200px]">
             {competitor.source_platforms.map(p => {
               const Icon = PlatformIcon[p] || Globe
+              const label = getPlatformDisplayName(p, t)
               return (
-                <span key={p} className="inline-flex items-center text-muted-foreground" title={p}>
+                <span key={p} className="inline-flex items-center text-muted-foreground" title={label}>
                   <Icon className="w-4 h-4" />
-                  <span className="sr-only">{p}</span>
+                  <span className="sr-only">{label}</span>
                 </span>
               )
             })}
@@ -186,26 +189,28 @@ export const CompetitorCard = memo(function CompetitorCard({
 
         <div className="flex items-center gap-3 w-full sm:w-auto shrink-0 justify-between sm:justify-end">
           {onToggleCompare && (
-            <button
+            <Button
+              type="button"
+              variant={compareSelected ? 'chipActive' : 'chip'}
+              size="sm"
               onClick={e => { e.stopPropagation(); onToggleCompare(getCompetitorId(competitor)) }}
-              className={`text-xs font-bold uppercase tracking-wider px-3 min-h-[44px] rounded-none border-2 cursor-pointer transition-all duration-200 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
-                compareSelected
-                  ? 'border-cta bg-cta text-primary-foreground shadow-sm'
-                  : 'border-border text-muted-foreground hover:border-cta/50 hover:text-cta hover:bg-cta/5'
-              }`}
+              className="px-3 font-bold uppercase tracking-wider"
               aria-pressed={Boolean(compareSelected)}
             >
               {compareSelected ? t('report.competitors.compareSelected') : t('report.competitors.compareUnselected')}
-            </button>
+            </Button>
           )}
           {!isFeatured && hasMore && (
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => setIsExpanded(prev => !prev)}
-              className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-cta transition-colors cursor-pointer min-h-[44px] px-2 -mr-2 rounded-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none group"
+              className="gap-1.5 font-bold uppercase tracking-wider px-2 -mr-2 hover:text-cta hover:bg-transparent"
             >
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-300 ease-out ${isExpanded ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-300 ease-out ${isExpanded ? 'rotate-180' : ''}`} strokeWidth={2} />
               {isExpanded ? t('report.competitors.less') : t('report.competitors.details')}
-            </button>
+            </Button>
           )}
         </div>
       </div>

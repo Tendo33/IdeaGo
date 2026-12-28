@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import i18n from 'i18next'
 import { EvidenceCostCard } from '@/features/reports/components/EvidenceCostCard'
 import type { EvidenceSummary } from '@/lib/types/research'
 
@@ -95,6 +96,10 @@ const evidenceSummary: EvidenceSummary = {
 }
 
 describe('EvidenceCostCard', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
   it('renders inspectable evidence and trust metadata', () => {
     render(<EvidenceCostCard evidenceSummary={evidenceSummary} />)
 
@@ -103,9 +108,9 @@ describe('EvidenceCostCard', () => {
     expect(screen.getByText('Trust metadata')).toBeInTheDocument()
     expect(screen.getByText('market: 1')).toBeInTheDocument()
     expect(screen.getByText('recent: 2')).toBeInTheDocument()
-    expect(screen.getByText('platform: github')).toBeInTheDocument()
+    expect(screen.getByText('platform: GitHub')).toBeInTheDocument()
     expect(screen.getByText('Trust warnings')).toBeInTheDocument()
-    expect(screen.getByText('Degraded sources: reddit')).toBeInTheDocument()
+    expect(screen.getByText('Degraded sources: Reddit')).toBeInTheDocument()
     expect(screen.getByText('Evidence conflicts outside the early-adopter segment.')).toBeInTheDocument()
     expect(screen.getByText('family: competitor_discovery')).toBeInTheDocument()
     expect(screen.getByText('query: alpha integration coverage')).toBeInTheDocument()
@@ -132,5 +137,26 @@ describe('EvidenceCostCard', () => {
     expect(
       screen.getByText('No specific evidence snippets are available for this report.'),
     ).toBeInTheDocument()
+  })
+
+  it('renders localized Chinese trust headings and platform names in zh locale', async () => {
+    await i18n.changeLanguage('zh')
+    render(
+      <EvidenceCostCard
+        evidenceSummary={{
+          ...evidenceSummary,
+          source_platforms: ['xiaohongshu', 'bilibili'],
+          degraded_sources: ['bilibili'],
+        }}
+      />,
+    )
+
+    expect(screen.getByText('核心证据摘要')).toBeInTheDocument()
+    expect(screen.getByText('可信度元数据')).toBeInTheDocument()
+    expect(screen.getByText('平台: 小红书')).toBeInTheDocument()
+    expect(screen.getByText('平台: B站')).toBeInTheDocument()
+    expect(screen.getByText('可信度提示')).toBeInTheDocument()
+    expect(screen.getByText('降级来源: B站')).toBeInTheDocument()
+    expect(screen.getByText('词族: competitor_discovery')).toBeInTheDocument()
   })
 })

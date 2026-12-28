@@ -7,6 +7,7 @@ import hashlib
 from datetime import UTC, datetime
 from enum import Enum
 from typing import Any, cast
+from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 from pydantic import Field, field_validator
@@ -23,6 +24,109 @@ class Platform(str, Enum):
     APPSTORE = "appstore"
     PRODUCT_HUNT = "producthunt"
     REDDIT = "reddit"
+    XIAOHONGSHU = "xiaohongshu"
+    BILIBILI = "bilibili"
+    X = "x"
+
+
+_HOST_ALIASES: dict[str, str] = {
+    "twitter.com": "x.com",
+    "mobile.twitter.com": "x.com",
+    "mobile.x.com": "x.com",
+    "old.reddit.com": "reddit.com",
+    "new.reddit.com": "reddit.com",
+    "np.reddit.com": "reddit.com",
+    "sh.reddit.com": "reddit.com",
+}
+
+_PLATFORM_DISPLAY_NAMES_EN: dict[Platform, str] = {
+    Platform.GITHUB: "GitHub",
+    Platform.TAVILY: "Tavily",
+    Platform.HACKERNEWS: "Hacker News",
+    Platform.APPSTORE: "App Store",
+    Platform.PRODUCT_HUNT: "Product Hunt",
+    Platform.REDDIT: "Reddit",
+    Platform.XIAOHONGSHU: "Xiaohongshu",
+    Platform.BILIBILI: "Bilibili",
+    Platform.X: "X",
+}
+
+_PLATFORM_DISPLAY_NAMES_ZH: dict[Platform, str] = {
+    **_PLATFORM_DISPLAY_NAMES_EN,
+    Platform.XIAOHONGSHU: "小红书",
+    Platform.BILIBILI: "B站",
+}
+
+
+def format_platform_display_name(
+    platform: Platform,
+    output_language: str = "en",
+) -> str:
+    """Return human-readable localized brand name for *platform*."""
+    table = (
+        _PLATFORM_DISPLAY_NAMES_ZH
+        if output_language.strip().lower().startswith("zh")
+        else _PLATFORM_DISPLAY_NAMES_EN
+    )
+    return table.get(platform, platform.value)
+
+
+def infer_platform_from_url(url: str) -> Platform | None:
+    """Infer a dedicated ``Platform`` when *url* belongs to a known platform host."""
+    if not url or not url.strip():
+        return None
+    try:
+        host = urlsplit(url.strip().lower()).netloc
+    except ValueError:
+        return None
+    host = host.split(":", 1)[0].removeprefix("www.").removeprefix("m.")
+    host = _HOST_ALIASES.get(host, host)
+    if not host:
+        return None
+
+    if (
+        host == "xiaohongshu.com"
+        or host.endswith(".xiaohongshu.com")
+        or host == "xhslink.com"
+    ):
+        return Platform.XIAOHONGSHU
+    if host == "bilibili.com" or host.endswith(".bilibili.com") or host == "b23.tv":
+        return Platform.BILIBILI
+    if host == "x.com":
+        return Platform.X
+    if host == "reddit.com" or host.endswith(".reddit.com") or host == "redd.it":
+        return Platform.REDDIT
+    if host in {"github.com", "gist.github.com"}:
+        return Platform.GITHUB
+    if host == "producthunt.com" or host.endswith(".producthunt.com"):
+        return Platform.PRODUCT_HUNT
+    if host == "apps.apple.com":
+        return Platform.APPSTORE
+    if host == "news.ycombinator.com":
+        return Platform.HACKERNEWS
+    return None
+
+
+def canonical_url_identity(url: str) -> str:
+    """Normalize a URL so cross-source duplicates (e.g. twitter.com vs x.com) match."""
+    if not url or not url.strip():
+        return ""
+    try:
+        parsed = urlsplit(url.strip())
+    except ValueError:
+        return ""
+    host = (
+        parsed.netloc.lower().split(":", 1)[0].removeprefix("www.").removeprefix("m.")
+    )
+    host = _HOST_ALIASES.get(host, host)
+    if not host:
+        return ""
+    path = parsed.path.rstrip("/")
+    if host == "news.ycombinator.com" and parsed.query:
+        item_id = parse_qs(parsed.query).get("id", [""])[0]
+        if item_id:
+            return f"{host}{path}?id={item_id}"
+    return f"{host}{path}".lower()
 
 
 class RawResult(BaseModel):

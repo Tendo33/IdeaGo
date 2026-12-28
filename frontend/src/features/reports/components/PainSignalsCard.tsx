@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { ChevronDown, ExternalLink, Flame, Link2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/Button'
+import { PlatformBadge } from '@/features/reports/components/PlatformBadge'
 import type { PainSignal } from '@/lib/types/research'
 import { safeHttpUrl, safeUrlHostname } from '@/lib/utils/safeUrl'
 import { toPercent } from '@/features/reports/model/format'
@@ -17,7 +19,7 @@ export function PainSignalsCard({ signals }: PainSignalsCardProps) {
     <div className="card h-full space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 border border-border bg-background px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+          <div className="inline-flex items-center gap-2 border border-border bg-background px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
             <Flame className="h-3.5 w-3.5 text-danger" />
             {t('report.pain.badge')}
           </div>
@@ -26,10 +28,10 @@ export function PainSignalsCard({ signals }: PainSignalsCardProps) {
           </h3>
         </div>
         <div className="border border-border bg-muted/40 px-3 py-2 text-right">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
             {t('report.pain.themes')}
           </p>
-          <p className="mt-1 text-lg font-bold text-foreground">{signals.length}</p>
+          <p className="mt-1 text-lg font-bold text-foreground tabular-nums">{signals.length}</p>
         </div>
       </div>
 
@@ -52,14 +54,14 @@ export function PainSignalsCard({ signals }: PainSignalsCardProps) {
                     </p>
                   ) : null}
                 </div>
-                <span className="shrink-0 border border-danger/25 bg-danger/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-danger">
+                <span className="shrink-0 border border-danger/25 bg-danger/10 px-2.5 py-1 text-xs font-bold uppercase tracking-[0.14em] text-danger">
                   {t('report.pain.intense', { value: intensity })}
                 </span>
               </div>
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <div>
-                  <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                  <div className="mb-1 flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
                     <span>{t('report.pain.intensity')}</span>
                     <span>{intensity}%</span>
                   </div>
@@ -71,7 +73,7 @@ export function PainSignalsCard({ signals }: PainSignalsCardProps) {
                   </div>
                 </div>
                 <div>
-                  <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                  <div className="mb-1 flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
                     <span>{t('report.pain.frequency')}</span>
                     <span>{frequency}%</span>
                   </div>
@@ -84,14 +86,9 @@ export function PainSignalsCard({ signals }: PainSignalsCardProps) {
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-wrap items-start gap-2">
+              <div className="mt-4 flex flex-wrap items-center gap-2">
                 {signal.source_platforms.slice(0, 3).map(platform => (
-                  <span
-                    key={`${signal.theme}-${platform}`}
-                    className="border border-border bg-background px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground"
-                  >
-                    {platform}
-                  </span>
+                  <PlatformBadge key={`${signal.theme}-${platform}`} platform={platform} />
                 ))}
                 {evidenceCount > 0 ? (
                   <EvidenceLinksDisclosure
@@ -133,18 +130,21 @@ function EvidenceLinksDisclosure({
 
   return (
     <div className="space-y-2">
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size="xs"
         onClick={() => setOpen(current => !current)}
         aria-expanded={open}
-        className="inline-flex items-center gap-1.5 border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-cta hover:text-cta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="border bg-background px-2.5 py-1 text-xs font-medium hover:border-cta hover:text-cta"
       >
-        <Link2 className="h-3 w-3 text-muted-foreground" />
+        <Link2 className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={2} />
         <span>{label}</span>
         <ChevronDown
-          className={`h-3 w-3 text-muted-foreground transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+          className={`h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+          strokeWidth={2}
         />
-      </button>
+      </Button>
 
       {open ? (
         <div className="flex flex-wrap gap-2">
@@ -155,9 +155,9 @@ function EvidenceLinksDisclosure({
               target="_blank"
               rel="noopener noreferrer"
               referrerPolicy="no-referrer"
-              className="inline-flex items-center gap-1.5 border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-cta hover:text-cta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="inline-flex min-h-[32px] items-center gap-1.5 border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-cta hover:text-cta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <ExternalLink className="h-3 w-3 text-muted-foreground" />
+              <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={2} />
               <span>{buildEvidenceLinkLabel(url, index, fallbackLabel)}</span>
             </a>
           ))}

@@ -392,28 +392,32 @@ export function LoginPage() {
           {mode === 'login' ? (
             <p className="text-sm font-bold text-muted-foreground">
               {t('auth.noAccount')}{' '}
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="inline"
                 onClick={() => { setMode('register'); setError('') }}
-                className="inline-flex min-h-[44px] items-center text-primary underline underline-offset-4 hover:text-foreground transition-colors cursor-pointer"
+                className="min-h-[44px] text-sm font-bold"
               >
                 {t('auth.signUp', 'Sign Up')}
-              </button>
+              </Button>
             </p>
           ) : (
             <p className="text-sm font-bold text-muted-foreground">
               {mode === 'register' ? t('auth.hasAccount') : t('auth.rememberPassword')}{' '}
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="inline"
                 onClick={() => { setMode('login'); setError('') }}
-                className="inline-flex min-h-[44px] items-center text-primary underline underline-offset-4 hover:text-foreground transition-colors cursor-pointer"
+                className="min-h-[44px] text-sm font-bold"
               >
                 {t('auth.signIn', 'Sign In')}
-              </button>
+              </Button>
             </p>
           )}
 
-          <p className="mt-4 text-xs text-muted-foreground/70">
+          <p className="mt-4 text-xs text-muted-foreground">
             {t('auth.legalNotice', 'By continuing, you agree to our')}{' '}
             <Link to="/terms" className="inline-flex min-h-[44px] items-center underline underline-offset-2 hover:text-foreground transition-colors">
               {t('legal.termsTitle', 'Terms of Service')}

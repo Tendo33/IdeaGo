@@ -387,3 +387,46 @@ def test_every_error_code_is_raised() -> None:
                 used.add(node.attr)
     unused = sorted(member.name for member in ErrorCode if member.name not in used)
     assert not unused, f"ErrorCode members never raised: {unused}"
+
+
+# ADR-008: one Agent Reach Cloud client, decoupled from hosted auth/billing/Supabase.
+_AGENT_REACH_CLIENT = "sources/agent_reach_client.py"
+_AGENT_REACH_KEY_READERS = {
+    _AGENT_REACH_CLIENT,
+    "config/settings.py",
+    "api/dependencies.py",
+}
+
+
+def test_agent_reach_cloud_calls_go_through_one_client() -> None:
+    offenders: list[str] = []
+    for path in _modules():
+        rel = _rel(path)
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        if rel not in {_AGENT_REACH_CLIENT, "config/settings.py"}:
+            for lineno, value in _string_constants(tree):
+                if (
+                    "agent-reach.ai" in value
+                    or "/v1/search" in value
+                    or "/v1/tasks/" in value
+                ):
+                    offenders.append(f"{rel}:{lineno} ({value!r})")
+        if rel not in _AGENT_REACH_KEY_READERS:
+            for node in ast.walk(tree):
+                if (
+                    isinstance(node, ast.Attribute)
+                    and node.attr == "agent_reach_api_key"
+                ):
+                    offenders.append(f"{rel}:{node.lineno} reads agent_reach_api_key")
+        if rel.startswith("sources/"):
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and (node.module or "").startswith(
+                    ("ideago.auth", "ideago.billing", "ideago.http.supabase")
+                ):
+                    offenders.append(
+                        f"{rel}:{node.lineno} couples sources to {node.module}"
+                    )
+    assert not offenders, (
+        "Route all Agent Reach Cloud HTTP calls through "
+        f"ideago.sources.agent_reach_client without hosted coupling: {offenders}"
+    )

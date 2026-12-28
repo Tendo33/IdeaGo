@@ -2,6 +2,7 @@ import { useId, useMemo } from 'react'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Competitor } from '@/lib/types/research'
+import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { ComparePanelDesktopTable } from './ComparePanelDesktopTable'
 import { ComparePanelMobileView } from './ComparePanelMobileView'
@@ -37,14 +38,15 @@ export function ComparePanel({ competitors, onRemove, onClose }: ComparePanelPro
           <h3 id={headingId} className="text-lg font-semibold font-heading text-foreground">
             {t('report.compare.title', { count: competitors.length })}
           </h3>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={onClose}
-            className="p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-none text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
             aria-label={t('report.compare.closePanel')}
           >
-            <X className="w-5 h-5" />
-          </button>
+            <X className="w-5 h-5" strokeWidth={2} />
+          </Button>
         </div>
 
         <div className="overflow-y-auto overflow-x-hidden flex-1 p-0 sm:p-0">

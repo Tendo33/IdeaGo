@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import {
+  CORE_SEARCH_PLATFORMS,
   parseExtractionCompletedProgressData,
   parseIntentProgressData,
   parseSourceCompletedProgressData,
@@ -57,6 +58,12 @@ function getDefaultSourceShortLabel(platform: string): string {
       return 'HN'
     case 'producthunt':
       return 'PH'
+    case 'xiaohongshu':
+      return 'RED'
+    case 'bilibili':
+      return 'Bilibili'
+    case 'x':
+      return 'X'
     default:
       return platform
   }
@@ -77,7 +84,8 @@ function getSourcePlatformFromEvent(event: PipelineEvent): string | null {
     return stage.slice(0, -'_extraction'.length)
   }
 
-  const knownPlatform = SEARCH_PLATFORMS.find(platform => stage.includes(platform))
+  const tokens = stage.split(/[^a-z0-9]+/).filter(Boolean)
+  const knownPlatform = SEARCH_PLATFORMS.find(platform => tokens.includes(platform))
   return knownPlatform ?? null
 }
 
@@ -88,13 +96,20 @@ function getPlatformLabel(t: TFunction, platform: string): string {
 }
 
 function deriveSteps(events: PipelineEvent[], t: TFunction): ProgressStep[] {
-  const eventSourcePlatforms = events
-    .map(getSourcePlatformFromEvent)
-    .filter((platform): platform is string => platform !== null)
-  const extraPlatforms = Array.from(
-    new Set(eventSourcePlatforms.filter(platform => !SEARCH_PLATFORMS.includes(platform as (typeof SEARCH_PLATFORMS)[number]))),
-  ).sort()
-  const orderedPlatforms = [...SEARCH_PLATFORMS, ...extraPlatforms]
+  const eventSourceSet = new Set(
+    events
+      .map(getSourcePlatformFromEvent)
+      .filter((platform): platform is string => platform !== null),
+  )
+  const knownActiveOptional = SEARCH_PLATFORMS.filter(
+    platform =>
+      !(CORE_SEARCH_PLATFORMS as readonly string[]).includes(platform) &&
+      eventSourceSet.has(platform),
+  )
+  const unknownExtra = Array.from(eventSourceSet)
+    .filter(platform => !(SEARCH_PLATFORMS as readonly string[]).includes(platform))
+    .sort()
+  const orderedPlatforms = [...CORE_SEARCH_PLATFORMS, ...knownActiveOptional, ...unknownExtra]
 
   const steps: ProgressStep[] = [
     {

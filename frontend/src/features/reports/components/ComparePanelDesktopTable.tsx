@@ -1,5 +1,6 @@
 import { Check, Minus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/Button'
 import { getCompetitorId } from '@/features/reports/model/competitor'
 import { PlatformBadge } from './PlatformBadge'
 import { RelevanceRing } from './RelevanceRing'
@@ -28,14 +29,16 @@ export function ComparePanelDesktopTable({ competitors, allFeatures, onRemove }:
                     <span className="text-sm font-semibold text-foreground truncate min-w-0" title={competitor.name}>
                       {competitor.name}
                     </span>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon"
                       onClick={() => onRemove(competitorId)}
-                      className="p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-none text-muted-foreground hover:text-danger hover:bg-muted/50 transition-colors cursor-pointer shrink-0 focus-visible:ring-2 focus-visible:ring-primary"
+                      className="hover:text-danger"
                       aria-label={t('report.accessibility.removeCompetitor', { name: competitor.name })}
                     >
-                      <X className="w-4 h-4" />
-                    </button>
+                      <X className="w-4 h-4" strokeWidth={2} />
+                    </Button>
                   </div>
                 </th>
               )
@@ -49,7 +52,7 @@ export function ComparePanelDesktopTable({ competitors, allFeatures, onRemove }:
             </td>
             {competitors.map(competitor => (
               <td key={`${getCompetitorId(competitor)}-relevance`} className="px-4 py-3 border-l-2 border-border">
-                <RelevanceRing score={competitor.relevance_score} size={32} />
+                <RelevanceRing score={competitor.relevance_score} size={44} />
               </td>
             ))}
           </tr>

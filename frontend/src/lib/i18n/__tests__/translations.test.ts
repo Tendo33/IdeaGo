@@ -4,7 +4,7 @@ import zh from '../locales/zh/translation.json'
 
 // Keys built at runtime (`t(\`report.sort.${value}\`)`) cannot be found by a
 // static scan; list their prefixes here.
-const DYNAMIC_PREFIXES = ['home.prompt', 'report.sort.', 'report.stepper.steps.']
+const DYNAMIC_PREFIXES = ['home.prompt', 'platforms.', 'report.sort.', 'report.stepper.steps.']
 // Subscription UI waits on the pricing decision (docs/architecture/task-pool.md D01).
 const RESERVED_KEYS = new Set([
   'profile.activeSubscription',

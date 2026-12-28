@@ -2,6 +2,7 @@ import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAuth } from '@/lib/auth/useAuth'
+import { Button } from '@/components/ui/Button'
 import { useMenu } from '@/components/ui/useMenu'
 import { getUserDisplayName, getUserInitial } from '@/lib/auth/AuthContext'
 import { truncateMiddle } from '@/lib/utils/text'
@@ -108,8 +109,10 @@ export function UserMenu() {
             </Link>
           )}
 
-          <button
+          <Button
             type="button"
+            variant="menuItem"
+            size="sm"
             role="menuitem"
             tabIndex={-1}
             onClick={async () => {
@@ -122,11 +125,11 @@ export function UserMenu() {
                 toast.error(message)
               }
             }}
-            className="w-full inline-flex items-center gap-3 px-3 py-2 text-sm font-bold uppercase tracking-wider text-destructive border-2 border-transparent transition-all cursor-pointer hover:bg-destructive/10 hover:border-destructive"
+            className="justify-start gap-3 px-3 py-2 text-sm font-bold uppercase tracking-wider text-destructive hover:bg-destructive/10 hover:border-destructive hover:text-destructive"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-4 h-4" strokeWidth={2} />
             {t('auth.signOut')}
-          </button>
+          </Button>
         </div>
       )}
     </div>

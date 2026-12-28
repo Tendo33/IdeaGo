@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { buttonVariants } from '@/components/ui/buttonVariants'
+import { PlatformIcon } from '@/components/platformIcons'
 import { ThemeModeMenu } from '@/components/ThemeModeMenu'
 import { LanguageToggle } from '@/components/LanguageToggle'
 import { isPricingEnabled } from '@/lib/featureFlags'
@@ -10,22 +11,10 @@ import {
   Search,
   Zap,
   FileText,
-  Github,
-  Globe,
-  Smartphone,
-  Rocket,
-  MessageCircle,
   ChevronDown,
   LogIn,
+  Crown,
 } from 'lucide-react'
-
-function HackerNewsIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M0 0v24h24V0H0zm12.8 13.8V20h-1.6v-6.2L7.2 5.8h1.8l3 5.8 3-5.8h1.8l-4 8z" />
-    </svg>
-  )
-}
 
 const revealCallbacks = new Map<Element, () => void>()
 const sharedRevealObservers = new Map<number, IntersectionObserver>()
@@ -84,17 +73,22 @@ function StaggerReveal({ children, delay = 0, className = '', motionMode = 'full
 }) {
   const threshold = motionMode === 'light' ? 0.08 : 0.15
   const { ref, visible } = useInView(threshold)
+  const isRevealed = motionMode === 'none' || visible
   const transitionDelayMs = motionMode === 'none' ? 0 : motionMode === 'light' ? Math.round(delay * 0.35) : delay
   const translateY = motionMode === 'none' ? 0 : motionMode === 'light' ? 10 : 24
   const transitionDurationMs = motionMode === 'none' ? 0 : motionMode === 'light' ? 260 : 600
   return (
     <div
       ref={ref as React.RefObject<HTMLDivElement>}
+      data-stagger-reveal=""
       className={className}
       style={{
-        opacity: visible ? 1 : 0,
-        transform: visible ? 'translateY(0)' : `translateY(${translateY}px)`,
-        transition: `opacity ${transitionDurationMs}ms cubic-bezier(0.22, 1, 0.36, 1) ${transitionDelayMs}ms, transform ${transitionDurationMs}ms cubic-bezier(0.22, 1, 0.36, 1) ${transitionDelayMs}ms`,
+        opacity: isRevealed ? 1 : 0,
+        transform: isRevealed ? 'translateY(0)' : `translateY(${translateY}px)`,
+        transition:
+          motionMode === 'none'
+            ? 'none'
+            : `opacity ${transitionDurationMs}ms cubic-bezier(0.22, 1, 0.36, 1) ${transitionDelayMs}ms, transform ${transitionDurationMs}ms cubic-bezier(0.22, 1, 0.36, 1) ${transitionDelayMs}ms`,
       }}
     >
       {children}
@@ -140,12 +134,15 @@ function useLandingMotionMode(): MotionMode {
 }
 
 const DATA_SOURCES = [
-  { icon: Github, labelKey: 'landing.sourceNames.github', color: 'var(--foreground)' },
-  { icon: Globe, labelKey: 'landing.sourceNames.tavily', color: 'var(--primary)' },
-  { icon: HackerNewsIcon, labelKey: 'landing.sourceNames.hackernews', color: 'var(--warning)' },
-  { icon: Smartphone, labelKey: 'landing.sourceNames.appstore', color: 'var(--primary)' },
-  { icon: Rocket, labelKey: 'landing.sourceNames.producthunt', color: 'var(--destructive)' },
-  { icon: MessageCircle, labelKey: 'landing.sourceNames.reddit', color: 'var(--foreground)' },
+  { icon: PlatformIcon.github, labelKey: 'landing.sourceNames.github', color: 'var(--foreground)' },
+  { icon: PlatformIcon.tavily, labelKey: 'landing.sourceNames.tavily', color: 'var(--primary)' },
+  { icon: PlatformIcon.hackernews, labelKey: 'landing.sourceNames.hackernews', color: 'var(--warning)' },
+  { icon: PlatformIcon.appstore, labelKey: 'landing.sourceNames.appstore', color: 'var(--primary)' },
+  { icon: PlatformIcon.producthunt, labelKey: 'landing.sourceNames.producthunt', color: 'var(--destructive)' },
+  { icon: PlatformIcon.reddit, labelKey: 'landing.sourceNames.reddit', color: 'var(--success)' },
+  { icon: PlatformIcon.xiaohongshu, labelKey: 'landing.sourceNames.xiaohongshu', color: 'var(--destructive)' },
+  { icon: PlatformIcon.bilibili, labelKey: 'landing.sourceNames.bilibili', color: 'var(--primary)' },
+  { icon: PlatformIcon.x, labelKey: 'landing.sourceNames.x', color: 'var(--foreground)' },
 ] as const
 
 import { useDocumentTitle } from '@/lib/utils/useDocumentTitle'
@@ -159,19 +156,21 @@ export function LandingPage() {
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
       {/* ─── TOP BAR ─── */}
-      <nav className="fixed left-0 right-0 top-0 z-50 border-b-4 border-border bg-background/95 backdrop-blur-sm px-4 py-4 md:px-8 flex items-center justify-between min-w-0">
-        <Link to="/" className="inline-flex min-h-[44px] items-center px-2 sm:px-4 py-1.5 sm:py-2 border-2 border-border font-bold uppercase tracking-widest bg-primary text-primary-foreground shadow-sm max-w-[60vw] sm:max-w-none text-xs sm:text-base break-words hover:bg-foreground hover:translate-x-[-2px] hover:-translate-y-[2px] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all duration-200 ease-brutal">
+      <nav className="fixed left-0 right-0 top-0 z-50 border-b-4 border-border bg-background/95 backdrop-blur-sm px-3 sm:px-4 py-4 md:px-8 flex items-center justify-between gap-2 min-w-0">
+        <Link to="/" className="inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center px-2.5 sm:px-4 py-1.5 sm:py-2 border-2 border-border font-bold uppercase tracking-widest bg-primary text-primary-foreground shadow-sm text-xs sm:text-base hover:bg-foreground hover:translate-x-[-2px] hover:-translate-y-[2px] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all duration-200 ease-brutal">
           {t('app.title')} {t('app.titleHighlight')}
         </Link>
-        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           <ThemeModeMenu />
           <LanguageToggle />
           {isPricingEnabled() && (
             <Link
               to="/pricing"
-              className="topbar-action bg-secondary text-secondary-foreground min-w-[44px] px-3 sm:px-4 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="topbar-action bg-secondary text-secondary-foreground min-w-[44px] px-2 sm:px-4 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              aria-label={t('pricing.title', 'Pricing')}
             >
-              <span>{t('pricing.title', 'Pricing')}</span>
+              <Crown className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('pricing.title', 'Pricing')}</span>
             </Link>
           )}
           <Link
@@ -242,7 +241,7 @@ export function LandingPage() {
                   {[
                     { val: '12', label: t('landing.mockCompetitors') },
                     { val: '87%', label: t('landing.mockRelevance') },
-                    { val: '6', label: t('landing.mockSources') },
+                    { val: '9', label: t('landing.mockSources') },
                     { val: '4m', label: t('landing.mockTime') },
                   ].map(stat => (
                     <div key={stat.label} className="w-1/2 flex flex-col pr-4 group cursor-default">
@@ -312,7 +311,7 @@ export function LandingPage() {
                     <Icon className="w-32 h-32" />
                   </div>
                   <div className="flex items-start gap-4 mb-8 relative z-10">
-                    <span aria-hidden="true" className="text-7xl font-black text-muted-foreground/20 leading-none select-none tracking-tighter">{step}</span>
+                    <span aria-hidden="true" className="text-7xl font-black text-muted-foreground leading-none select-none tracking-tighter">{step}</span>
                     <div className="w-14 h-14 border-4 border-border bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow group-hover:scale-110 transition-transform">
                       <Icon className="w-7 h-7" />
                     </div>

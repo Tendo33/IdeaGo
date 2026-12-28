@@ -180,7 +180,7 @@ export function ReportContentPane({
 
   return (
     <>
-      <section id="section-should-we-build-this">
+      <section id="section-should-we-build-this" className="scroll-mt-40 sm:scroll-mt-44">
         <ReportHeader report={report} />
       </section>
 
@@ -216,7 +216,7 @@ export function ReportContentPane({
         )}
 
         {!allFailed && hasWhyNowSection && (
-          <section id="section-why-now" className="space-y-6">
+          <section id="section-why-now" className="space-y-6 scroll-mt-40 sm:scroll-mt-44">
             <MarketOverview summary={report.market_summary} />
             {hasCompetitorSection && (
               <DeferredLandscapeChart competitors={report.competitors} />
@@ -225,7 +225,7 @@ export function ReportContentPane({
         )}
 
         {!allFailed && (
-          <section id="section-pain" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <section id="section-pain" className="grid grid-cols-1 gap-4 lg:grid-cols-2 scroll-mt-40 sm:scroll-mt-44">
             <PainSignalsCard signals={report.pain_signals} />
             <CommercialSignalsCard signals={report.commercial_signals} />
             {report.pain_signals.length === 0 && report.commercial_signals.length === 0 ? (
@@ -239,7 +239,7 @@ export function ReportContentPane({
         )}
 
         {!allFailed && (
-          <section id="section-whitespace" className="space-y-4">
+          <section id="section-whitespace" className="space-y-4 scroll-mt-40 sm:scroll-mt-44">
             <WhitespaceOpportunityCard
               opportunities={report.whitespace_opportunities}
               opportunityScore={report.opportunity_score}
@@ -282,7 +282,7 @@ export function ReportContentPane({
         )}
 
         {!allFailed && (
-          <section id="section-evidence-confidence" className="space-y-4">
+          <section id="section-evidence-confidence" className="space-y-4 scroll-mt-40 sm:scroll-mt-44">
             <EvidenceCostCard evidenceSummary={report.evidence_summary} />
           </section>
         )}

@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { buttonVariants } from '@/components/ui/buttonVariants'
 import { Dialog } from '@/components/ui/Dialog'
+import { Pager } from '@/components/ui/Pager'
 import type { ReportListItem } from '@/lib/types/research'
 import { formatAppDate } from '@/lib/utils/dateLocale'
 import { useAuth } from '@/lib/auth/useAuth'
@@ -50,10 +51,13 @@ const HistoryReportCard = memo(function HistoryReportCard({ report, isDeleting, 
           </Badge>
         </div>
       </div>
-      <button
+      <Button
+        type="button"
+        variant="secondary"
+        size="icon"
         onClick={e => onDelete(report.id, e)}
         disabled={isDeleting}
-        className="relative z-10 shrink-0 cursor-pointer border-2 border-border bg-background p-3 text-muted-foreground transition-all duration-150 hover:bg-destructive hover:text-destructive-foreground hover:shadow-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        className="relative z-10 p-3 text-muted-foreground hover:bg-destructive hover:text-destructive-foreground hover:border-destructive"
         aria-label={isDeleting ? t('history.deleting') : t('history.delete')}
       >
         {isDeleting ? (
@@ -61,7 +65,7 @@ const HistoryReportCard = memo(function HistoryReportCard({ report, isDeleting, 
         ) : (
           <Trash2 className="h-5 w-5" />
         )}
-      </button>
+      </Button>
     </div>
   )
 })
@@ -87,6 +91,7 @@ export function HistoryPage() {
   const hasActiveSearch = searchQuery.trim().length > 0 || debouncedQuery.length > 0
   const {
     reports,
+    total,
     hasNextPage,
     loading,
     error,
@@ -181,7 +186,7 @@ export function HistoryPage() {
                   onChange={e => setSearchQuery(e.target.value)}
                   placeholder={t('history.filterPlaceholder')}
                   aria-label={t('history.filterPlaceholder')}
-                  className="w-full border-2 border-border bg-background pl-12 pr-4 py-3 text-sm font-bold placeholder:text-muted-foreground/50 focus:outline-none focus:ring-0 focus:border-primary focus:shadow shadow-primary transition-all"
+                  className="w-full border-2 border-border bg-background pl-12 pr-4 py-3 text-sm font-bold placeholder:text-muted-foreground focus:outline-none focus:ring-0 focus:border-primary focus:shadow shadow-primary transition-all"
                 />
               </div>
             )}
@@ -242,25 +247,16 @@ export function HistoryPage() {
         )}
 
         {!isFirstLoad && !error && (reports.length > 0 || pageIndex > 0) && (
-          <div className="mt-10 flex items-center justify-center gap-4">
-            <Button
-              variant="secondary"
-              onClick={() => setPageIndex(previous => Math.max(0, previous - 1))}
-              disabled={pageIndex === 0}
-            >
-              {t('history.prevPage')}
-            </Button>
-            <span className="text-sm font-black text-muted-foreground border-2 border-border bg-background px-4 py-2 shadow-sm">
-              {t('history.pageLabel', { page: pageIndex + 1 })}
-            </span>
-            <Button
-              variant="secondary"
-              onClick={() => setPageIndex(previous => previous + 1)}
-              disabled={!hasNextPage}
-            >
-              {t('history.nextPage')}
-            </Button>
-          </div>
+          <Pager
+            className="mt-10"
+            pageIndex={pageIndex}
+            pageSize={PAGE_SIZE}
+            total={total}
+            hasNextPage={hasNextPage}
+            disabled={loading}
+            onPrevious={() => setPageIndex(previous => Math.max(0, previous - 1))}
+            onNext={() => setPageIndex(previous => previous + 1)}
+          />
         )}
       </div>
 

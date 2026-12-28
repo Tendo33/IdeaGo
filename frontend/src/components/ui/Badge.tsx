@@ -1,4 +1,5 @@
 import { forwardRef, type HTMLAttributes } from 'react'
+import { twMerge } from 'tailwind-merge'
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: 'default' | 'primary' | 'secondary' | 'outline' | 'accent'
@@ -16,7 +17,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
       accent: "bg-primary/10 text-primary border border-border font-black",
     }[variant]
 
-    const combinedClasses = `${baseClasses} ${variantClasses} ${className}`.trim().replace(/\s+/g, ' ')
+    const combinedClasses = twMerge(`${baseClasses} ${variantClasses}`, className)
 
     return (
       <span ref={ref} className={combinedClasses} {...props} />

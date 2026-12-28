@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import TypeVar
 
 from ideago.models.research import Intent, Platform, QueryPlan
@@ -26,8 +27,30 @@ _SOURCE_ROLE_BY_PLATFORM: dict[Platform, str] = {
     Platform.REDDIT: "user_feedback",
     Platform.PRODUCT_HUNT: "launch_signal",
     Platform.HACKERNEWS: "discussion_signal",
+    Platform.XIAOHONGSHU: "user_feedback",
+    Platform.BILIBILI: "discussion_signal",
+    Platform.X: "discussion_signal",
 }
+_ZH_ONLY_PLATFORMS: frozenset[Platform] = frozenset(
+    {Platform.XIAOHONGSHU, Platform.BILIBILI}
+)
+_CJK_CHAR_RE = re.compile(r"[\u4e00-\u9fff]")
 _QueryTextT = TypeVar("_QueryTextT", bound=str)
+
+
+def is_chinese_intent(intent: Intent) -> bool:
+    """Return True when the intent targets Chinese language or carries Chinese anchors."""
+    if intent.output_language.strip().lower().startswith("zh"):
+        return True
+    if any(term.strip() for term in intent.keywords_zh):
+        return True
+    text_pool = [
+        *intent.exact_entities,
+        *intent.comparison_anchors,
+        *intent.keywords_en,
+        intent.target_scenario,
+    ]
+    return any(_CJK_CHAR_RE.search(segment) for segment in text_pool if segment)
 
 
 def build_orchestrated_queries(
@@ -40,6 +63,23 @@ def build_orchestrated_queries(
     orchestration_profiles: dict[str, dict[str, object]],
 ) -> tuple[list[str], dict[str, object]]:
     """Build weighted, capped query list for one source platform."""
+    profile = _resolve_orchestration_profile(orchestration_profiles, intent.app_type)
+    source_role = _SOURCE_ROLE_BY_PLATFORM.get(platform, "general")
+    source_cap = source_query_caps.get(platform.value, _DEFAULT_SOURCE_QUERY_CAP)
+    role_cap = _resolve_role_budget(profile, source_role)
+    effective_cap = max(1, min(source_cap, role_cap))
+
+    if platform in _ZH_ONLY_PLATFORMS and not is_chinese_intent(intent):
+        return [], {
+            "source_role": source_role,
+            "source_cap": source_cap,
+            "role_cap": role_cap,
+            "effective_cap": effective_cap,
+            "selected_query_count": 0,
+            "selected_family_counts": {},
+            "skipped_reason": "non_zh_intent",
+        }
+
     families = build_query_families(
         platform=platform,
         intent=intent,
@@ -47,19 +87,13 @@ def build_orchestrated_queries(
     )
     if not families:
         return [], {
-            "source_role": _SOURCE_ROLE_BY_PLATFORM.get(platform, "general"),
-            "source_cap": _DEFAULT_SOURCE_QUERY_CAP,
-            "role_cap": _DEFAULT_ROLE_QUERY_BUDGET,
-            "effective_cap": 1,
+            "source_role": source_role,
+            "source_cap": source_cap,
+            "role_cap": role_cap,
+            "effective_cap": effective_cap,
             "selected_query_count": 0,
             "selected_family_counts": {},
         }
-
-    profile = _resolve_orchestration_profile(orchestration_profiles, intent.app_type)
-    source_role = _SOURCE_ROLE_BY_PLATFORM.get(platform, "general")
-    source_cap = source_query_caps.get(platform.value, _DEFAULT_SOURCE_QUERY_CAP)
-    role_cap = _resolve_role_budget(profile, source_role)
-    effective_cap = max(1, min(source_cap, role_cap))
     family_weights = _merge_family_weights(family_default_weights, profile)
     trim_threshold = non_negative_float(profile.get("family_trim_threshold")) or 0.0
     trimmed_families = _trim_query_families(

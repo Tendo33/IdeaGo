@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 from tavily import AsyncTavilyClient
 
-from ideago.models.research import Platform, RawResult
+from ideago.models.research import Platform, RawResult, infer_platform_from_url
 from ideago.observability.log_config import get_logger
 from ideago.sources.base import QuerySource
 from ideago.sources.errors import SourceSearchError
@@ -86,7 +86,7 @@ class TavilySource(QuerySource):
                 RawResult(
                     title=item.get("title", ""),
                     description=item.get("content", ""),
-                    url=item.get("url", ""),
+                    url=item_url,
                     platform=Platform.TAVILY,
                     raw_data={
                         "matched_query": query,
@@ -96,10 +96,16 @@ class TavilySource(QuerySource):
                         "freshness_timestamp": None,
                         "score": item.get("score"),
                         "raw_content": item.get("raw_content"),
+                        "inferred_host_platform": (
+                            inferred.value
+                            if (inferred := infer_platform_from_url(item_url))
+                            is not None
+                            else None
+                        ),
                     },
                 )
                 for item in ranked_items
-                if item.get("url")
+                if (item_url := str(item.get("url", "") or ""))
             ]
         except TimeoutError:
             logger.warning("Tavily search timed out for '{query}'", query=query)
@@ -170,6 +176,14 @@ def _product_page_bias(*, url: str, title: str, content: str) -> int:
         token in host for token in ("blog.", "medium.com", "substack.com", "dev.to")
     ):
         score -= 6
+    if infer_platform_from_url(url) in {
+        Platform.XIAOHONGSHU,
+        Platform.BILIBILI,
+        Platform.X,
+        Platform.REDDIT,
+        Platform.HACKERNEWS,
+    }:
+        score -= 5
     if any(
         token in path
         for token in ("/blog", "/news", "/article", "/tutorial", "/review")

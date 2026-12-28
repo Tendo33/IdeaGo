@@ -13,6 +13,8 @@ from ideago.models.research import (
     Platform,
     SourceResult,
     SourceStatus,
+    canonical_url_identity,
+    infer_platform_from_url,
 )
 from ideago.pipeline.text import localized_text
 from ideago.utils.coerce import parse_utc_datetime
@@ -29,7 +31,8 @@ def build_confidence_metrics(
     generated_at: datetime | None = None,
     output_language: str = "en",
 ) -> ConfidenceMetrics:
-    normalized_evidence_items = dedupe_evidence_items(evidence_items or [])
+    raw_evidence_items = list(evidence_items or [])
+    normalized_evidence_items = dedupe_evidence_items(raw_evidence_items)
     normalized_pain_signals = list(pain_signals or [])
     normalized_commercial_signals = list(commercial_signals or [])
     normalized_uncertainty_notes = [
@@ -60,7 +63,9 @@ def build_confidence_metrics(
         (effective_success / total_sources) if total_sources > 0 else 0.0
     )
     source_diversity = _count_supporting_platforms(
+        all_competitors=all_competitors,
         source_results=source_results,
+        raw_evidence_items=raw_evidence_items,
         evidence_items=normalized_evidence_items,
         pain_signals=normalized_pain_signals,
         commercial_signals=normalized_commercial_signals,
@@ -237,24 +242,87 @@ def sorted_platforms(platforms: set[Platform]) -> list[Platform]:
 
 def _count_supporting_platforms(
     *,
+    all_competitors: list[Competitor],
     source_results: list[SourceResult],
+    raw_evidence_items: list[EvidenceItem],
     evidence_items: list[EvidenceItem],
     pain_signals: list[PainSignal],
     commercial_signals: list[CommercialSignal],
 ) -> int:
-    supporting_platforms = {
-        item.platform for item in evidence_items if item.platform is not None
-    }
-    for signal in pain_signals:
-        supporting_platforms.update(signal.source_platforms)
-    for commercial_signal in commercial_signals:
-        supporting_platforms.update(commercial_signal.source_platforms)
+    native_url_keys: set[str] = set()
+    supporting_platforms: set[Platform] = set()
+
+    for item in evidence_items:
+        if item.platform is not None and item.platform != Platform.TAVILY:
+            supporting_platforms.add(item.platform)
+            if url_key := canonical_url_identity(item.url):
+                native_url_keys.add(url_key)
+
+    for comp in all_competitors:
+        non_tavily = [p for p in comp.source_platforms if p != Platform.TAVILY]
+        if non_tavily:
+            for u in [*comp.links, *comp.source_urls]:
+                if url_key := canonical_url_identity(u):
+                    native_url_keys.add(url_key)
+
+    signals: list[PainSignal | CommercialSignal] = [
+        *pain_signals,
+        *commercial_signals,
+    ]
+    for sig in signals:
+        non_tavily = [p for p in sig.source_platforms if p != Platform.TAVILY]
+        supporting_platforms.update(non_tavily)
+        if non_tavily:
+            for u in sig.evidence_urls:
+                if url_key := canonical_url_identity(u):
+                    native_url_keys.add(url_key)
+
     supporting_platforms.update(
         source_result.platform
         for source_result in source_results
-        if source_result.status in {SourceStatus.OK, SourceStatus.CACHED}
+        if source_result.platform != Platform.TAVILY
+        and source_result.status in {SourceStatus.OK, SourceStatus.CACHED}
         and source_result.raw_count > 0
     )
+
+    has_independent_tavily_evidence = any(
+        item.platform == Platform.TAVILY for item in evidence_items
+    )
+    has_independent_tavily_signal = False
+    had_duplicate_tavily_signal = False
+    for sig in signals:
+        if Platform.TAVILY not in sig.source_platforms:
+            continue
+        sig_keys = [
+            key for u in sig.evidence_urls if (key := canonical_url_identity(u))
+        ]
+        if not sig_keys or any(key not in native_url_keys for key in sig_keys):
+            has_independent_tavily_signal = True
+        else:
+            had_duplicate_tavily_signal = True
+
+    had_collapsed_tavily_evidence = (
+        any(item.platform == Platform.TAVILY for item in raw_evidence_items)
+        and not has_independent_tavily_evidence
+    )
+
+    tavily_source_active = any(
+        sr.platform == Platform.TAVILY
+        and sr.status in {SourceStatus.OK, SourceStatus.CACHED}
+        and sr.raw_count > 0
+        for sr in source_results
+    )
+
+    if (
+        has_independent_tavily_evidence
+        or has_independent_tavily_signal
+        or (
+            tavily_source_active
+            and not (had_collapsed_tavily_evidence or had_duplicate_tavily_signal)
+        )
+    ):
+        supporting_platforms.add(Platform.TAVILY)
+
     return len(supporting_platforms)
 
 
@@ -394,18 +462,39 @@ def _build_confidence_reasons(
 
 
 def dedupe_evidence_items(evidence_items: list[EvidenceItem]) -> list[EvidenceItem]:
-    deduped: list[EvidenceItem] = []
-    seen: set[tuple[str, str, str, str, str]] = set()
+    native_urls_by_platform: dict[str, set[Platform]] = {}
     for item in evidence_items:
-        key = (
-            item.url.strip().lower(),
-            item.category.value,
-            item.platform.value if item.platform is not None else "",
+        if (
+            item.platform is not None
+            and item.platform != Platform.TAVILY
+            and (url_id := canonical_url_identity(item.url))
+        ):
+            native_urls_by_platform.setdefault(url_id, set()).add(item.platform)
+
+    deduped: list[EvidenceItem] = []
+    seen_exact: set[tuple[str, str, str, str, str]] = set()
+    for item in evidence_items:
+        url_identity = canonical_url_identity(item.url)
+        if item.platform == Platform.TAVILY and url_identity:
+            inferred_native = infer_platform_from_url(item.url)
+            if (
+                inferred_native is not None
+                and inferred_native in native_urls_by_platform.get(url_identity, set())
+            ):
+                # Same post already retrieved by its native platform source.
+                continue
+
+        category_key = item.category.value
+        platform_key = item.platform.value if item.platform is not None else ""
+        exact_key = (
+            url_identity or item.url.strip().lower(),
+            category_key,
+            platform_key,
             item.title.strip().lower(),
             item.snippet.strip().lower(),
         )
-        if key in seen:
+        if exact_key in seen_exact:
             continue
-        seen.add(key)
+        seen_exact.add(exact_key)
         deduped.append(item)
     return deduped

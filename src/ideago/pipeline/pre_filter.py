@@ -8,7 +8,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from ideago.models.research import OpportunityScoreBreakdown, Platform, RawResult
+from ideago.models.research import (
+    OpportunityScoreBreakdown,
+    Platform,
+    RawResult,
+    canonical_url_identity,
+    infer_platform_from_url,
+)
 from ideago.utils.coerce import parse_utc_datetime, to_float, to_int, to_str
 
 _DEFAULT_MAX_PER_SOURCE = 15
@@ -30,6 +36,15 @@ _PAIN_TERMS = (
     "slow",
     "noisy",
     "brittle",
+    "避坑",
+    "劝退",
+    "难用",
+    "不好用",
+    "踩雷",
+    "吐槽",
+    "缺点",
+    "后悔",
+    "卡顿",
 )
 _ALTERNATIVE_TERMS = (
     "alternative",
@@ -41,6 +56,12 @@ _ALTERNATIVE_TERMS = (
     "instead",
     "better option",
     "recommend",
+    "平替",
+    "替代",
+    "换成",
+    "迁移",
+    "对比",
+    "横评",
 )
 _COMMERCIAL_TERMS = (
     "pricing",
@@ -54,6 +75,13 @@ _COMMERCIAL_TERMS = (
     "subscription",
     "upgrade",
     "roi",
+    "价格",
+    "收费",
+    "会员",
+    "订阅",
+    "付费",
+    "值得买",
+    "性价比",
 )
 _FAMILY_BASE_COMPONENTS: dict[str, tuple[float, float, float]] = {
     "pain_discovery": (0.72, 0.18, 0.0),
@@ -124,6 +152,14 @@ def filter_raw_results(
     cutoff = (
         datetime.now(UTC) - timedelta(days=max_age_days) if max_age_days > 0 else None
     )
+    native_url_keys = {
+        key
+        for platform_name, results in raw_by_source.items()
+        if platform_name != Platform.TAVILY.value
+        for r in results
+        if infer_platform_from_url(r.url) is not None
+        and (key := canonical_url_identity(r.url))
+    }
     filtered: dict[str, list[RawResult]] = {}
     cap = max(1, max_per_source)
     for platform_name, results in raw_by_source.items():
@@ -132,6 +168,17 @@ def filter_raw_results(
         candidates = (
             [r for r in results if not _is_too_old(r, cutoff)] if cutoff else results
         )
+        if platform_name == Platform.TAVILY.value and native_url_keys:
+            candidates = [
+                r
+                for r in candidates
+                if not (
+                    r.platform == Platform.TAVILY
+                    and canonical_url_identity(r.url) in native_url_keys
+                )
+            ]
+        if not candidates:
+            continue
         scored = sorted(candidates, key=quality_score, reverse=True)
         filtered[platform_name] = scored[:cap]
     return filtered
@@ -239,6 +286,12 @@ def _popularity_signal(result: RawResult) -> float:
         return _score_tavily(raw, has_description)
     if platform == Platform.REDDIT:
         return _score_reddit(raw)
+    if platform == Platform.XIAOHONGSHU:
+        return _score_xiaohongshu(raw)
+    if platform == Platform.BILIBILI:
+        return _score_bilibili(raw)
+    if platform == Platform.X:
+        return _score_x(raw)
     return 0.5 if has_description else 0.1
 
 
@@ -284,6 +337,34 @@ def _score_tavily(raw: dict, has_description: bool) -> float:
     score = to_float(raw.get("score", 0))
     desc_bonus = 0.1 if has_description else 0.0
     return min(1.0, score + desc_bonus)
+
+
+def _score_xiaohongshu(raw: dict) -> float:
+    likes = to_int(raw.get("like_count", 0))
+    collects = to_int(raw.get("collect_count", 0))
+    comments = to_int(raw.get("comment_count") or raw.get("num_comments", 0))
+    like_part = min(1.0, (likes + collects * 1.5) / 500)
+    comment_part = min(1.0, comments / 80) * 0.35
+    return min(1.0, like_part + comment_part)
+
+
+def _score_bilibili(raw: dict) -> float:
+    views = to_int(raw.get("view_count", 0))
+    likes = to_int(raw.get("like_count", 0))
+    comments = to_int(raw.get("comment_count") or raw.get("num_comments", 0))
+    view_part = min(1.0, views / 20000) * 0.5
+    like_part = min(1.0, likes / 800) * 0.3
+    comment_part = min(1.0, comments / 100) * 0.3
+    return min(1.0, view_part + like_part + comment_part)
+
+
+def _score_x(raw: dict) -> float:
+    likes = to_int(raw.get("like_count", 0))
+    reposts = to_int(raw.get("share_count", 0))
+    comments = to_int(raw.get("comment_count") or raw.get("num_comments", 0))
+    like_part = min(1.0, (likes + reposts * 2) / 250)
+    comment_part = min(1.0, comments / 50) * 0.3
+    return min(1.0, like_part + comment_part)
 
 
 def _signal_text(result: RawResult) -> str:
@@ -338,6 +419,13 @@ def _platform_solution_gap_boost(platform: Platform, raw: dict[str, object]) -> 
     if platform == Platform.HACKERNEWS:
         comments = to_int(raw.get("num_comments", 0))
         return min(0.12, comments / 140)
+    if platform == Platform.XIAOHONGSHU:
+        comments = to_int(raw.get("comment_count") or raw.get("num_comments", 0))
+        collects = to_int(raw.get("collect_count", 0))
+        return min(0.14, (comments * 2 + collects) / 300)
+    if platform in {Platform.BILIBILI, Platform.X}:
+        comments = to_int(raw.get("comment_count") or raw.get("num_comments", 0))
+        return min(0.12, comments / 120)
     return 0.0
 
 

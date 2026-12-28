@@ -114,8 +114,26 @@
     "delete": "Delete",
     "and": "and"
   },
+  "platforms": {
+    "github": "GitHub",
+    "tavily": "Tavily",
+    "hackernews": "Hacker News",
+    "appstore": "App Store",
+    "producthunt": "Product Hunt",
+    "reddit": "Reddit",
+    "xiaohongshu": "Xiaohongshu",
+    "bilibili": "Bilibili",
+    "x": "X"
+  },
+  "pager": {
+    "navigation": "Pagination",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOfTotal": "Page {{page}} / {{total}}",
+    "pageOnly": "Page {{page}}"
+  },
   "home": {
-    "description": "Validate your startup idea with evidence cross-checked across six research sources: GitHub, Tavily, Hacker News, App Store, Product Hunt, and Reddit.",
+    "description": "Validate your startup idea with evidence cross-checked across nine research sources: GitHub, Tavily, Hacker News, App Store, Product Hunt, Reddit, Xiaohongshu, Bilibili, and X.",
     "recentResearch": "Recent Research",
     "competitors": "competitors",
     "quickPrompts": "Quick Prompts",
@@ -151,12 +169,7 @@
     "errorDelete": "We couldn't delete this report. Please try again.",
     "emptyState": "You haven't run any research reports yet.",
     "startFirst": "Start your first analysis",
-    "noMatch": "We couldn't find any reports matching \"{{query}}\".",
-    "prevPage": "Previous page",
-    "nextPage": "Next page",
-    "pageLabel": "Page {{page}}",
-    "next": "Next",
-    "previous": "Previous"
+    "noMatch": "We couldn't find any reports matching \"{{query}}\"."
   },
   "error": {
     "title": "We encountered a problem",
@@ -201,6 +214,7 @@
     "competitors": {
       "title": "Analyzed Competitors ({{count}}/{{total}})",
       "empty": "No competitors match your current filters.",
+      "clearFilters": "Clear platform filters",
       "top": "Top Match",
       "strengths": "Strengths",
       "weaknesses": "Weaknesses",
@@ -218,7 +232,15 @@
         "title": "Sources & Evidence",
         "empty": "No specific evidence snippets are available for this report.",
         "unknown": "Unknown source",
-        "viewSource": "Visit source"
+        "viewSource": "Visit source",
+        "highlights": "Evidence highlights",
+        "trustMetadata": "Trust metadata",
+        "platformPill": "platform: {{platform}}",
+        "trustWarnings": "Trust warnings",
+        "degradedSources": "Degraded sources: {{sources}}",
+        "familyTag": "family: {{value}}",
+        "queryTag": "query: {{value}}",
+        "freshnessTag": "freshness: {{value}}"
       }
     },
     "insight": {
@@ -391,6 +413,18 @@
           "label": "Searching Reddit discussions",
           "short": "Reddit"
         },
+        "xiaohongshu": {
+          "label": "Scanning Xiaohongshu notes",
+          "short": "Xiaohongshu"
+        },
+        "bilibili": {
+          "label": "Checking Bilibili reviews",
+          "short": "Bilibili"
+        },
+        "x": {
+          "label": "Searching X (Twitter) posts",
+          "short": "X"
+        },
         "extraction": {
           "label": "Extracting competitor details",
           "short": "Extract"
@@ -500,7 +534,7 @@
     "badge": "AI-Powered Competitor Research",
     "heroLine1": "Validate Before",
     "heroLine2": "You Build",
-    "heroDesc": "One sentence about your startup idea. One auditable research report with evidence from six research sources: GitHub, Tavily, Hacker News, App Store, Product Hunt, and Reddit.",
+    "heroDesc": "One sentence about your startup idea. One auditable research report with evidence across nine global and social research sources: GitHub, Tavily, Hacker News, App Store, Product Hunt, Reddit, Xiaohongshu, Bilibili, and X.",
     "cta": "Start Free Analysis",
     "learnMore": "See how it works",
     "mockLabel": "Sample Report",
@@ -510,26 +544,29 @@
     "mockSources": "Sources",
     "mockTime": "Avg. Time",
     "mockVerdict": "Recommended: Proceed",
-    "sourcesLabel": "Six research sources we cross-check",
+    "sourcesLabel": "Nine research sources we cross-check",
     "sourceNames": {
       "github": "GitHub",
       "tavily": "Tavily",
       "hackernews": "Hacker News",
       "appstore": "App Store",
       "producthunt": "Product Hunt",
-      "reddit": "Reddit"
+      "reddit": "Reddit",
+      "xiaohongshu": "Xiaohongshu",
+      "bilibili": "Bilibili",
+      "x": "X (Twitter)"
     },
     "howTitle": "How It Works",
     "howSubtitle": "From idea to insight in minutes, not weeks.",
     "step1Title": "Describe",
     "step1Desc": "Tell us your startup idea in plain language. No structured forms, just your vision.",
     "step2Title": "Analyze",
-    "step2Desc": "Our AI pipeline queries six data sources: GitHub, Tavily, Hacker News, App Store, Product Hunt, and Reddit.",
+    "step2Desc": "Our AI pipeline queries up to nine data sources: GitHub, Tavily, Hacker News, App Store, Product Hunt, Reddit, Xiaohongshu, Bilibili, and X.",
     "step3Title": "Decide",
     "step3Desc": "Get a structured report with competitors, market gaps, and a Go / No-Go recommendation backed by evidence.",
     "featuresTitle": "Built For Founders Who Move Fast",
     "feat1Title": "Multi-Source Intelligence",
-    "feat1Desc": "Cross-check signals from six research sources so your decision is not based on a single search engine.",
+    "feat1Desc": "Cross-check signals across nine product, developer, and social sources so your decision is never based on a single search engine.",
     "feat2Title": "Transparent & Traceable",
     "feat2Desc": "Every competitor comes with source links, confidence scores, and data freshness metrics. No black-box answers.",
     "feat3Title": "Go / No-Go Verdict",
@@ -594,11 +631,11 @@
     "comingSoon": "Coming Soon",
     "freeFeature1": "5 analyses per month",
     "freeFeature2": "Basic competitor reports",
-    "freeFeature3": "6 data sources",
+    "freeFeature3": "9 data sources",
     "freeFeature4": "Report export (Markdown)",
     "proFeature1": "100 analyses per month",
     "proFeature2": "Advanced competitor insights",
-    "proFeature3": "6 data sources + priority",
+    "proFeature3": "9 data sources + priority",
     "proFeature4": "Report export (Markdown)",
     "proFeature5": "Reports never expire",
     "proFeature6": "Priority support",

@@ -12,7 +12,12 @@ from copy import deepcopy
 from difflib import SequenceMatcher
 from urllib.parse import urlparse
 
-from ideago.models.research import Competitor
+from ideago.models.research import (
+    Competitor,
+    Platform,
+    canonical_url_identity,
+    infer_platform_from_url,
+)
 from ideago.observability.log_config import get_logger
 from ideago.pipeline.text import dedupe_terms
 
@@ -22,6 +27,14 @@ _NAME_SIMILARITY_THRESHOLD = 0.85
 _MULTI_PLATFORM_BOOST = 0.05
 _COMPLETENESS_BOOST = 0.03
 _MULTI_TENANT_HOSTS = {"github.com", "gitlab.com", "bitbucket.org"}
+_POST_LEVEL_PLATFORMS = {
+    Platform.XIAOHONGSHU,
+    Platform.BILIBILI,
+    Platform.X,
+    Platform.REDDIT,
+    Platform.HACKERNEWS,
+    Platform.PRODUCT_HUNT,
+}
 
 
 def merge_competitors(competitors: list[Competitor]) -> list[Competitor]:
@@ -90,6 +103,9 @@ def _canonical_entity_key(url: str) -> str:
         if len(path_parts) >= 2:
             return f"{host}/{path_parts[0]}/{path_parts[1]}"
         return host
+    if infer_platform_from_url(url) in _POST_LEVEL_PLATFORMS:
+        canonical = canonical_url_identity(url)
+        return canonical or host
     if host == "apps.apple.com":
         app_id = next((part for part in path_parts if part.startswith("id")), "")
         if app_id:
@@ -207,13 +223,42 @@ def _merge_pair(base: Competitor, incoming: Competitor) -> Competitor:
     merged.features = dedupe_terms([*merged.features, *incoming.features])
     merged.strengths = dedupe_terms([*merged.strengths, *incoming.strengths])
     merged.weaknesses = dedupe_terms([*merged.weaknesses, *incoming.weaknesses])
-    merged.source_platforms = list(
-        dict.fromkeys([*merged.source_platforms, *incoming.source_platforms])
+    merged.source_platforms = _reconcile_merged_platforms(
+        platforms=list(
+            dict.fromkeys([*merged.source_platforms, *incoming.source_platforms])
+        ),
+        urls=[*merged.links, *merged.source_urls],
     )
     merged.relevance_score = max(merged.relevance_score, incoming.relevance_score)
     if not merged.pricing and incoming.pricing:
         merged.pricing = incoming.pricing
     return merged
+
+
+def _reconcile_merged_platforms(
+    *,
+    platforms: list[Platform],
+    urls: list[str],
+) -> list[Platform]:
+    """Drop redundant ``Platform.TAVILY`` when every URL belongs to present native platforms.
+
+    Prevents the same Xiaohongshu/Bilibili/X/Reddit/GitHub URL discovered by both
+    Tavily and its dedicated source from masquerading as two independent sources.
+    """
+    if Platform.TAVILY not in platforms or len(platforms) <= 1:
+        return platforms
+    native_present = {p for p in platforms if p != Platform.TAVILY}
+    has_independent_web_url = False
+    for raw_url in urls:
+        if not raw_url.strip():
+            continue
+        inferred = infer_platform_from_url(raw_url)
+        if inferred is None or inferred not in native_present:
+            has_independent_web_url = True
+            break
+    if not has_independent_web_url:
+        return [p for p in platforms if p != Platform.TAVILY]
+    return platforms
 
 
 def _apply_score_boosts(comp: Competitor) -> None:

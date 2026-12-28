@@ -29,7 +29,7 @@ from ideago.auth.dependencies import get_current_user
 from ideago.auth.models import AuthUser
 from ideago.cache.base import ReportRepository
 from ideago.http.errors import DependencyUnavailableError
-from ideago.models.research import ResearchReport
+from ideago.models.research import ResearchReport, format_platform_display_name
 from ideago.observability.audit import log_audit_event
 from ideago.observability.metrics import metrics as app_metrics
 
@@ -371,11 +371,13 @@ def _report_to_markdown(report: ResearchReport) -> str:
         lines.append("- Evidence Categories:")
         for category, count in sorted(report.evidence_summary.category_counts.items()):
             lines.append(f"  - {category}: {count}")
+    output_lang = report.intent.output_language
     if report.evidence_summary.source_platforms:
         lines.append(
             "- Evidence Platforms: "
             + ", ".join(
-                platform.value for platform in report.evidence_summary.source_platforms
+                format_platform_display_name(platform, output_lang)
+                for platform in report.evidence_summary.source_platforms
             )
         )
     if report.evidence_summary.uncertainty_notes:
@@ -386,7 +388,12 @@ def _report_to_markdown(report: ResearchReport) -> str:
         lines.append("\n### Evidence Items\n")
         for item in report.evidence_summary.evidence_items:
             category = item.category.value if item.category else "market"
-            lines.append(f"- **{item.title or item.url}** [{category}]")
+            platform_tag = (
+                f" ({format_platform_display_name(item.platform, output_lang)})"
+                if item.platform is not None
+                else ""
+            )
+            lines.append(f"- **{item.title or item.url}** [{category}]{platform_tag}")
             if item.snippet:
                 lines.append(f"  - {item.snippet}")
             if item.url:
@@ -413,8 +420,9 @@ def _report_to_markdown(report: ResearchReport) -> str:
             "degraded": "⚠",
             "cached": "📦",
         }.get(sr.status.value, "?")
+        platform_label = format_platform_display_name(sr.platform, output_lang)
         lines.append(
-            f"- {status_icon} **{sr.platform.value}**: {sr.status.value} ({sr.raw_count} results, {sr.duration_ms}ms)"
+            f"- {status_icon} **{platform_label}**: {sr.status.value} ({sr.raw_count} results, {sr.duration_ms}ms)"
         )
 
     lines.append("\n## Report Metadata\n")

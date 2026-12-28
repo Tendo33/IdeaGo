@@ -147,10 +147,10 @@ export function LandscapeChart({ competitors }: LandscapeChartProps) {
         <h3 className="text-sm font-semibold font-heading text-foreground">
           {t('report.chart.title')}
         </h3>
-        <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-none bg-primary" /> {t('report.chart.high')}</span>
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-none bg-warning" /> {t('report.chart.medium')}</span>
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-none bg-text-dim" /> {t('report.chart.low')}</span>
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-none bg-primary" /> {t('report.chart.high')}</span>
+          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-none bg-warning" /> {t('report.chart.medium')}</span>
+          <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-none bg-text-dim" /> {t('report.chart.low')}</span>
         </div>
       </div>
 
@@ -162,16 +162,16 @@ export function LandscapeChart({ competitors }: LandscapeChartProps) {
             type="number"
             name="Features"
             domain={[0, maxFeatures + 1]}
-            tick={{ fontSize: 10, fill: 'var(--color-text-dim)' }}
-            label={{ value: t('report.chart.featureCount'), position: 'insideBottom', offset: -10, fontSize: 10, fill: 'var(--color-text-dim)' }}
+            tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
+            label={{ value: t('report.chart.featureCount'), position: 'insideBottom', offset: -10, fontSize: 12, fill: 'var(--muted-foreground)' }}
           />
           <YAxis
             dataKey="relevance"
             type="number"
             name="Relevance"
             domain={[0, 100]}
-            tick={{ fontSize: 10, fill: 'var(--color-text-dim)' }}
-            label={{ value: t('report.chart.relevance'), angle: -90, position: 'insideLeft', offset: 10, fontSize: 10, fill: 'var(--color-text-dim)' }}
+            tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
+            label={{ value: t('report.chart.relevance'), angle: -90, position: 'insideLeft', offset: 10, fontSize: 12, fill: 'var(--muted-foreground)' }}
           />
           <ReferenceLine y={70} stroke="var(--primary)" strokeDasharray="4 4" opacity={0.45} />
           <ReferenceLine y={40} stroke="var(--warning)" strokeDasharray="4 4" opacity={0.45} />
@@ -195,7 +195,7 @@ export function LandscapeChart({ competitors }: LandscapeChartProps) {
         </ScatterChart>
       </ResponsiveContainer>
 
-      <p className="text-[10px] text-muted-foreground text-center mt-2">
+      <p className="text-xs text-muted-foreground text-center mt-2">
         {t('report.chart.clickHint')}
       </p>
 

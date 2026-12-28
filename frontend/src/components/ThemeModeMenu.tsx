@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Check, Monitor, Moon, Sun } from 'lucide-react'
 
 import { useTheme, type ThemeMode } from '@/components/theme/themeContext'
+import { Button } from '@/components/ui/Button'
 import { useMenu } from '@/components/ui/useMenu'
 
 const THEME_OPTIONS: Array<{
@@ -50,9 +51,11 @@ export function ThemeModeMenu() {
             const OptionIcon = option.Icon
             const selected = option.mode === themeMode
             return (
-              <button
+              <Button
                 key={option.mode}
                 type="button"
+                variant={selected ? 'menuItemActive' : 'menuItem'}
+                size="sm"
                 role="menuitemradio"
                 aria-checked={selected}
                 tabIndex={-1}
@@ -60,18 +63,14 @@ export function ThemeModeMenu() {
                   setThemeMode(option.mode)
                   close()
                 }}
-                className={`w-full inline-flex items-center justify-between px-3 py-2 text-sm font-bold uppercase tracking-wider transition-all cursor-pointer border-2 border-transparent ${
-                  selected
-                    ? 'bg-primary text-primary-foreground border-border shadow-sm'
-                    : 'text-muted-foreground hover:bg-muted hover:border-border hover:shadow-sm hover:text-foreground'
-                }`}
+                className="px-3 py-2 text-sm font-bold uppercase tracking-wider"
               >
                 <span className="inline-flex items-center gap-3">
-                  <OptionIcon className="h-4 w-4" aria-hidden="true" />
+                  <OptionIcon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                   {t(option.labelKey)}
                 </span>
-                {selected && <Check className="h-4 w-4" aria-hidden="true" />}
-              </button>
+                {selected && <Check className="h-4 w-4" strokeWidth={2} aria-hidden="true" />}
+              </Button>
             )
           })}
         </div>

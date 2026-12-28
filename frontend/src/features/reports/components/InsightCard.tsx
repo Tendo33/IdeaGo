@@ -51,7 +51,7 @@ function InsightCardBody({
         <div className="min-w-0 flex-1 space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
                 {normalizedEyebrow}
               </p>
               <p className="mt-1 text-base font-bold text-foreground break-words">
@@ -60,10 +60,10 @@ function InsightCardBody({
             </div>
             {metric !== null ? (
               <div className="min-w-[72px] border border-border bg-background/90 px-2.5 py-2 text-right shadow-sm">
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
                   {scoreLabel || 'Signal'}
                 </p>
-                <p className="mt-1 text-lg font-bold text-foreground">{metric}%</p>
+                <p className="mt-1 text-lg font-bold text-foreground tabular-nums">{metric}%</p>
               </div>
             ) : null}
           </div>
@@ -79,7 +79,7 @@ function InsightCardBody({
               {visiblePoints.map(point => (
                 <span
                   key={point}
-                  className="inline-flex items-center gap-1 border border-border bg-background/75 px-2.5 py-1 text-[11px] font-medium text-foreground"
+                  className="inline-flex items-center gap-1 border border-border bg-background/75 px-2.5 py-1 text-xs font-medium text-foreground"
                 >
                   <ArrowUpRight className="h-3 w-3 text-muted-foreground" />
                   <span className="break-words">{point}</span>
@@ -102,6 +102,7 @@ export function InsightCard(props: InsightCardProps) {
 
   return (
     <motion.div
+      data-motion-reveal=""
       initial={{ opacity: 0, y: 12 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-40px' }}

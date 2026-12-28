@@ -22,6 +22,7 @@ from ideago.config.settings import get_settings
 from ideago.http import supabase
 from ideago.http.errors import DependencyUnavailableError
 from ideago.llm.chat_model import ChatModelClient
+from ideago.models.research import Platform
 from ideago.observability.error_catalog import log_error_event
 from ideago.observability.log_config import get_logger
 from ideago.pipeline.aggregator import Aggregator
@@ -29,13 +30,17 @@ from ideago.pipeline.extractor import Extractor
 from ideago.pipeline.intent_parser import IntentParser
 from ideago.pipeline.langgraph_engine import LangGraphEngine
 from ideago.pipeline.query_planning import QueryPlanner
+from ideago.sources.agent_reach_client import AgentReachCloudClient
 from ideago.sources.appstore_source import AppStoreSource
+from ideago.sources.bilibili_source import BilibiliSource
 from ideago.sources.github_source import GitHubSource
 from ideago.sources.hackernews_source import HackerNewsSource
 from ideago.sources.producthunt_source import ProductHuntSource
 from ideago.sources.reddit_source import RedditSource
 from ideago.sources.registry import SourceRegistry
 from ideago.sources.tavily_source import TavilySource
+from ideago.sources.x_source import XSource
+from ideago.sources.xiaohongshu_source import XiaohongshuSource
 
 logger = get_logger(__name__)
 
@@ -88,6 +93,13 @@ def get_orchestrator() -> LangGraphEngine:
         settings = get_settings()
         llm = ChatModelClient.from_settings(settings)
         max_age = settings.source_max_age_days
+        agent_reach_client = AgentReachCloudClient(
+            api_key=settings.agent_reach_api_key,
+            base_url=settings.agent_reach_base_url,
+            timeout=settings.source_timeout_seconds,
+            poll_wait_seconds=settings.agent_reach_poll_wait_seconds,
+        )
+        enabled_agent_reach = settings.get_agent_reach_enabled_platforms()
         registry = SourceRegistry()
         registry.register(
             GitHubSource(
@@ -138,6 +150,29 @@ def get_orchestrator() -> LangGraphEngine:
                 public_fallback_limit=settings.reddit_public_fallback_limit,
                 public_fallback_delay_seconds=settings.reddit_public_fallback_delay_seconds,
                 max_age_days=max_age,
+                agent_reach_client=agent_reach_client,
+                enable_agent_reach_fallback=settings.reddit_enable_agent_reach_fallback,
+            )
+        )
+        registry.register(
+            XiaohongshuSource(
+                client=agent_reach_client,
+                enabled=Platform.XIAOHONGSHU.value in enabled_agent_reach,
+                max_concurrent_queries=settings.source_query_concurrency,
+            )
+        )
+        registry.register(
+            BilibiliSource(
+                client=agent_reach_client,
+                enabled=Platform.BILIBILI.value in enabled_agent_reach,
+                max_concurrent_queries=settings.source_query_concurrency,
+            )
+        )
+        registry.register(
+            XSource(
+                client=agent_reach_client,
+                enabled=Platform.X.value in enabled_agent_reach,
+                max_concurrent_queries=settings.source_query_concurrency,
             )
         )
 

@@ -1,5 +1,6 @@
 import { Loader2 } from 'lucide-react'
 import type { TFunction } from 'i18next'
+import { Button } from '@/components/ui/Button'
 
 function GitHubIcon({ className }: { className?: string }) {
   return (
@@ -55,33 +56,39 @@ export function AuthProviderButtons({
 }: AuthProviderButtonsProps) {
   return (
     <div className="space-y-3 mb-6">
-      <button
+      <Button
         type="button"
+        variant="secondary"
+        size="md"
         disabled={anyLoading}
         onClick={onGithub}
-        className="w-full inline-flex items-center justify-center gap-3 px-4 py-3 border-2 border-border bg-background font-bold text-sm uppercase tracking-wider transition-all cursor-pointer shadow hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full gap-3 px-4 font-bold uppercase tracking-wider"
       >
         {oauthLoading === 'github' ? <Loader2 className="w-5 h-5 animate-spin" /> : <GitHubIcon className="w-5 h-5" />}
         {t('auth.continueWithGithub', 'Continue with GitHub')}
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
+        variant="secondary"
+        size="md"
         disabled={anyLoading}
         onClick={onGoogle}
-        className="w-full inline-flex items-center justify-center gap-3 px-4 py-3 border-2 border-border bg-background font-bold text-sm uppercase tracking-wider transition-all cursor-pointer shadow hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full gap-3 px-4 font-bold uppercase tracking-wider"
       >
         {oauthLoading === 'google' ? <Loader2 className="w-5 h-5 animate-spin" /> : <GoogleIcon className="w-5 h-5" />}
         {t('auth.continueWithGoogle', 'Continue with Google')}
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
+        variant="secondary"
+        size="md"
         disabled={anyLoading}
         onClick={onLinuxDo}
-        className="w-full inline-flex items-center justify-center gap-3 px-4 py-3 border-2 border-border bg-background font-bold text-sm uppercase tracking-wider transition-all cursor-pointer shadow hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full gap-3 px-4 font-bold uppercase tracking-wider"
       >
         {oauthLoading === 'linuxdo' ? <Loader2 className="w-5 h-5 animate-spin" /> : <LinuxDoIcon className="w-5 h-5" />}
         {t('auth.continueWithLinuxDo', 'Continue with LinuxDo')}
-      </button>
+      </Button>
     </div>
   )
 }

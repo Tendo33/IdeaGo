@@ -1,6 +1,7 @@
 import { Lock, Mail } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { TFunction } from 'i18next'
+import { Button } from '@/components/ui/Button'
 import type { AuthMode } from '../LoginPage'
 
 interface AuthCredentialFormProps {
@@ -57,13 +58,15 @@ export function AuthCredentialForm({
               {t('auth.password', 'Password')}
             </label>
             {mode === 'login' && (
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="inline"
                 onClick={onForgotPassword}
-                className="inline-flex min-h-[44px] items-center text-xs font-bold text-muted-foreground hover:text-primary transition-colors cursor-pointer"
+                className="min-h-[44px] font-bold text-muted-foreground hover:text-primary no-underline"
               >
                 {t('auth.forgotPassword', 'Forgot password?')}
-              </button>
+              </Button>
             )}
           </div>
           <div className="relative">

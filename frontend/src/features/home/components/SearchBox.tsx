@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { Search, Loader2, ArrowRight } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 
@@ -141,7 +142,7 @@ function SearchBoxComponent({ onSubmit, isLoading = false }: SearchBoxProps) {
             aria-disabled={isLoading}
             aria-invalid={hasValidationError ? true : undefined}
             aria-errormessage={hasValidationError ? `${inputId}-error` : undefined}
-            className="w-full h-16 border-2 border-border bg-background px-6 py-4 text-xl font-bold text-foreground placeholder:text-muted-foreground/40 transition-all duration-150 outline-none focus:ring-0 focus:border-primary focus:shadow focus:shadow-primary disabled:opacity-50 aria-invalid:border-destructive aria-invalid:focus:shadow aria-invalid:focus:shadow-destructive"
+            className="w-full h-16 border-2 border-border bg-background px-6 py-4 text-xl font-bold text-foreground placeholder:text-muted-foreground transition-all duration-150 outline-none focus:ring-0 focus:border-primary focus:shadow focus:shadow-primary disabled:bg-muted disabled:text-muted-foreground aria-invalid:border-destructive aria-invalid:focus:shadow aria-invalid:focus:shadow-destructive"
             aria-label={t('search.placeholder')}
           />
           <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground/30">
@@ -149,11 +150,13 @@ function SearchBoxComponent({ onSubmit, isLoading = false }: SearchBoxProps) {
           </div>
         </div>
 
-        <button
+        <Button
           type="submit"
+          variant="primary"
+          size="lg"
           disabled={isSubmitDisabled}
           aria-live="polite"
-          className="h-16 px-8 flex items-center justify-center gap-3 bg-primary text-primary-foreground border-2 border-border font-black uppercase tracking-widest text-lg transition-all duration-150 shadow hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-sm active:translate-x-[4px] active:translate-y-[4px] active:shadow-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-x-0 disabled:hover:translate-y-0 disabled:hover:shadow cursor-pointer outline-none"
+          className="h-16 px-8 gap-3 font-black uppercase tracking-widest text-lg"
           aria-label={t('search.button')}
         >
           {isLoading ? (
@@ -161,10 +164,10 @@ function SearchBoxComponent({ onSubmit, isLoading = false }: SearchBoxProps) {
           ) : (
             <>
               {t('search.button')}
-              <ArrowRight className="w-5 h-5" />
+              <ArrowRight className="w-5 h-5" strokeWidth={2} />
             </>
           )}
-        </button>
+        </Button>
       </div>
 
       <div className="mt-4 flex items-start justify-between gap-4 px-2">

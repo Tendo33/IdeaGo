@@ -8,14 +8,16 @@ guard that keeps it that way, and what is still open. Paths are relative to
 ## 1. UI components and design system
 
 - **Owner:** `components/ui/` primitives (`Button` + `buttonVariants`,
-  `Dialog`, `Badge`, `Alert`, `Skeleton`, `useMenu`); theme in
-  `components/theme/`; shared shell pieces (`ThemeModeMenu`,
-  `LanguageToggle`, `RouteLoading`) in `components/`.
+  `Pager`, `Dialog`, `Badge`, `Alert`, `Skeleton`, `useMenu`); theme in
+  `components/theme/`; shared shell & brand pieces (`PlatformBrand`,
+  `ThemeModeMenu`, `LanguageToggle`, `RouteLoading`) in `components/`;
+  localized platform display names in `lib/i18n/platforms.ts`.
 - **Guards:** ESLint: no `<button className={buttonVariants(...)}>` outside
   `Button.tsx`; `lib/` cannot import `components/`; `components/` cannot
-  import `features/` or `app/`.
-- **Open:** T13b (about 30 bespoke buttons, top-bar variants, arbitrary
-  text sizes), T24 (one pager look). Both change visuals.
+  import `features/` or `app/`; `translations.test.ts` rejects missing,
+  mismatched or dead translation keys.
+- **Open:** none (app and landing top-bar actions keep their intentional
+  `.topbar-action` styling).
 
 ## 2. Business logic and domain models
 

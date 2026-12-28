@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import OrderedDict
 from typing import Any
 
@@ -183,6 +184,7 @@ def adapt_query_plan_for_platform(
     """Translate planning groups into legacy platform query families."""
     families: OrderedDict[str, list[str]] = OrderedDict()
     keywords = clean_keywords(intent.keywords_en)
+    zh_keywords = [term.strip() for term in intent.keywords_zh if term.strip()]
 
     for group in plan.query_groups:
         for rewrite in group.rewritten_queries:
@@ -192,8 +194,10 @@ def adapt_query_plan_for_platform(
             platform_query = _adapt_rewrite_for_platform(
                 platform=platform,
                 rewrite_query=rewrite.query,
+                family=group.family,
                 anchor_terms=group.anchor_terms,
                 keywords=keywords,
+                zh_keywords=zh_keywords,
             )
             if not platform_query:
                 continue
@@ -392,21 +396,84 @@ def _map_family_to_platform_bucket(
     if family == QueryFamily.DISCUSSION_DISCOVERY:
         return (
             "discussion_discovery"
-            if platform == Platform.HACKERNEWS
+            if platform in {Platform.HACKERNEWS, Platform.BILIBILI, Platform.X}
             else "workflow_discovery"
         )
     return "competitor_discovery"
+
+
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+
+
+def _adapt_chinese_social_rewrite(
+    *,
+    platform: Platform,
+    rewrite_query: str,
+    family: QueryFamily,
+    anchor_terms: list[str],
+    zh_keywords: list[str],
+) -> str:
+    """Keep CJK rewrites as-is; otherwise pair Chinese terms/anchors with native phrasing."""
+    cleaned = rewrite_query.replace('"', "").strip()
+    if _CJK_RE.search(cleaned):
+        return cleaned
+
+    zh_base = zh_keywords[0] if zh_keywords else ""
+    if not zh_base:
+        cjk_anchors = [a.strip() for a in anchor_terms if _CJK_RE.search(a)]
+        zh_base = (
+            cjk_anchors[0]
+            if cjk_anchors
+            else (anchor_terms[0].strip() if anchor_terms else "")
+        )
+    if not zh_base:
+        return ""
+
+    if platform == Platform.XIAOHONGSHU:
+        suffix_by_family = {
+            QueryFamily.PAIN_DISCOVERY: "避坑",
+            QueryFamily.ADJACENT_ANALOGY: "平替",
+            QueryFamily.COMMERCIAL_DISCOVERY: "值得买吗",
+            QueryFamily.WORKFLOW_INTERFACE: "真实体验",
+            QueryFamily.DISCUSSION_DISCOVERY: "使用感受",
+            QueryFamily.DIRECT_COMPETITOR: "推荐 对比",
+        }
+    else:
+        suffix_by_family = {
+            QueryFamily.PAIN_DISCOVERY: "缺点 避坑",
+            QueryFamily.ADJACENT_ANALOGY: "平替 推荐",
+            QueryFamily.COMMERCIAL_DISCOVERY: "价格 对比",
+            QueryFamily.WORKFLOW_INTERFACE: "使用体验",
+            QueryFamily.DISCUSSION_DISCOVERY: "测评",
+            QueryFamily.DIRECT_COMPETITOR: "横评 对比",
+        }
+    suffix = suffix_by_family.get(family, "测评")
+    return f"{zh_base} {suffix}".strip()
 
 
 def _adapt_rewrite_for_platform(
     *,
     platform: Platform,
     rewrite_query: str,
+    family: QueryFamily = QueryFamily.DIRECT_COMPETITOR,
     anchor_terms: list[str],
     keywords: list[str],
+    zh_keywords: list[str] | None = None,
 ) -> str:
     anchor = anchor_terms[0] if anchor_terms else ""
     keyword = keywords[0] if keywords else ""
+
+    if platform in {Platform.XIAOHONGSHU, Platform.BILIBILI}:
+        return _adapt_chinese_social_rewrite(
+            platform=platform,
+            rewrite_query=rewrite_query,
+            family=family,
+            anchor_terms=anchor_terms,
+            zh_keywords=zh_keywords or [],
+        )
+
+    if platform == Platform.X:
+        return rewrite_query.replace('"', "").strip()
 
     if platform == Platform.GITHUB:
         if "workflow editor" in rewrite_query.lower():

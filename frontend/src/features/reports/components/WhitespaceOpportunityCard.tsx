@@ -36,7 +36,7 @@ export function WhitespaceOpportunityCard({
     <div className="card h-full space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 border border-border bg-background px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+          <div className="inline-flex items-center gap-2 border border-border bg-background px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
             <Compass className="h-3.5 w-3.5 text-cta" />
             {t('report.whitespace.badge')}
           </div>
@@ -45,10 +45,10 @@ export function WhitespaceOpportunityCard({
           </h3>
         </div>
         <div className="border border-border bg-muted/40 px-3 py-2 text-right">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
             {t('report.whitespace.opportunityScore')}
           </p>
-          <p className="mt-1 text-lg font-bold text-foreground">{score}%</p>
+          <p className="mt-1 text-lg font-bold text-foreground tabular-nums">{score}%</p>
         </div>
       </div>
 

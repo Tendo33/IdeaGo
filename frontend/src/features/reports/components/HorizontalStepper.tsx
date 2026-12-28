@@ -126,7 +126,7 @@ export function HorizontalStepper({ events, isReconnecting = false }: Horizontal
       <div className="flex flex-col gap-10">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-3">
-            <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-muted-foreground/60">
+            <h3 className="text-xs font-bold uppercase tracking-[0.25em] text-muted-foreground">
               {t('report.progress.eyebrow')}
             </h3>
             <p className="text-lg text-foreground font-medium max-w-xl">

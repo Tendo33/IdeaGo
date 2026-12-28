@@ -120,4 +120,45 @@ describe('ReportProgressPane', () => {
       model.steps.findIndex(step => step.id === 'intent') + 1,
     )
   })
+
+  it('activates optional Agent Reach sources in display order without colliding x with extract stage', () => {
+    const events: PipelineEvent[] = [
+      {
+        type: 'source_started',
+        stage: 'x_search',
+        message: 'Searching x...',
+        data: {},
+        timestamp: '2026-12-28T10:00:00.000Z',
+      },
+      {
+        type: 'source_completed',
+        stage: 'xiaohongshu_search',
+        message: 'Found 4 results',
+        data: { platform: 'xiaohongshu', count: 4 },
+        timestamp: '2026-12-28T10:00:01.000Z',
+      },
+      {
+        type: 'source_completed',
+        stage: 'bilibili_search',
+        message: 'Found 3 results',
+        data: { platform: 'bilibili', count: 3 },
+        timestamp: '2026-12-28T10:00:02.000Z',
+      },
+      {
+        type: 'extraction_completed',
+        stage: 'extract',
+        message: 'Extraction completed',
+        data: { count: 5 },
+        timestamp: '2026-12-28T10:00:03.000Z',
+      },
+    ]
+
+    const model = deriveProgressModel(events, i18n.t.bind(i18n))
+    const previewPlatforms = model.sourcePreviews.map(item => item.platform)
+    expect(previewPlatforms.slice(-3)).toEqual(['xiaohongshu', 'bilibili', 'x'])
+    expect(model.sourcePreviews.find(item => item.platform === 'xiaohongshu')?.count).toBe(4)
+    expect(model.sourcePreviews.find(item => item.platform === 'bilibili')?.count).toBe(3)
+    expect(model.sourcePreviews.find(item => item.platform === 'x')?.status).toBe('active')
+    expect(model.currentTitle).not.toContain('X')
+  })
 })

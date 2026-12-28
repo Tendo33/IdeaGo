@@ -85,7 +85,7 @@ export function ReportHeader({ report }: ReportHeaderProps) {
             <ArrowLeft className="h-4 w-4" />
             {t('report.header.newSearch')}
           </Link>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
             {t('report.header.chromeLabel')}
           </p>
           <h1 className="mt-2 break-words text-3xl font-bold font-heading text-foreground">

@@ -46,6 +46,9 @@ _DEFAULT_SOURCE_QUERY_CAPS: dict[str, int] = {
     "appstore": 5,
     "producthunt": 5,
     "reddit": 5,
+    "xiaohongshu": 2,
+    "bilibili": 3,
+    "x": 3,
 }
 
 _DEFAULT_QUERY_FAMILY_WEIGHTS: dict[str, float] = {
@@ -267,6 +270,34 @@ class Settings(BaseSettings):
         ge=0.0,
         le=10.0,
         description="Delay between public Reddit fallback requests in seconds",
+    )
+    reddit_enable_agent_reach_fallback: bool = Field(
+        default=True,
+        description=(
+            "Fall back to Agent Reach Cloud Reddit search when Reddit OAuth is "
+            "unconfigured or throttled / Reddit OAuth 未配置或限流时启用 Agent Reach Cloud 兜底"
+        ),
+    )
+    agent_reach_api_key: str = Field(
+        default="",
+        description="Agent Reach Cloud API key for social intelligence sources",
+    )
+    agent_reach_base_url: str = Field(
+        default="https://agent-reach.ai",
+        description="Agent Reach Cloud HTTP API base URL",
+    )
+    agent_reach_enabled_platforms: str = Field(
+        default="xiaohongshu,bilibili,x",
+        description=(
+            "Comma-separated Agent Reach platforms enabled in this deployment "
+            "(subset of xiaohongshu,bilibili,x)"
+        ),
+    )
+    agent_reach_poll_wait_seconds: int = Field(
+        default=15,
+        ge=1,
+        le=60,
+        description="Long-poll wait_seconds per Agent Reach search/task request",
     )
 
     # --- Pipeline / 管道配置 ---
@@ -634,11 +665,19 @@ class Settings(BaseSettings):
         extra="ignore",  # Allow extra fields for flexibility / 允许额外字段以提高灵活性
     )
 
-    @field_validator("supabase_url")
+    @field_validator("supabase_url", "agent_reach_base_url")
     @classmethod
     def normalize_supabase_url(cls, v: str) -> str:
-        """One spelling of the project URL, so every ``f"{url}/..."`` is valid."""
+        """One spelling of base URLs, so every ``f"{url}/..."`` is valid."""
         return v.strip().rstrip("/")
+
+    def get_agent_reach_enabled_platforms(self) -> set[str]:
+        """Return normalized set of enabled Agent Reach native platforms."""
+        return {
+            token.strip().lower()
+            for token in self.agent_reach_enabled_platforms.split(",")
+            if token.strip()
+        }
 
     @field_validator("environment")
     @classmethod

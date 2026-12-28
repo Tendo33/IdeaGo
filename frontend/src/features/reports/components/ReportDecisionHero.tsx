@@ -88,12 +88,12 @@ export function ReportDecisionHero({ report, keywordText }: ReportDecisionHeroPr
         <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-3">
             <span
-              className={`inline-flex items-center gap-2 border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] ${decisionTone.badgeClass}`}
+              className={`inline-flex items-center gap-2 border px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] ${decisionTone.badgeClass}`}
             >
               <DecisionIcon className="h-3.5 w-3.5" />
               {decisionTone.badgeLabel}
             </span>
-            <span className="inline-flex items-center gap-2 border border-border bg-background/85 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+            <span className="inline-flex items-center gap-2 border border-border bg-background/85 px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
               <Sparkles className="h-3.5 w-3.5 text-cta" />
               {t('report.header.opportunityScore', { value: opportunityPercent })}
             </span>
@@ -101,7 +101,7 @@ export function ReportDecisionHero({ report, keywordText }: ReportDecisionHeroPr
 
           <div className="space-y-3">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
                 {t('report.sections.shouldWeBuildThis')}
               </p>
               <h2 className="mt-2 text-2xl font-bold font-heading text-foreground">
@@ -118,7 +118,7 @@ export function ReportDecisionHero({ report, keywordText }: ReportDecisionHeroPr
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="border-2 border-border bg-background/80 p-4">
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
                 {t('report.header.metrics.painThemes')}
               </p>
               <p className="mt-2 text-2xl font-bold text-foreground">
@@ -126,7 +126,7 @@ export function ReportDecisionHero({ report, keywordText }: ReportDecisionHeroPr
               </p>
             </div>
             <div className="border-2 border-border bg-background/80 p-4">
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
                 {t('report.header.metrics.commercialCues')}
               </p>
               <p className="mt-2 text-2xl font-bold text-foreground">
@@ -134,7 +134,7 @@ export function ReportDecisionHero({ report, keywordText }: ReportDecisionHeroPr
               </p>
             </div>
             <div className="border-2 border-border bg-background/80 p-4">
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
                 {t('report.header.metrics.whitespaceWedges')}
               </p>
               <p className="mt-2 text-2xl font-bold text-foreground">
@@ -146,7 +146,7 @@ export function ReportDecisionHero({ report, keywordText }: ReportDecisionHeroPr
 
         <div className="flex flex-col justify-between border-2 border-border bg-background/75 p-5">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
               {t('report.header.whyThisCall')}
             </p>
             <div className="mt-4 space-y-3">

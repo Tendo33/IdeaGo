@@ -16,6 +16,7 @@ from ideago.models.research import (
     Competitor,
     EvidenceItem,
     PainSignal,
+    Platform,
     RawResult,
     ResearchReport,
     SourceResult,
@@ -365,15 +366,8 @@ class PipelineNodes:
         runtime_orchestration_by_source: dict[str, dict[str, Any]] = {}
         sources = self._registry.get_available()
 
-        async def _fetch_source(source: DataSource) -> SourceResult:
+        async def _fetch_source(source: DataSource) -> SourceResult | None:
             platform_name = source.platform.value
-            await _emit(
-                self._callback,
-                EventType.SOURCE_STARTED,
-                f"{platform_name}_search",
-                f"Searching {platform_name}...",
-            )
-            start = time.monotonic()
             base_queries, orchestration_payload = build_orchestrated_queries(
                 platform=source.platform,
                 intent=intent,
@@ -383,12 +377,44 @@ class PipelineNodes:
                 orchestration_profiles=self._orchestration_profiles,
             )
             default_query_concurrency = source.max_concurrent_queries
+            orchestration_payload_any = cast(dict[str, Any], orchestration_payload)
+            skipped_reason = str(
+                orchestration_payload_any.get("skipped_reason", "") or ""
+            )
+            if skipped_reason:
+                runtime_orchestration_by_source[platform_name] = {
+                    "source_role": str(
+                        orchestration_payload_any.get("source_role", "general")
+                    ),
+                    "source_cap": max(
+                        1, int(orchestration_payload_any.get("source_cap", 1))
+                    ),
+                    "role_cap": max(
+                        1, int(orchestration_payload_any.get("role_cap", 1))
+                    ),
+                    "effective_cap": max(
+                        1, int(orchestration_payload_any.get("effective_cap", 1))
+                    ),
+                    "selected_query_count": 0,
+                    "selected_family_counts": {},
+                    "default_query_concurrency": default_query_concurrency,
+                    "runtime_query_concurrency": default_query_concurrency,
+                    "skipped_reason": skipped_reason,
+                }
+                return None
+
+            await _emit(
+                self._callback,
+                EventType.SOURCE_STARTED,
+                f"{platform_name}_search",
+                f"Searching {platform_name}...",
+            )
+            start = time.monotonic()
             queries, runtime_query_concurrency = self._adaptive.get_budget(
                 platform_name=platform_name,
                 queries=base_queries,
                 default_source_query_concurrency=default_query_concurrency,
             )
-            orchestration_payload_any = cast(dict[str, Any], orchestration_payload)
             runtime_orchestration_by_source[platform_name] = {
                 "source_role": str(
                     orchestration_payload_any.get("source_role", "general")
@@ -420,6 +446,18 @@ class PipelineNodes:
                     )
                 duration_ms = int((time.monotonic() - start) * 1000)
                 raw_by_source[platform_name] = results
+                if diagnostics.get("used_agent_reach_fallback"):
+                    runtime_orchestration_by_source[platform_name][
+                        "used_agent_reach_fallback"
+                    ] = True
+                if "agent_reach_charged_usd" in diagnostics:
+                    runtime_orchestration_by_source[platform_name][
+                        "agent_reach_charged_usd"
+                    ] = diagnostics["agent_reach_charged_usd"]
+                if diagnostics.get("agent_reach_cache_hit"):
+                    runtime_orchestration_by_source[platform_name][
+                        "agent_reach_cache_hit"
+                    ] = True
                 has_partial_failure = bool(diagnostics.get("partial_failure", False))
                 used_public_fallback = bool(
                     diagnostics.get("used_public_fallback", False)
@@ -519,6 +557,8 @@ class PipelineNodes:
             return_exceptions=True,
         )
         for source, result in zip(sources, fetch_results, strict=False):
+            if result is None:
+                continue
             if isinstance(result, SourceResult):
                 source_results.append(result)
             elif isinstance(result, Exception):
@@ -543,7 +583,7 @@ class PipelineNodes:
                     query_family_coverage[family_key] = query_family_coverage.get(
                         family_key, 0
                     ) + max(0, int(raw_count))
-            source_role_budget_usage[platform_name] = {
+            budget_entry: dict[str, Any] = {
                 "source_role": str(payload.get("source_role", "general")),
                 "source_cap": max(1, int(payload.get("source_cap", 1))),
                 "role_cap": max(1, int(payload.get("role_cap", 1))),
@@ -558,6 +598,17 @@ class PipelineNodes:
                     1, int(payload.get("runtime_query_concurrency", 1))
                 ),
             }
+            if payload.get("skipped_reason"):
+                budget_entry["skipped_reason"] = str(payload["skipped_reason"])
+            if payload.get("used_agent_reach_fallback"):
+                budget_entry["used_agent_reach_fallback"] = True
+            if "agent_reach_charged_usd" in payload:
+                budget_entry["agent_reach_charged_usd"] = payload[
+                    "agent_reach_charged_usd"
+                ]
+            if payload.get("agent_reach_cache_hit"):
+                budget_entry["agent_reach_cache_hit"] = True
+            source_role_budget_usage[platform_name] = budget_entry
 
         degraded_like_count = sum(
             1
@@ -613,6 +664,20 @@ class PipelineNodes:
             total_after,
             len(filtered),
         )
+        updated_source_results = state.get("source_results", [])
+        if raw_by_source.get(Platform.TAVILY.value) and not filtered.get(
+            Platform.TAVILY.value
+        ):
+            updated_source_results = [
+                sr.model_copy(update={"raw_count": 0})
+                if sr.platform == Platform.TAVILY
+                else sr
+                for sr in updated_source_results
+            ]
+            return {
+                "filtered_by_source": filtered,
+                "source_results": updated_source_results,
+            }
         return {"filtered_by_source": filtered}
 
     async def extract_map_node(self, state: GraphState) -> GraphState:

@@ -21,27 +21,29 @@ interface RecentReportItemProps {
 
 const RecentReportItem = memo(function RecentReportItem({ report, idx, onNavigate, t, language }: RecentReportItemProps) {
   return (
-    <button
+    <Button
+      type="button"
+      variant="ghost"
       onClick={() => onNavigate(report.id)}
-      className="group block w-full text-left p-4 border-b-2 border-border/20 last:border-0 hover:bg-background hover:-translate-y-1 hover:-translate-x-1 hover:shadow-sm active:translate-y-1 active:translate-x-1 active:shadow-inner transition-all duration-150 ease-brutal cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none relative z-0 hover:z-10"
+      className="group flex w-full justify-start text-left p-4 h-auto border-0 border-b-2 border-border/20 last:border-0 hover:bg-background hover:-translate-y-1 hover:-translate-x-1 hover:shadow-sm active:translate-y-1 active:translate-x-1 active:shadow-inner relative z-0 hover:z-10 whitespace-normal"
     >
-      <div className="flex gap-4 items-start">
-        <span aria-hidden="true" className="text-3xl font-black text-muted-foreground/30 leading-none shrink-0">0{idx + 1}</span>
+      <div className="flex gap-4 items-start w-full">
+        <span aria-hidden="true" className="text-3xl font-black text-muted-foreground/60 leading-none shrink-0 tabular-nums">0{idx + 1}</span>
         <div className="min-w-0">
           <p className="text-lg font-bold text-foreground leading-tight group-hover:text-primary transition-colors break-words [overflow-wrap:anywhere]" title={report.query}>
             {report.query}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2 sm:gap-3">
-            <Badge variant="secondary" className="text-[10px] sm:text-xs">
+            <Badge variant="secondary" className="text-xs">
               {formatAppDate(report.created_at, language)}
             </Badge>
-            <Badge variant="primary" className="text-[10px] sm:text-xs">
+            <Badge variant="primary" className="text-xs tabular-nums">
               {report.competitor_count} {t('home.competitors')}
             </Badge>
           </div>
         </div>
       </div>
-    </button>
+    </Button>
   )
 })
 

@@ -1,5 +1,7 @@
 import { AlertTriangle, ExternalLink, Layers3, ShieldAlert } from 'lucide-react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { getPlatformDisplayName } from '@/lib/i18n/platforms'
 import type { EvidenceItem, EvidenceSummary } from '@/lib/types/research'
 import { safeHttpUrl } from '@/lib/utils/safeUrl'
 
@@ -28,8 +30,8 @@ export function EvidenceSummaryPanel({
     <div className="space-y-4">
       {topEvidence.length > 0 && (
         <div className="space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-            Evidence highlights
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+            {t('report.transparency.evidence.highlights')}
           </p>
           <div className="space-y-2">
             {topEvidence.slice(0, 3).map(item => (
@@ -48,8 +50,8 @@ export function EvidenceSummaryPanel({
         <div className="space-y-3 rounded-none border-2 border-border bg-background p-4">
           <div className="flex items-center gap-2">
             <Layers3 className="h-4 w-4 text-cta" />
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-              Trust metadata
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+              {t('report.transparency.evidence.trustMetadata')}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -60,7 +62,12 @@ export function EvidenceSummaryPanel({
               <TrustPill key={bucket} label={`${bucket}: ${count}`} />
             ))}
             {sourcePlatforms.map(platform => (
-              <TrustPill key={platform} label={`platform: ${platform}`} />
+              <TrustPill
+                key={platform}
+                label={t('report.transparency.evidence.platformPill', {
+                  platform: getPlatformDisplayName(platform, t),
+                })}
+              />
             ))}
           </div>
         </div>
@@ -70,13 +77,15 @@ export function EvidenceSummaryPanel({
         <div className="space-y-3 rounded-none border-2 border-warning/30 bg-warning/8 p-4">
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 text-warning" />
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-              Trust warnings
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+              {t('report.transparency.evidence.trustWarnings')}
             </p>
           </div>
           {degradedSources.length > 0 && (
             <p className="text-sm text-foreground break-words">
-              Degraded sources: {degradedSources.join(', ')}
+              {t('report.transparency.evidence.degradedSources', {
+                sources: degradedSources.map(platform => getPlatformDisplayName(platform, t)).join(', '),
+              })}
             </p>
           )}
           {uncertaintyNotes.length > 0 && (
@@ -98,6 +107,7 @@ export function EvidenceSummaryPanel({
             <EvidenceItemCard
               key={`${item.title}-${item.url}-${index}`}
               item={item}
+              t={t}
               unknownLabel={t('report.transparency.evidence.unknown')}
               viewSourceLabel={t('report.transparency.evidence.viewSource')}
             />
@@ -112,18 +122,20 @@ export function EvidenceSummaryPanel({
 
 interface EvidenceItemCardProps {
   item: EvidenceItem
+  t: TFunction
   unknownLabel: string
   viewSourceLabel: string
 }
 
 function EvidenceItemCard({
   item,
+  t,
   unknownLabel,
   viewSourceLabel,
 }: EvidenceItemCardProps) {
   const title = item.title || unknownLabel
   const categoryLabel = item.category || 'market'
-  const platformLabel = item.platform || 'unknown'
+  const platformLabel = item.platform ? getPlatformDisplayName(item.platform, t) : unknownLabel
 
   return (
     <div className="rounded-none border-2 border-border bg-muted/55 p-4">
@@ -131,15 +143,21 @@ function EvidenceItemCard({
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-xs font-medium text-foreground break-words">{title}</p>
-            <span className="rounded-none border border-border/70 bg-background px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            <span className="rounded-none border border-border/70 bg-background px-2 py-0.5 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               {categoryLabel}
             </span>
           </div>
-          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-            <span>{platformLabel}</span>
-            {item.query_family ? <span>family: {item.query_family}</span> : null}
-            {item.matched_query ? <span>query: {item.matched_query}</span> : null}
-            {item.freshness_hint ? <span>freshness: {item.freshness_hint}</span> : null}
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">{platformLabel}</span>
+            {item.query_family ? (
+              <span>{t('report.transparency.evidence.familyTag', { value: item.query_family })}</span>
+            ) : null}
+            {item.matched_query ? (
+              <span>{t('report.transparency.evidence.queryTag', { value: item.matched_query })}</span>
+            ) : null}
+            {item.freshness_hint ? (
+              <span>{t('report.transparency.evidence.freshnessTag', { value: item.freshness_hint })}</span>
+            ) : null}
           </div>
           {item.snippet ? (
             <p className="text-xs text-muted-foreground break-words leading-relaxed">{item.snippet}</p>
@@ -151,9 +169,9 @@ function EvidenceItemCard({
             target="_blank"
             rel="noopener noreferrer"
             referrerPolicy="no-referrer"
-            className="inline-flex shrink-0 items-center gap-1 rounded-none px-1 text-xs text-cta transition-colors hover:text-cta-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-none px-2 py-1 text-xs font-semibold text-cta transition-colors hover:text-cta-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <ExternalLink className="h-3.5 w-3.5" />
+            <ExternalLink className="h-3.5 w-3.5" strokeWidth={2} />
             {viewSourceLabel}
           </a>
         ) : null}
@@ -168,7 +186,7 @@ interface TrustPillProps {
 
 function TrustPill({ label }: TrustPillProps) {
   return (
-    <span className="rounded-none border border-border/70 bg-muted/35 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+    <span className="rounded-none border border-border/70 bg-muted/35 px-2.5 py-1 text-xs font-semibold tracking-[0.06em] text-muted-foreground">
       {label}
     </span>
   )

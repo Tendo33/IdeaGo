@@ -1,8 +1,10 @@
 import { Check, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import { getCompetitorId } from '@/features/reports/model/competitor'
 import type { Competitor } from '@/lib/types/research'
+import { PlatformBadge } from './PlatformBadge'
 import { RelevanceRing } from './RelevanceRing'
 
 interface ComparePanelMobileViewProps {
@@ -23,42 +25,57 @@ export function ComparePanelMobileView({ competitors, allFeatures, onRemove }: C
             key={competitorId}
             className="rounded-none border-2 border-border bg-card p-4 shadow relative"
           >
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => onRemove(competitorId)}
-              className="absolute top-3 right-3 p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-none text-muted-foreground hover:text-danger bg-muted/50 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-primary"
+              className="absolute top-3 right-3 bg-muted/50 hover:text-danger"
               aria-label={t('report.accessibility.removeCompetitor', { name: competitor.name })}
             >
-              <X className="w-4 h-4" />
-            </button>
+              <X className="w-4 h-4" strokeWidth={2} />
+            </Button>
 
             <h4 className="text-lg font-bold text-foreground pr-12 mb-3">{competitor.name}</h4>
 
             <div className="grid grid-cols-2 gap-4 mb-4">
               <div>
-                <span className="block text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">
+                <span className="block text-xs uppercase tracking-wider text-muted-foreground mb-1.5">
                   {t('report.compare.relevance')}
                 </span>
-                <RelevanceRing score={competitor.relevance_score} size={36} />
+                <RelevanceRing score={competitor.relevance_score} size={44} />
               </div>
               <div>
-                <span className="block text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+                <span className="block text-xs uppercase tracking-wider text-muted-foreground mb-1">
                   {t('report.compare.pricing')}
                 </span>
                 <span className="text-sm font-medium text-foreground">{competitor.pricing ?? '-'}</span>
               </div>
             </div>
 
-            <div className="mb-6">
-              <span className="block text-[10px] uppercase tracking-wider text-muted-foreground mb-2">
+            <div className="mb-4">
+              <span className="block text-xs uppercase tracking-wider text-muted-foreground mb-2">
                 {t('report.compare.description')}
               </span>
               <p className="text-sm text-foreground leading-relaxed">{competitor.one_liner}</p>
             </div>
 
+            {competitor.source_platforms.length > 0 && (
+              <div className="mb-4">
+                <span className="block text-xs uppercase tracking-wider text-muted-foreground mb-2">
+                  {t('report.compare.sources')}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {competitor.source_platforms.map(platform => (
+                    <PlatformBadge key={platform} platform={platform} />
+                  ))}
+                </div>
+              </div>
+            )}
+
             {allFeatures.length > 0 && (
               <div className="mb-4">
-                <span className="block text-[10px] uppercase tracking-wider text-muted-foreground mb-2">
+                <span className="block text-xs uppercase tracking-wider text-muted-foreground mb-2">
                   {t('report.compare.features')}
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -67,7 +84,7 @@ export function ComparePanelMobileView({ competitors, allFeatures, onRemove }: C
                     if (!hasFeature) return null
                     return (
                       <Badge key={feature} variant="accent" className="px-2.5 py-1 text-xs font-medium border-cta/20 leading-tight">
-                        <Check className="w-3 h-3 shrink-0" />
+                        <Check className="w-3 h-3 shrink-0" strokeWidth={2} />
                         {feature}
                       </Badge>
                     )
@@ -80,7 +97,7 @@ export function ComparePanelMobileView({ competitors, allFeatures, onRemove }: C
               <div className="space-y-3 pt-3 border-t-2 border-border">
                 {competitor.strengths.length > 0 && (
                   <div>
-                    <span className="block text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">
+                    <span className="block text-xs uppercase tracking-wider text-muted-foreground mb-1.5">
                       {t('report.compare.strengths')}
                     </span>
                     <ul className="space-y-1.5">
@@ -94,7 +111,7 @@ export function ComparePanelMobileView({ competitors, allFeatures, onRemove }: C
                 )}
                 {competitor.weaknesses.length > 0 && (
                   <div>
-                    <span className="block text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">
+                    <span className="block text-xs uppercase tracking-wider text-muted-foreground mb-1.5">
                       {t('report.compare.weaknesses')}
                     </span>
                     <ul className="space-y-1.5">

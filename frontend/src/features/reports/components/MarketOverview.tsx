@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Activity, ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/Button'
 
 export interface MarketOverviewProps {
   summary: string
@@ -27,7 +28,7 @@ export function MarketOverview({ summary }: MarketOverviewProps) {
   return (
     <div className="card">
       <div className="space-y-4">
-        <div className="inline-flex items-center gap-2 border border-border bg-background px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+        <div className="inline-flex items-center gap-2 border border-border bg-background px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
           <Activity className="h-3.5 w-3.5 text-cta" />
           {t('report.market.whyNow')}
         </div>
@@ -54,15 +55,19 @@ export function MarketOverview({ summary }: MarketOverviewProps) {
         ) : null}
 
         {isLong ? (
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="inline"
             onClick={() => setExpanded(current => !current)}
-            className="inline-flex items-center gap-1.5 px-1 py-0.5 text-xs font-bold uppercase tracking-wider text-muted-foreground transition-colors duration-200 hover:text-cta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="font-bold uppercase tracking-wider hover:text-cta hover:bg-transparent"
           >
             <ChevronDown
               className={`h-3.5 w-3.5 transition-transform duration-300 ease-out ${expanded ? 'rotate-180' : ''}`}
+              strokeWidth={2}
             />
             {expanded ? t('report.market.showLessContext') : t('report.market.readFullContext')}
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>

@@ -3,7 +3,7 @@ import * as Sentry from '@sentry/react'
 import { Component, Suspense, lazy, useEffect, type ReactNode, type ErrorInfo } from 'react'
 import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation, withTranslation, type WithTranslation } from 'react-i18next'
-import { History, ArrowLeft, AlertTriangle } from 'lucide-react'
+import { History, ArrowLeft, AlertTriangle, Crown } from 'lucide-react'
 import { Toaster } from 'sonner'
 import { AuthProvider } from '@/lib/auth/AuthProvider'
 import { ProtectedRoute, AdminRoute } from './ProtectedRoute'
@@ -177,22 +177,24 @@ function NavBar() {
   const { t } = useTranslation()
   const { user } = useAuth()
   return (
-    <nav className="fixed left-0 right-0 top-0 z-50 border-b-4 border-border bg-background px-4 py-4 md:px-8 flex items-center justify-between shadow-sm no-print min-w-0">
+    <nav className="fixed left-0 right-0 top-0 z-50 border-b-4 border-border bg-background px-3 sm:px-4 py-4 md:px-8 flex items-center justify-between gap-2 shadow-sm no-print min-w-0">
       <Link
         to="/"
-        className="inline-flex min-h-[44px] items-center px-2 sm:px-4 py-1.5 sm:py-2 border-2 border-border font-bold uppercase tracking-widest bg-primary text-primary-foreground shadow-sm cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none rounded-none hover:translate-y-[2px] hover:translate-x-[2px] hover:shadow-none transition-all truncate max-w-[50vw] sm:max-w-none text-xs sm:text-base"
+        className="inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center px-2.5 sm:px-4 py-1.5 sm:py-2 border-2 border-border font-bold uppercase tracking-widest bg-primary text-primary-foreground shadow-sm cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none rounded-none hover:translate-y-[2px] hover:translate-x-[2px] hover:shadow-none transition-all text-xs sm:text-base"
       >
         {t('app.title')} {t('app.titleHighlight')}
       </Link>
-      <div className="flex items-center gap-2 sm:gap-3 md:gap-4 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-3 md:gap-4 shrink-0">
         <ThemeModeMenu />
         <LanguageToggle />
         {isPricingEnabled() && (
           <Link
             to="/pricing"
             className="topbar-action bg-primary text-primary-foreground min-w-[44px] px-2 sm:px-4 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            aria-label={t('pricing.title')}
           >
-            <span>{t('pricing.title')}</span>
+            <Crown className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">{t('pricing.title')}</span>
           </Link>
         )}
         {user && (

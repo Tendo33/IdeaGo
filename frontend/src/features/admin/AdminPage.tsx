@@ -7,6 +7,8 @@ import { toast } from 'sonner'
 import { Badge } from '@/components/ui/Badge'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import { buttonVariants } from '@/components/ui/buttonVariants'
+import { Pager } from '@/components/ui/Pager'
 import {
   adminGetStats,
   adminListUsers,
@@ -141,7 +143,7 @@ function UserRow({
               className="w-8 h-8 border-2 border-border"
             />
           ) : (
-            <div className="w-8 h-8 border-2 border-border bg-muted flex items-center justify-center text-[10px] font-black">
+            <div className="w-8 h-8 border-2 border-border bg-muted flex items-center justify-center text-xs font-black">
               {(user.display_name || user.id).charAt(0).toUpperCase()}
             </div>
           )}
@@ -152,7 +154,7 @@ function UserRow({
         </div>
       </td>
       <td className="py-3 px-4">
-        <Badge variant={user.role === 'admin' ? 'primary' : 'secondary'} className="text-[10px]">
+        <Badge variant={user.role === 'admin' ? 'primary' : 'secondary'} className="text-xs">
           {getAdminRoleLabel(user.role, t)}
         </Badge>
       </td>
@@ -184,12 +186,15 @@ function UserRow({
             {error && <span className="text-xs text-destructive">{error}</span>}
           </div>
         ) : (
-          <button
+          <Button
+            type="button"
+            variant="link"
+            size="inline"
             onClick={() => setEditing(true)}
-            className="text-sm font-mono text-muted-foreground hover:text-foreground transition-colors cursor-pointer underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+            className="min-h-[44px] min-w-[44px] px-2 text-sm font-mono text-muted-foreground hover:text-foreground tabular-nums"
           >
             {user.plan_limit}
-          </button>
+          </Button>
         )}
       </td>
       <td className="py-3 px-4 text-xs text-muted-foreground">
@@ -293,7 +298,7 @@ export function AdminPage() {
       <div className="app-shell max-w-6xl">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors mb-6"
+          className={buttonVariants({ variant: 'secondary', size: 'sm', className: 'mb-6 gap-2' })}
         >
           <ArrowLeft className="w-4 h-4" />
           {t('nav.home')}
@@ -401,27 +406,16 @@ export function AdminPage() {
             )}
 
             {(users.length > 0 || pageIndex > 0) && (
-              <div className="mt-6 flex items-center justify-center gap-3">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setPageIndex(previous => Math.max(0, previous - 1))}
-                  disabled={pageIndex === 0 || usersLoading}
-                >
-                  {t('history.previous', 'Previous')}
-                </Button>
-                <span className="text-sm font-bold text-muted-foreground" aria-live="polite">
-                  {pageIndex + 1} / {Math.max(1, Math.ceil(total / PAGE_SIZE))}
-                </span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setPageIndex(previous => previous + 1)}
-                  disabled={!hasNextPage || usersLoading}
-                >
-                  {t('history.next', 'Next')}
-                </Button>
-              </div>
+              <Pager
+                className="mt-6"
+                pageIndex={pageIndex}
+                pageSize={PAGE_SIZE}
+                total={total}
+                hasNextPage={hasNextPage}
+                disabled={usersLoading}
+                onPrevious={() => setPageIndex(previous => Math.max(0, previous - 1))}
+                onNext={() => setPageIndex(previous => previous + 1)}
+              />
             )}
           </>
         )}

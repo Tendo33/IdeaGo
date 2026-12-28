@@ -114,8 +114,26 @@
     "delete": "删除",
     "and": "和"
   },
+  "platforms": {
+    "github": "GitHub",
+    "tavily": "Tavily",
+    "hackernews": "Hacker News",
+    "appstore": "App Store",
+    "producthunt": "Product Hunt",
+    "reddit": "Reddit",
+    "xiaohongshu": "小红书",
+    "bilibili": "B站",
+    "x": "X"
+  },
+  "pager": {
+    "navigation": "分页导航",
+    "previous": "上一页",
+    "next": "下一页",
+    "pageOfTotal": "第 {{page}} / {{total}} 页",
+    "pageOnly": "第 {{page}} 页"
+  },
   "home": {
-    "description": "通过 6 个研究来源交叉验证证据，快速评估您的创业想法：GitHub、Tavily、Hacker News、App Store、Product Hunt 和 Reddit。",
+    "description": "通过 9 个研究来源交叉验证证据，快速评估您的创业想法：GitHub、Tavily、Hacker News、App Store、Product Hunt、Reddit、小红书、B站 和 X。",
     "recentResearch": "最近的调研",
     "competitors": "个竞品",
     "quickPrompts": "快速提示",
@@ -151,12 +169,7 @@
     "errorDelete": "删除报告失败，请稍后重试。",
     "emptyState": "您还没有生成过任何调研报告。",
     "startFirst": "开始您的第一次分析",
-    "noMatch": "未找到包含“{{query}}”的报告，请尝试其他关键词。",
-    "prevPage": "上一页",
-    "nextPage": "下一页",
-    "pageLabel": "第 {{page}} 页",
-    "next": "下一页",
-    "previous": "上一页"
+    "noMatch": "未找到包含“{{query}}”的报告，请尝试其他关键词。"
   },
   "error": {
     "title": "遇到了一些问题",
@@ -201,6 +214,7 @@
     "competitors": {
       "title": "竞品列表 ({{count}}/{{total}})",
       "empty": "没有找到符合当前筛选条件的竞品。",
+      "clearFilters": "清空平台筛选",
       "top": "最佳匹配",
       "strengths": "主要优势",
       "weaknesses": "潜在劣势",
@@ -218,7 +232,15 @@
         "title": "数据来源与证据",
         "empty": "这份报告暂无具体的证据片段。",
         "unknown": "未知来源",
-        "viewSource": "访问来源"
+        "viewSource": "访问来源",
+        "highlights": "核心证据摘要",
+        "trustMetadata": "可信度元数据",
+        "platformPill": "平台: {{platform}}",
+        "trustWarnings": "可信度提示",
+        "degradedSources": "降级来源: {{sources}}",
+        "familyTag": "词族: {{value}}",
+        "queryTag": "查询: {{value}}",
+        "freshnessTag": "时效: {{value}}"
       }
     },
     "insight": {
@@ -391,6 +413,18 @@
           "label": "搜索 Reddit 社区讨论",
           "short": "Reddit"
         },
+        "xiaohongshu": {
+          "label": "扫描小红书真实笔记",
+          "short": "小红书"
+        },
+        "bilibili": {
+          "label": "检索 B站 测评与讨论",
+          "short": "B站"
+        },
+        "x": {
+          "label": "追踪 X (Twitter) 动态",
+          "short": "X"
+        },
         "extraction": {
           "label": "提取竞品核心特征",
           "short": "特征提取"
@@ -500,7 +534,7 @@
     "badge": "AI 驱动的竞品调研引擎",
     "heroLine1": "先验证",
     "heroLine2": "再动手",
-    "heroDesc": "一句话描述您的创业想法，即可获得一份基于 6 个研究来源证据的可审计分析报告：GitHub、Tavily、Hacker News、App Store、Product Hunt 和 Reddit。",
+    "heroDesc": "一句话描述您的创业想法，即可获得一份横跨 9 个全球与中文研究来源的可审计分析报告：GitHub、Tavily、Hacker News、App Store、Product Hunt、Reddit、小红书、B站 和 X。",
     "cta": "免费开始分析",
     "learnMore": "了解工作原理",
     "mockLabel": "示例报告",
@@ -510,26 +544,29 @@
     "mockSources": "数据源",
     "mockTime": "平均耗时",
     "mockVerdict": "建议：可以推进",
-    "sourcesLabel": "我们交叉验证的 6 个研究来源",
+    "sourcesLabel": "我们交叉验证的 9 个研究来源",
     "sourceNames": {
       "github": "GitHub",
       "tavily": "Tavily",
       "hackernews": "Hacker News",
       "appstore": "App Store",
       "producthunt": "Product Hunt",
-      "reddit": "Reddit"
+      "reddit": "Reddit",
+      "xiaohongshu": "小红书",
+      "bilibili": "B站",
+      "x": "X (Twitter)"
     },
     "howTitle": "工作流程",
     "howSubtitle": "从想法到洞察，只需几分钟。",
     "step1Title": "描述想法",
     "step1Desc": "用自然语言描述您的创业想法，无需填写复杂表单。",
     "step2Title": "AI 分析",
-    "step2Desc": "我们的 AI 管道会同时查询 6 个数据源：GitHub、Tavily、Hacker News、App Store、Product Hunt 和 Reddit。",
+    "step2Desc": "我们的 AI 管道按意图协同检索多达 9 个数据源：GitHub、Tavily、Hacker News、App Store、Product Hunt、Reddit、小红书、B站 和 X。",
     "step3Title": "做出决策",
     "step3Desc": "获取结构化报告：竞品列表、市场空白、基于证据的 Go / No-Go 推荐。",
     "featuresTitle": "为快速行动的创业者而生",
     "feat1Title": "多源情报",
-    "feat1Desc": "交叉比对 6 个研究来源的信号，避免只依赖单一搜索引擎做判断。",
+    "feat1Desc": "交叉比对 9 个产品、开发者与社媒来源的信号，避免只依赖单一搜索引擎做判断。",
     "feat2Title": "透明可追溯",
     "feat2Desc": "每个竞品都附带来源链接、置信度评分和数据时效性指标。拒绝黑箱结论。",
     "feat3Title": "Go / No-Go 判定",
@@ -594,11 +631,11 @@
     "comingSoon": "即将推出",
     "freeFeature1": "每月 5 次分析",
     "freeFeature2": "基础竞品报告",
-    "freeFeature3": "6 个数据源",
+    "freeFeature3": "9 个数据源",
     "freeFeature4": "报告导出 (Markdown)",
     "proFeature1": "每月 100 次分析",
     "proFeature2": "高级竞品洞察",
-    "proFeature3": "6 个数据源 + 优先处理",
+    "proFeature3": "9 个数据源 + 优先处理",
     "proFeature4": "报告导出 (Markdown)",
     "proFeature5": "报告永不过期",
     "proFeature6": "优先技术支持",

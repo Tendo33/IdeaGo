@@ -5,7 +5,7 @@ interface RelevanceRingProps {
   size?: number
 }
 
-export function RelevanceRing({ score, size = 36 }: RelevanceRingProps) {
+export function RelevanceRing({ score, size = 44 }: RelevanceRingProps) {
   const { t } = useTranslation()
   const percent = Math.round(score * 100)
   const radius = (size - 6) / 2
@@ -58,7 +58,7 @@ export function RelevanceRing({ score, size = 36 }: RelevanceRingProps) {
         y={size / 2}
         textAnchor="middle"
         dominantBaseline="central"
-        className={`${textColor} text-[9px] font-semibold`}
+        className={`${textColor} text-xs font-bold tabular-nums`}
       >
         {percent}%
       </text>

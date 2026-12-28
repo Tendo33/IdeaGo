@@ -5,15 +5,26 @@ export type Platform =
   | 'appstore'
   | 'producthunt'
   | 'reddit'
+  | 'xiaohongshu'
+  | 'bilibili'
+  | 'x'
 
-/** Platforms the pipeline searches, in display order. */
-export const SEARCH_PLATFORMS = [
+/** Baseline platforms always shown in live progress before dynamic optional sources report in. */
+export const CORE_SEARCH_PLATFORMS = [
   'github',
   'tavily',
   'hackernews',
   'appstore',
   'producthunt',
   'reddit',
+] as const satisfies readonly Platform[]
+
+/** All supported platforms the pipeline can search, in display order. */
+export const SEARCH_PLATFORMS = [
+  ...CORE_SEARCH_PLATFORMS,
+  'xiaohongshu',
+  'bilibili',
+  'x',
 ] as const satisfies readonly Platform[]
 
 export type SourceStatus = 'ok' | 'failed' | 'cached' | 'timeout' | 'degraded'

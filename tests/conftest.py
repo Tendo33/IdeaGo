@@ -20,8 +20,13 @@ def _force_dev_environment():
     ENVIRONMENT=production.
     """
     prev = os.environ.get("ENVIRONMENT")
+    prev_env_file = settings_module.Settings.model_config.get("env_file")
     os.environ["ENVIRONMENT"] = "development"
+    settings_module.Settings.model_config["env_file"] = None
+    settings_module.get_settings.cache_clear()
     yield
+    settings_module.Settings.model_config["env_file"] = prev_env_file
+    settings_module.get_settings.cache_clear()
     if prev is None:
         os.environ.pop("ENVIRONMENT", None)
     else:

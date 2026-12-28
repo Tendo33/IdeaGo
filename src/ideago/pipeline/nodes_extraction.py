@@ -82,6 +82,25 @@ def degrade_raw_to_competitors(
                         f"{comments} comments",
                     )
                 )
+        elif raw.platform in {Platform.XIAOHONGSHU, Platform.BILIBILI, Platform.X}:
+            likes = to_int(rd.get("like_count", 0))
+            if likes:
+                features.append(
+                    localized_text(
+                        output_language,
+                        f"{likes} 点赞",
+                        f"{likes} likes",
+                    )
+                )
+            comments = to_int(rd.get("comment_count") or rd.get("num_comments", 0))
+            if comments:
+                features.append(
+                    localized_text(
+                        output_language,
+                        f"{comments} 条评论",
+                        f"{comments} comments",
+                    )
+                )
 
         result.append(
             Competitor(

@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { AlertCircle, RefreshCw, Waves } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { getPlatformDisplayName } from '@/lib/i18n/platforms'
 import type { ResearchReport } from '@/lib/types/research'
 import { normalizeSourceErrorMessage } from '@/lib/utils/sourceErrorMessage'
 import { Button } from '@/components/ui/Button'
@@ -94,7 +95,9 @@ export function AllFailedState({ sources, onRetry, isRetrying = false }: AllFail
       <div className="space-y-1.5 mb-5 max-w-sm mx-auto">
         {sources.map(source => (
           <div key={source.platform} className="flex items-center justify-between gap-4 text-xs">
-            <span className="text-muted-foreground capitalize shrink-0">{source.platform}</span>
+            <span className="text-muted-foreground font-medium shrink-0">
+              {getPlatformDisplayName(source.platform, t)}
+            </span>
             <span className="text-danger text-right break-words min-w-0">
               {normalizeSourceErrorMessage(source.status, source.error_msg) ?? source.status}
             </span>
