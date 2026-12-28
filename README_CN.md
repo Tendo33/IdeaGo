@@ -3,27 +3,27 @@
 
   <h1>IdeaGo</h1>
 
-  <p><strong>面向托管产品的创意验证 Source Intelligence 系统。</strong></p>
+  <p><strong>决策优先的创业点子验证与多源情报引擎。</strong></p>
 
   <p>
-    IdeaGo 会把一条模糊的产品想法转换成决策优先的验证报告，并用 Tavily、Reddit、GitHub、
-    Hacker News、App Store、Product Hunt 六类实时证据支撑结论。
+    IdeaGo 会把一条产品想法转换成可审计、决策优先的验证报告，并横跨多达 9 个全球与中文实时数据源交叉验证证据：
+    GitHub、Tavily、Hacker News、App Store、Product Hunt、Reddit、小红书、B站 和 X。
   </p>
 
   <p>
     <a href="README.md">English</a> ·
     <a href="#快速开始">快速开始</a> ·
-    <a href="#saas-分支负责什么">分支范围</a> ·
+    <a href="#产品能力范围">产品能力</a> ·
     <a href="#工作原理">工作原理</a> ·
     <a href="DEPLOYMENT.md">部署说明</a> ·
-    <a href="frontend/README.md">前端说明</a> ·
+    <a href="frontend/README.md">前端说明</a>
   </p>
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2EA043?style=flat-square" alt="License: MIT" /></a>
-    <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" />
+    <img src="https://img.shields.io/badge/Python-3.13%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.13+" />
     <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19" />
-    <img src="https://img.shields.io/badge/FastAPI-0.115%2B-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
+    <img src="https://img.shields.io/badge/FastAPI-0.141%2B-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
     <img src="https://img.shields.io/badge/Supabase-Auth%20%2B%20Data-3ECF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase" />
     <img src="https://img.shields.io/badge/Stripe-已接入但入口隐藏-635BFF?style=flat-square&logo=stripe&logoColor=white" alt="Stripe integration present" />
   </p>
@@ -33,22 +33,15 @@
 
 ## 项目概览
 
-这份 README 描述的是 `saas` 分支。
+`main` 是 IdeaGo 的唯一 Web 应用主干（FastAPI 后端 + React/Vite 新粗野主义前端）：
 
-`saas` 是 IdeaGo 的托管/商业化版本。它保留了与 `main` 相同的 Source Intelligence V2
-分析内核，并在其上增加：
-
-- 基于 Supabase 的认证与数据归属
-- 邮箱密码与 Supabase OAuth 登录
-- LinuxDo OAuth 与后端管理的 session cookie
-- 用户配额、资料、账户管理
+- 横跨多达 9 个全球与中文研究信源的 Source Intelligence V2 分析管线
+- 基于 Supabase 的认证、数据归属、历史持久化、每日配额与 PostgREST 限流（未配置 Supabase 时自动退回本地 `FileCache` 开发/自托管模式）
+- 邮箱密码、Supabase OAuth（GitHub / Google）以及 LinuxDo OAuth 会话管理
 - 管理后台与运营 API
-- Supabase 持久化、共享运行时状态、PostgREST 速率限制
-- Landing page 与法律页面
+- 如果你只想在 Claude Code / Codex 中作为零服务端 Skill 使用，请查看独立的 [`skill` 分支](https://github.com/Tendo33/IdeaGo/tree/skill)。
 
-如果你需要不带账号体系、适合个人部署的匿名版本，请切换到 `main` 分支。
-
-## `saas` 分支负责什么
+## 产品能力范围
 
 ### 当前产品契约
 
@@ -106,24 +99,25 @@ Stripe 代码链路已经存在，但对用户的定价入口目前是故意隐�
 
 ### 证据驱动的报告工作区
 
-托管版报告工作区包含历史记录、竞品详情、可信度元数据、图表和六类来源的支撑证据。
+报告工作区包含历史记录、竞品详情、带计数的平台筛选、可信度元数据、竞争格局图表和多达 9 个来源的支撑证据。
 
-![概念示意：六类证据源汇入 IdeaGo 引擎](assets/banner_new.png)
+![概念示意：多类证据源汇入 IdeaGo 引擎](assets/banner_new.png)
 
 ## 快速开始
 
 ### 前置要求
 
-- Python 3.10+
+- Python 3.13+
 - [uv](https://github.com/astral-sh/uv)
-- Node.js 20+
+- Node.js 22+
 - `pnpm`
-- 一个 Supabase 项目
 - 一个 OpenAI API Key
+- 一个 Supabase 项目（本地开发可留空退回 `FileCache`；生产多用户持久化必填）
 
 推荐同时准备：
 
 - Tavily API Key
+- Agent Reach Cloud API Key（`AGENT_REACH_API_KEY`，解锁小红书、B站、X 及 Reddit 云端兜底）
 - Cloudflare Turnstile site key 与 secret key
 - GitHub Token
 - Product Hunt Token
@@ -223,8 +217,8 @@ uv run python -m ideago
 
 ### Docker Compose
 
-CI 把 `saas` 镜像推到 GHCR：`ghcr.io/tendo33/ideago:saas-latest`，每个提交另有 `sha-<7 位>` 标签。
-`saas` 分支的 `docker-compose.yml` 直接拉这个镜像，服务器不构建：
+CI 从 `main` 自动构建 `linux/amd64` + `linux/arm64` 双架构镜像并推到 GHCR：`ghcr.io/tendo33/ideago:latest`（每个提交另有 `sha-<7 位>` 标签）。
+`docker-compose.yml` 直接拉这个镜像，服务器不构建：
 
 ```bash
 docker compose pull
@@ -256,7 +250,7 @@ flowchart TD
     E --> F["平台适配"]
     F --> G{"缓存 / 托管运行时"}
     G -->|命中| H["返回已持久化报告"]
-    G -->|未命中| I["抓取六类实时数据源"]
+    G -->|未命中| I["抓取多达 9 类实时数据源"]
     I --> J["提取结构化信号"]
     J --> K["聚合洞察"]
     K --> L["组装决策优先报告"]
@@ -265,14 +259,17 @@ flowchart TD
     C -.-> O["SSE 实时进度流"]
 ```
 
-固定的数据源分工：
+数据源分工：
 
-- Tavily：广覆盖召回
-- Reddit：痛点与迁移语言
+- Tavily：广覆盖网页召回
+- Reddit：痛点与迁移讨论（无 OAuth 或触发 403/429 时支持 Agent Reach Cloud 云端兜底）
 - GitHub：开源成熟度与生态信号
-- Hacker News：builder sentiment
-- App Store：评论聚类痛点
-- Product Hunt：发布定位
+- Hacker News：开发者社区反馈
+- App Store：移动端评论聚类痛点
+- Product Hunt：新产品发布定位
+- 小红书：中文真实用户吐槽、避坑与购买意愿（中文意图门控，纯英文想法 0 请求）
+- B站：中文深度测评、横评与弹幕/评论讨论（中文意图门控，纯英文想法 0 请求）
+- X (Twitter)：独立开发者与全球实时动态
 
 ## 认证与用户模型
 
@@ -359,7 +356,7 @@ flowchart TD
 - `src/ideago/config`：运行时配置
 - `src/ideago/models`：领域模型与报告契约
 - `src/ideago/pipeline`：编排、提取、聚合、报告组装
-- `src/ideago/sources`：六类数据源接入
+- `src/ideago/sources`：9 类数据源与共享 `AgentReachCloudClient` 接入
 
 ### 前端
 
@@ -388,7 +385,7 @@ flowchart TD
 # Backend
 uv run ruff check src tests scripts
 uv run ruff format --check src tests scripts
-uv run mypy src
+uv run mypy
 uv run pytest
 
 # Frontend

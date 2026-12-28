@@ -3,27 +3,28 @@
 
   <h1>IdeaGo</h1>
 
-  <p><strong>Hosted source-intelligence for idea validation.</strong></p>
+  <p><strong>Decision-first source intelligence for startup idea validation.</strong></p>
 
   <p>
-    IdeaGo turns a rough product idea into a decision-first validation report backed by
-    live evidence from Tavily, Reddit, GitHub, Hacker News, App Store, and Product Hunt.
+    IdeaGo turns a rough product idea into an auditable, decision-first validation report backed by
+    live evidence across up to nine sources: GitHub, Tavily, Hacker News, App Store, Product Hunt,
+    Reddit, Xiaohongshu, Bilibili, and X.
   </p>
 
   <p>
     <a href="README_CN.md">简体中文</a> ·
     <a href="#quick-start">Quick Start</a> ·
-    <a href="#what-lives-on-the-saas-branch">Branch Scope</a> ·
+    <a href="#product-surface">Product Surface</a> ·
     <a href="#how-it-works">How It Works</a> ·
     <a href="DEPLOYMENT.md">Deployment</a> ·
-    <a href="frontend/README.md">Frontend Docs</a> ·
+    <a href="frontend/README.md">Frontend Docs</a>
   </p>
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2EA043?style=flat-square" alt="License: MIT" /></a>
-    <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" />
+    <img src="https://img.shields.io/badge/Python-3.13%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.13+" />
     <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19" />
-    <img src="https://img.shields.io/badge/FastAPI-0.115%2B-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
+    <img src="https://img.shields.io/badge/FastAPI-0.141%2B-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
     <img src="https://img.shields.io/badge/Supabase-Auth%20%2B%20Data-3ECF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase" />
     <img src="https://img.shields.io/badge/Stripe-Integrated%20but%20Hidden-635BFF?style=flat-square&logo=stripe&logoColor=white" alt="Stripe integration present" />
   </p>
@@ -33,23 +34,15 @@
 
 ## Overview
 
-This README describes the `saas` branch.
+`main` is the unified IdeaGo web application (FastAPI backend + React/Vite Neo-Brutalist frontend):
 
-`saas` is the hosted/commercial edition of IdeaGo. It keeps the same Source Intelligence V2
-analysis core as `main`, then adds:
+- Source Intelligence V2 pipeline across up to nine global and Chinese research sources
+- Supabase-backed auth, profile ownership, persisted report history, daily quotas, and PostgREST rate limiting (automatically degrades to local `FileCache` in development when Supabase is not configured)
+- Email/password, Supabase OAuth (GitHub / Google), and LinuxDo OAuth with HTTP-only session cookies
+- Admin dashboard and operational APIs
+- Looking for a zero-server Agent Skill for Claude Code / Codex? Check out the [`skill` branch](https://github.com/Tendo33/IdeaGo/tree/skill).
 
-- Supabase-backed auth and profile ownership
-- email/password and Supabase OAuth sign-in
-- LinuxDo OAuth with backend-managed session cookies
-- user quota and account management
-- admin dashboard and operational APIs
-- Supabase-backed persistence, shared runtime state, and PostgREST-backed rate limiting
-- landing and legal pages for a hosted product
-
-If you need the anonymous, personal-deployment version with no account system, use the `main`
-branch instead.
-
-## What Lives On The `saas` Branch
+## Product Surface
 
 ### Current product contract
 
@@ -113,25 +106,26 @@ signal counts.
 
 ### Evidence-Backed Landscape
 
-The hosted report workspace includes history, competitor details, trust metadata, charts, and
-supporting evidence across all six sources.
+The report workspace includes history, competitor details, counted platform filters, trust metadata,
+charts, and supporting evidence across up to nine sources.
 
-![Concept banner showing the six evidence sources feeding the IdeaGo engine](assets/banner_new.png)
+![Concept banner showing the evidence sources feeding the IdeaGo engine](assets/banner_new.png)
 
 ## Quick Start
 
 ### Prerequisites
 
-- Python 3.10+
+- Python 3.13+
 - [uv](https://github.com/astral-sh/uv)
-- Node.js 20+
+- Node.js 22+
 - `pnpm`
-- a Supabase project
 - an OpenAI API key
+- a Supabase project (optional for local development; required for multi-user hosted persistence)
 
-Recommended for production-like usage:
+Recommended for richer retrieval and production deployments:
 
 - Tavily API key
+- Agent Reach Cloud API key (`AGENT_REACH_API_KEY` for Xiaohongshu, Bilibili, X, and Reddit cloud fallback)
 - Cloudflare Turnstile site and secret keys
 - GitHub token
 - Product Hunt token
@@ -234,9 +228,9 @@ Open: [http://localhost:8000](http://localhost:8000)
 
 ### Docker Compose
 
-CI publishes the `saas` image to GHCR as `ghcr.io/tendo33/ideago:saas-latest` (plus a
-`sha-<7 chars>` tag per commit). The `saas` branch `docker-compose.yml` pulls it; the server does
-not build:
+CI publishes multi-arch (`linux/amd64`, `linux/arm64`) images from `main` to GHCR as
+`ghcr.io/tendo33/ideago:latest` (plus a `sha-<7 chars>` tag per commit). `docker-compose.yml` pulls
+it directly; the server never builds:
 
 ```bash
 docker compose pull
@@ -269,7 +263,7 @@ flowchart TD
     E --> F["Platform adaptation"]
     F --> G{"Cache / hosted runtime"}
     G -->|Hit| H["Return persisted report"]
-    G -->|Miss| I["Fetch six live sources"]
+    G -->|Miss| I["Fetch up to nine live sources"]
     I --> J["Extract structured signals"]
     J --> K["Aggregate findings"]
     K --> L["Assemble decision-first report"]
@@ -278,14 +272,17 @@ flowchart TD
     C -.-> O["SSE progress stream"]
 ```
 
-Fixed source roles:
+Source roles:
 
-- Tavily for broad recall
-- Reddit for pain and migration language
+- Tavily for broad web recall
+- Reddit for pain and migration language (with optional Agent Reach Cloud fallback when OAuth is unconfigured or rate-limited)
 - GitHub for open-source maturity and ecosystem signals
 - Hacker News for builder sentiment
-- App Store for review-cluster pain
+- App Store for mobile review-cluster pain
 - Product Hunt for launch positioning
+- Xiaohongshu for real Chinese user complaints and buyer feedback (Chinese-intent gated)
+- Bilibili for Chinese product teardowns and video comparisons (Chinese-intent gated)
+- X (Twitter) for real-time indie builder and user discussion
 
 ## Auth And User Model
 
@@ -375,7 +372,7 @@ Analysis persistence notes:
 - `src/ideago/config`: runtime settings
 - `src/ideago/models`: domain models and report contracts
 - `src/ideago/pipeline`: orchestration, extraction, aggregation, typed report assembly
-- `src/ideago/sources`: Tavily, Reddit, GitHub, Hacker News, App Store, Product Hunt
+- `src/ideago/sources`: GitHub, Tavily, Hacker News, App Store, Product Hunt, Reddit, Xiaohongshu, Bilibili, X, and the shared `AgentReachCloudClient`
 
 ### Frontend
 
@@ -404,7 +401,7 @@ Run what applies before you call a change complete:
 # Backend
 uv run ruff check src tests scripts
 uv run ruff format --check src tests scripts
-uv run mypy src
+uv run mypy
 uv run pytest
 
 # Frontend

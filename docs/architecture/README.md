@@ -1,4 +1,4 @@
-# IdeaGo (saas) architecture map
+# IdeaGo architecture map
 
 This is the current architecture as it really is, not as it was planned. Each
 governance batch updates it in the same commit as the code it describes.
@@ -11,8 +11,9 @@ governance batch updates it in the same commit as the code it describes.
 ## Product in one paragraph
 
 A user submits a startup idea. The backend parses intent with an LLM, plans
-queries per source, fetches GitHub / Tavily / Hacker News / App Store /
-Product Hunt / Reddit in parallel, extracts competitors with an LLM, aggregates
+queries per source, fetches up to nine sources (GitHub / Tavily / Hacker News /
+App Store / Product Hunt / Reddit / Xiaohongshu / Bilibili / X) in parallel,
+extracts competitors with an LLM, aggregates
 a decision-first report, and streams progress over SSE. The hosted edition adds
 Supabase auth + LinuxDo OAuth, per-user daily quota, Stripe billing, an admin
 console, account deletion and retention jobs.
@@ -73,7 +74,7 @@ names starting with `_` never cross a module boundary
 | `notifications` | `notify_quota_warning`, `notify_report_ready` |
 | `observability` | `get_logger`, `setup_logging`, `emit_observability_event`, `log_error_event`, `log_audit_event`, `metrics`, `run_retention_jobs` |
 | `pipeline` | `LangGraphEngine`, the stage classes (`IntentParser`, `QueryPlanner`, `Extractor`, `Aggregator`), `EventType`/`PipelineEvent` |
-| `sources` | the six source classes, `DataSource`, `SourceRegistry`, `query.infer_query_family` |
+| `sources` | the nine source classes, `AgentReachCloudClient`, `DataSource`, `SourceRegistry`, `query.infer_query_family` |
 | `utils` | `coerce` converters, `text_utils.decode_entities_and_strip_html` |
 
 ### Canonical implementations
@@ -90,6 +91,7 @@ names starting with `_` never cross a module boundary
 | Session tokens (issue, decode, read from request) | `auth/session.py`; admin only from `profiles.role` | `test_session_tokens_have_one_owner` |
 | Upstream-unavailable error | `http/errors.py` `DependencyUnavailableError`, mapped to 503 `DEPENDENCY_UNAVAILABLE` only in `api/exception_handlers.py` (ADR-007) | layering test; `test_routes_do_not_remap_dependency_errors` |
 | Source contract and query fan-out | `sources/base.py` (`DataSource`, `QuerySource`); per-run concurrency and diagnostics are `search()` arguments, never instance state | mypy at registration; concurrent-search test |
+| Agent Reach Cloud HTTP `/v1` client | `sources/agent_reach_client.py` (`AgentReachCloudClient`); owns API key header, `idempotency_key` and `202` task polling | `tests/test_architecture.py` |
 | Query text/family resolution | `sources/query.py` (`resolve_query`, `infer_query_family`) | layering test |
 | Pipeline progress callback | `pipeline/events.py` `ProgressCallback` | mypy |
 
@@ -113,8 +115,8 @@ names starting with `_` never cross a module boundary
 | --- | --- | --- |
 | Shell | `app/` | Bootstrap (runtime config first), routing, nav |
 | Features | `features/{home,reports,history,auth,profile,admin,pricing,landing,legal}` | Pages and feature hooks |
-| Shared UI | `components/ui/` | Design-system primitives (`Button` is the only `<button>` styled with `buttonVariants`, lint-enforced; `Dialog`, `Badge`, ...) and `useMenu` (the one menu-button keyboard/dismissal implementation) |
-| Shared shell pieces | `components/` | `theme/` (`ThemeProvider`, `useTheme`: the one theme owner), `ThemeModeMenu`, `LanguageToggle`, `RouteLoading` used by `app/` and features |
+| Shared UI | `components/ui/` | Design-system primitives (`Button` is the only `<button>` styled with `buttonVariants`, lint-enforced; `Pager`, `Dialog`, `Badge`, ...) and `useMenu` (the one menu-button keyboard/dismissal implementation) |
+| Shared shell pieces | `components/` | `theme/` (`ThemeProvider`, `useTheme`: the one theme owner), `PlatformBrand`, `ThemeModeMenu`, `LanguageToggle`, `RouteLoading` used by `app/` and features |
 | Platform | `lib/api`, `lib/auth`, `lib/config`, `lib/i18n`, `lib/types`, `lib/utils`, `lib/supabase` | API client, session, runtime config, i18n, shared types |
 
 Inside a feature: `components/` for React components, `hooks/` for hooks,

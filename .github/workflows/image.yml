@@ -6,7 +6,7 @@
 #
 # 标签：
 #   推 main            sha-<7 位>、latest
-#   推其他部署分支     sha-<7 位>、<分支>-latest（例如 IdeaGo 的 saas-latest）
+#   推其他部署分支     sha-<7 位>、<分支>-latest
 #   推 v* 标签         sha-<7 位>、<版本>，正式版另加 <主>.<次>；不动 latest
 #   PR                 只构建单架构（linux/amd64）不推送，提前发现 Dockerfile 的问题
 #
@@ -16,7 +16,7 @@ name: Image
 
 on:
   push:
-    branches: [main, saas]
+    branches: [main]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:

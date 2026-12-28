@@ -1,17 +1,15 @@
-# IdeaGo `saas` Deployment Guide
+# IdeaGo Deployment Guide
 
-This document describes how to deploy the hosted `saas` branch.
+This document describes how to deploy IdeaGo from `main`.
 
-`saas` is the branch with:
+IdeaGo includes:
 
-- Supabase-backed auth and profile ownership
-- hosted report history and account-bound persistence
+- Supabase-backed auth, profile ownership, and daily quotas (with automatic local `FileCache` fallback in development when Supabase is unconfigured)
+- persisted report history and account-bound ownership
 - admin APIs and dashboard
 - LinuxDo OAuth support
+- optional Agent Reach Cloud 9-source social retrieval (`xiaohongshu`, `bilibili`, `x`, plus `reddit` fallback)
 - optional Stripe integration points
-
-It is not the same runtime shape as `main`. If you need the anonymous personal-deployment edition,
-switch to `main` and use that branch's deployment docs.
 
 ## 1. Current Deployment Reality
 
@@ -37,6 +35,7 @@ explicitly preparing for future re-enable work.
 ### Recommended for better production behavior
 
 - Tavily
+- Agent Reach Cloud (`AGENT_REACH_API_KEY` for Xiaohongshu, Bilibili, X, and Reddit cloud fallback)
 - Sentry
 - GitHub token
 - Product Hunt token
@@ -119,6 +118,9 @@ GITHUB_TOKEN=...
 PRODUCTHUNT_DEV_TOKEN=...
 REDDIT_CLIENT_ID=...
 REDDIT_CLIENT_SECRET=...
+AGENT_REACH_API_KEY=...
+AGENT_REACH_ENABLED_PLATFORMS=xiaohongshu,bilibili,x
+REDDIT_ENABLE_AGENT_REACH_FALLBACK=true
 ```
 
 ### Optional billing preparation
@@ -149,7 +151,7 @@ admin operations and hosted persistence.
 
 Apply the SQL files in `supabase/migrations/` using your normal Supabase migration workflow.
 
-Important hosted tables and RPCs on `saas` include:
+Important hosted tables and RPCs include:
 
 - report persistence
 - processing/runtime state
@@ -183,13 +185,12 @@ that every `cleanup_*` function defined in the migrations has a caller.
 
 ### Migration order
 
-`supabase/migrations/000_all_migrations.sql` is a **bootstrap snapshot covering
-001–012 only**. For a brand-new project either:
+`supabase/migrations/000_all_migrations.sql` is a **generated bootstrap snapshot covering all numbered migrations (`001`–`019`)**, kept up to date by `scripts/build_migration_snapshot.py` and verified in CI by `tests/test_migration_snapshot.py`. For a brand-new project either:
 
-- run `000_all_migrations.sql`, then `013` through the highest number, or
+- run `000_all_migrations.sql` once, or
 - run `001` through the highest number individually
 
-Do not run both `000` and `001`–`012`.
+Do not run both `000` and individual migrations that `000` already includes.
 
 ### Provider configuration
 
@@ -239,14 +240,13 @@ CI builds the image and pushes it to GHCR. The server only pulls; it never build
 
 | Trigger | Workflow | Image tags pushed to `ghcr.io/tendo33/ideago` |
 |---|---|---|
-| Pull request | `ci.yml`, `image.yml` | none (checks run, image is built but not pushed) |
+| Pull request | `ci.yml`, `image.yml` | none (checks run, image is built for `linux/amd64` without pushing) |
 | Push to `main` | `image.yml` | `sha-<7 chars>`, `latest` |
-| Push to `saas` | `image.yml` | `sha-<7 chars>`, `saas-latest` |
-| Push a `v*` tag | `image.yml`, `release.yml` | `<version>`, plus `<major>.<minor>` for non-prerelease tags; also creates the GitHub release |
+| Push a `v*` tag | `image.yml`, `release.yml` | `sha-<7 chars>`, `<version>`, plus `<major>.<minor>` for non-prerelease tags; also creates the GitHub release |
 
-Images are only pushed after `ci.yml` passes. Both `linux/amd64` and `linux/arm64` are published.
+Images are only pushed after `ci.yml` passes. Both `linux/amd64` and `linux/arm64` are published natively.
 
-The `saas` branch `docker-compose.yml` pulls `saas-latest`:
+`docker-compose.yml` pulls `ghcr.io/tendo33/ideago:latest` by default:
 
 ```bash
 docker compose pull
@@ -359,14 +359,13 @@ instead of pretending the dataset is empty.
 
 Branch policy:
 
-- shared product work lands on `main`
-- `saas` merges `main`
-- do not merge hosted-only dependencies back into `main`
+- `main` is the single web application branch (`docker-compose.yml` tracks `ghcr.io/tendo33/ideago:latest`)
+- `skill` is the standalone zero-dependency Agent Skill branch
 
-When updating a live hosted deployment:
+When updating a live deployment:
 
 ```bash
-git checkout saas
+git checkout main
 git pull                      # picks up compose changes; the image comes from GHCR
 docker compose pull
 docker compose up -d
@@ -375,7 +374,7 @@ docker compose up -d
 Or for a direct-process deployment:
 
 ```bash
-git checkout saas
+git checkout main
 git pull
 pnpm --prefix frontend build
 uv run python -m ideago

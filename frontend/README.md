@@ -1,6 +1,6 @@
-# IdeaGo Frontend (`saas`)
+# IdeaGo Frontend
 
-This document describes the hosted frontend that lives on the `saas` branch.
+This document describes the frontend in `frontend/` on `main`.
 
 ## What This Frontend Includes
 
@@ -131,7 +131,7 @@ The API layer centralizes request headers, auth recovery, error parsing, and SSE
 - do not add public pricing discovery while billing remains hidden
 - preserve signed-in versus signed-out routing behavior
 - keep shared report types aligned with backend schemas
-- keep auth and admin assumptions out of `main`
+- respect ADR-004 layering (`app -> features -> components -> lib`), enforced by ESLint
 
 ## Verification
 

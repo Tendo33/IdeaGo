@@ -1,4 +1,4 @@
-# 生产：拉 CI 推到 GHCR 的镜像，服务器上不构建。saas 分支的镜像标签是 saas-latest。
+# 生产：拉 CI 推到 GHCR 的镜像，服务器上不构建。main 主干发布的默认镜像标签是 latest。
 #   docker compose pull && docker compose up -d
 # 固定或回滚版本：IMAGE_TAG=sha-xxxxxxx docker compose up -d
 #
@@ -6,7 +6,7 @@
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 services:
   ideago:
-    image: ghcr.io/tendo33/ideago:${IMAGE_TAG:-saas-latest}
+    image: ghcr.io/tendo33/ideago:${IMAGE_TAG:-latest}
     pull_policy: always
     ports:
       - "${PORT:-8000}:${PORT:-8000}"
