@@ -387,10 +387,6 @@ describe('ReportPage', () => {
       </MemoryRouter>,
     )
 
-    await waitFor(() => {
-      expect(screen.getByText('HEADER:Decision first content order')).toBeInTheDocument()
-    })
-
     const orderedSectionIds = [
       'section-should-we-build-this',
       'section-why-now',
@@ -399,9 +395,13 @@ describe('ReportPage', () => {
       'section-competitors',
       'section-evidence-confidence',
     ]
-    const sections = orderedSectionIds.map(id => document.getElementById(id))
-    sections.forEach(section => {
-      expect(section).not.toBeNull()
+    let sections: Array<HTMLElement | null> = []
+    await waitFor(() => {
+      expect(screen.getByText('HEADER:Decision first content order')).toBeInTheDocument()
+      sections = orderedSectionIds.map(id => document.getElementById(id))
+      sections.forEach(section => {
+        expect(section).not.toBeNull()
+      })
     })
 
     for (let index = 1; index < sections.length; index += 1) {

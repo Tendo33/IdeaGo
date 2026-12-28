@@ -673,23 +673,34 @@ async def _stream_events(report_id: str, *, user_id: str = "") -> AsyncGenerator
             yield {"event": terminal.type.value, "data": terminal.to_sse()}
             return
 
-    for event in run_state.history_snapshot():
-        yield {"event": event.type.value, "data": event.to_sse()}
-
-    if run_state.is_terminal:
-        return
-
     queue = run_state.subscribe()
     try:
+        snapshot = run_state.history_snapshot()
+        seen_ids = {id(event) for event in snapshot}
+        saw_terminal = False
+        for event in snapshot:
+            yield {"event": event.type.value, "data": event.to_sse()}
+            if event.type in _TERMINAL_EVENTS:
+                saw_terminal = True
+        if saw_terminal:
+            return
+
         while True:
             try:
                 queued_event: PipelineEvent = await asyncio.wait_for(
                     queue.get(), timeout=_ACTIVE_STREAM_PING_INTERVAL_SECONDS
                 )
+                if id(queued_event) in seen_ids:
+                    continue
                 yield {"event": queued_event.type.value, "data": queued_event.to_sse()}
                 if queued_event.type in _TERMINAL_EVENTS:
                     break
             except TimeoutError:
+                if run_state.is_terminal and queue.empty():
+                    terminal = await _status_terminal_event(report_id, user_id=user_id)
+                    if terminal is not None:
+                        yield {"event": terminal.type.value, "data": terminal.to_sse()}
+                    break
                 yield {"event": "ping", "data": "{}"}
     finally:
         run_state.unsubscribe(queue)
