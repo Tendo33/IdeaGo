@@ -1248,8 +1248,8 @@ async def test_langgraph_engine_retrieval_observability_includes_query_plan_cove
     )
     assert isinstance(retrieval_payload, dict)
     assert retrieval_payload["planner_family_coverage"] == {
-        "direct_competitor": 1,
-        "adjacent_analogy": 1,
+        "competitor_discovery": 1,
+        "alternative_discovery": 1,
     }
     assert retrieval_payload["planner_anchor_coverage"] == {
         "exact_entities": ["Claude Code"],

@@ -404,4 +404,76 @@ describe('useReportLifecycle', () => {
       expect(result.current.isRetryingAnalysis).toBe(false)
     })
   })
+
+  it('automatically reconciles runtime status when SSE emits a server terminal error event such as PIPELINE_PROCESSING_STALE', async () => {
+    vi.mocked(useSSE).mockReturnValue({
+      events: [
+        {
+          type: 'error',
+          stage: 'pipeline',
+          message: 'Analysis is still marked processing but no active runtime was found. Please retry.',
+          data: { report_id: 'r-stale', error_code: 'PIPELINE_PROCESSING_STALE' },
+          timestamp: new Date().toISOString(),
+        },
+      ],
+      isComplete: true,
+      isReconnecting: false,
+      error: 'Analysis is still marked processing but no active runtime was found. Please retry.',
+      cancelled: null,
+      reconnectAttempts: 0,
+      lastFailureReason: null,
+      retry: vi.fn(),
+    })
+    vi.mocked(getReportWithStatus)
+      .mockResolvedValueOnce({ status: 'processing' })
+      .mockResolvedValueOnce({ status: 'missing' })
+    vi.mocked(getReportRuntimeStatus).mockResolvedValueOnce({
+      status: 'failed',
+      report_id: 'r-stale',
+      error_code: 'PIPELINE_PROCESSING_STALE',
+      message: 'Analysis is still marked processing but no active runtime was found. Please retry.',
+      query: 'Orphaned query after restart',
+    })
+
+    const { result } = renderHook(() =>
+      useReportLifecycle('r-stale', navigate, { createAnalysis: startAnalysis }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loadPhase).toBe('ready')
+      expect(result.current.runtimeStatus?.error_code).toBe('PIPELINE_PROCESSING_STALE')
+      expect(result.current.runtimeStatus?.query).toBe('Orphaned query after restart')
+    })
+  })
+
+  it('keeps extraction step active in deriveProgressModel while other sources are still scanning', async () => {
+    const { deriveProgressModel } = await import('@/features/reports/model/progressModel')
+    const t = ((key: string) => key) as unknown as import('i18next').TFunction
+    const now = new Date().toISOString()
+
+    const midStream = deriveProgressModel(
+      [
+        { type: 'source_started', stage: 'github_search', message: '', data: { platform: 'github' }, timestamp: now },
+        { type: 'source_started', stage: 'reddit_search', message: '', data: { platform: 'reddit' }, timestamp: now },
+        { type: 'source_completed', stage: 'github_search', message: '', data: { platform: 'github', count: 5 }, timestamp: now },
+        { type: 'extraction_started', stage: 'github_extraction', message: '', data: { platform: 'github' }, timestamp: now },
+        { type: 'extraction_completed', stage: 'github_extraction', message: '', data: { platform: 'github', count: 2 }, timestamp: now },
+      ],
+      t,
+    )
+    expect(midStream.steps.find(s => s.id === 'extraction')?.status).toBe('active')
+
+    const settled = deriveProgressModel(
+      [
+        { type: 'source_started', stage: 'github_search', message: '', data: { platform: 'github' }, timestamp: now },
+        { type: 'source_started', stage: 'reddit_search', message: '', data: { platform: 'reddit' }, timestamp: now },
+        { type: 'source_completed', stage: 'github_search', message: '', data: { platform: 'github', count: 5 }, timestamp: now },
+        { type: 'extraction_started', stage: 'github_extraction', message: '', data: { platform: 'github' }, timestamp: now },
+        { type: 'extraction_completed', stage: 'github_extraction', message: '', data: { platform: 'github', count: 2 }, timestamp: now },
+        { type: 'source_completed', stage: 'reddit_search', message: '', data: { platform: 'reddit', count: 3 }, timestamp: now },
+      ],
+      t,
+    )
+    expect(settled.steps.find(s => s.id === 'extraction')?.status).toBe('done')
+  })
 })

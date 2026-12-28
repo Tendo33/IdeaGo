@@ -17,6 +17,7 @@ from ideago.pipeline.query_planning import (
 )
 from ideago.pipeline.text import clean_keywords
 from ideago.sources.query import DEFAULT_LAUNCH_TOPICS
+from ideago.utils.text_utils import slugify_term
 
 _MAX_QUERIES_PER_PLATFORM = 5
 _MAX_JOINED_KEYWORDS = 4
@@ -165,7 +166,7 @@ def _build_github_families(
     if joined:
         competitor_queries.append(joined)
 
-    topic_parts = [f"topic:{_slugify(kw)}" for kw in keywords[:3]]
+    topic_parts = [f"topic:{slugify_term(kw)}" for kw in keywords[:3]]
     workflow_queries: list[str] = []
     if topic_parts:
         workflow_queries.append(" ".join(topic_parts))
@@ -436,12 +437,6 @@ def _build_x_families(
         f"{primary} vs",
     ]
     return queries
-
-
-def _slugify(text: str) -> str:
-    """Convert text to GitHub topic-style slug (lowercase, hyphens)."""
-    slug = re.sub(r"[^a-z0-9]+", "-", text.lower().strip())
-    return slug.strip("-")
 
 
 def _dedup_and_cap(

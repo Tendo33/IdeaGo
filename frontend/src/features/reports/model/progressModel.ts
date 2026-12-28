@@ -160,6 +160,11 @@ function deriveSteps(events: PipelineEvent[], t: TFunction): ProgressStep[] {
     }
   }
 
+  let sawExtractionStart = false
+  let sawExtractionComplete = false
+  let sawPostExtractionStage = false
+  const inFlightExtractions = new Set<string>()
+
   for (const event of events) {
     switch (event.type) {
       case 'intent_started':
@@ -192,19 +197,28 @@ function deriveSteps(events: PipelineEvent[], t: TFunction): ProgressStep[] {
         if (platform) updateStep(platform, 'failed')
         break
       }
-      case 'extraction_started':
-        updateStep('extraction', 'active')
+      case 'extraction_started': {
+        sawExtractionStart = true
+        const platform = getSourcePlatformFromEvent(event)
+        if (platform) inFlightExtractions.add(platform)
         break
-      case 'extraction_completed':
-        updateStep('extraction', 'done')
+      }
+      case 'extraction_completed': {
+        sawExtractionComplete = true
+        const platform = getSourcePlatformFromEvent(event)
+        if (platform) inFlightExtractions.delete(platform)
         break
+      }
       case 'aggregation_started':
+        sawPostExtractionStage = true
         updateStep('aggregation', 'active')
         break
       case 'aggregation_completed':
+        sawPostExtractionStage = true
         updateStep('aggregation', 'done')
         break
       case 'report_ready':
+        sawPostExtractionStage = true
         updateStep('complete', 'done')
         break
       case 'error':
@@ -213,6 +227,22 @@ function deriveSteps(events: PipelineEvent[], t: TFunction): ProgressStep[] {
       case 'cancelled':
         updateStep('complete', 'cancelled')
         break
+    }
+  }
+
+  const anySourceActive = orderedPlatforms.some(platform => {
+    const idx = indexByStepId.get(platform)
+    return idx !== undefined && steps[idx].status === 'active'
+  })
+  if (sawPostExtractionStage) {
+    if (sawExtractionStart || sawExtractionComplete) {
+      updateStep('extraction', 'done')
+    }
+  } else if (sawExtractionStart || sawExtractionComplete) {
+    if (inFlightExtractions.size > 0 || anySourceActive || !sawExtractionComplete) {
+      updateStep('extraction', 'active')
+    } else {
+      updateStep('extraction', 'done')
     }
   }
 

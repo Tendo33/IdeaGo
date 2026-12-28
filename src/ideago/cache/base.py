@@ -25,6 +25,11 @@ class ReportIndex(BaseModel):
     user_id: str = Field(default="")
 
 
+def canonical_raw_query(query: str) -> str:
+    """Collapse whitespace and casefold a raw query for L1 fast-cache matching."""
+    return " ".join(query.strip().split()).casefold()
+
+
 class ReportRepository(Protocol):
     """Storage backend for research reports and pipeline status."""
 
@@ -36,6 +41,12 @@ class ReportRepository(Protocol):
         When *user_id* is provided, only reports belonging to that user are
         returned (tenant isolation).
         """
+        ...
+
+    async def get_by_query(
+        self, query: str, *, user_id: str = ""
+    ) -> ResearchReport | None:
+        """Retrieve a cached report by normalized raw query text (L1 fast-cache)."""
         ...
 
     async def get_by_id(

@@ -30,8 +30,12 @@ the checkout directory is named `IdeaGo`); ruff, mypy, frontend lint,
   app served health, SPA and config (batch 41).
 - All decisions are made (2026-12-16). D04–D09 are done (batches 44–47).
   T13b and T24 are done alongside the 9-source UI brand and report UX pass
-  (batches 48–49). D01 waits for the billing launch; D02+D03 remain in
-  [task-pool.md](task-pool.md).
+  (batches 48–49). D02 and D03 are resolved alongside ADR-009 performance and
+  resilience refactoring (batch 50: unified 10-family `QueryFamily` vocabulary +
+  `slugify_term` in `utils/text_utils.py`, modular `config/sections.py` +
+  single-pass typed `OrchestrationProfile`, lifecycle checkpointer, streaming
+  source-to-extractor pipeline, single-roundtrip owned reads, and zero-dep SVG
+  `LandscapeChart`). D01 waits for the billing launch.
 
 ## Batch 1 — Supabase gateway (ADR-001)
 

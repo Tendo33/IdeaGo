@@ -169,7 +169,7 @@ function EvidenceItemCard({
             target="_blank"
             rel="noopener noreferrer"
             referrerPolicy="no-referrer"
-            className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-none px-2 py-1 text-xs font-semibold text-cta transition-colors hover:text-cta-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="inline-flex min-h-[32px] [@media(pointer:coarse)]:min-h-[44px] shrink-0 items-center gap-1 rounded-none px-2 py-1 text-xs font-semibold text-cta transition-colors hover:text-cta-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <ExternalLink className="h-3.5 w-3.5" strokeWidth={2} />
             {viewSourceLabel}

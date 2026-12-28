@@ -10,6 +10,7 @@ import { recordClientMetric } from '@/lib/telemetry/clientMetrics'
 const BASE_DELAY_MS = 1000
 const MAX_DELAY_MS = 15000
 const MAX_RECONNECT_ATTEMPTS = 5
+const FLUSH_INTERVAL_MS = 80
 
 export interface UseSSEResult {
   events: PipelineEvent[]
@@ -57,7 +58,7 @@ export function useSSE(reportId: string | null): UseSSEResult {
 
   useEffect(() => {
     if (state.pendingEvents.length > 0 || state.pendingTerminalState) {
-      const timer = setTimeout(() => dispatch({ type: 'flush' }), 300)
+      const timer = setTimeout(() => dispatch({ type: 'flush' }), FLUSH_INTERVAL_MS)
       return () => clearTimeout(timer)
     }
   }, [state.pendingEvents.length, state.pendingTerminalState])

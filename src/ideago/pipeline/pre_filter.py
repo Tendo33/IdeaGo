@@ -16,6 +16,7 @@ from ideago.models.research import (
     infer_platform_from_url,
 )
 from ideago.utils.coerce import parse_utc_datetime, to_float, to_int, to_str
+from ideago.utils.text_utils import canonical_query_family
 
 _DEFAULT_MAX_PER_SOURCE = 15
 _DEFAULT_MAX_AGE_DAYS = 0
@@ -95,27 +96,11 @@ _FAMILY_BASE_COMPONENTS: dict[str, tuple[float, float, float]] = {
     "ecosystem_discovery": (0.0, 0.12, 0.08),
     "competitor_discovery": (0.0, 0.08, 0.0),
 }
-# The LLM query planner emits QueryFamily values, which are *not* the same
-# vocabulary as the scoring families below. Three of the six do not match, and an
-# unmatched family falls through to (0.0, 0.0, 0.0) — no signal baseline at all,
-# leaving the result ranked on popularity alone. Measured on one fixture:
-# `adjacent_analogy` scored 0.204 where the equivalent `alternative_discovery`
-# scored 0.589, a 2.9x gap purely from the name.
-#
-# This is latent rather than active: the deterministic template path supplies
-# scoring-native names, and a planned query only appears when the LLM is
-# reachable. It would surface as "alternative discovery silently stopped
-# working" the moment the planner came back.
-_PLANNER_FAMILY_ALIASES: dict[str, str] = {
-    "direct_competitor": "competitor_discovery",
-    "adjacent_analogy": "alternative_discovery",
-    "workflow_interface": "workflow_discovery",
-}
 
 
 def _canonical_family(query_family: str) -> str:
-    """Map a planner family onto the scoring vocabulary."""
-    return _PLANNER_FAMILY_ALIASES.get(query_family, query_family)
+    """Map any legacy planner family alias onto the unified QueryFamily vocabulary."""
+    return canonical_query_family(query_family)
 
 
 _FAMILY_COMPETITION_PENALTY: dict[str, float] = {

@@ -6,6 +6,7 @@
 import hashlib
 from datetime import UTC, datetime
 from enum import Enum
+from functools import lru_cache
 from typing import Any, cast
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
@@ -13,6 +14,7 @@ from uuid import uuid4
 from pydantic import Field, field_validator
 
 from ideago.models.base import BaseModel, TimestampMixin
+from ideago.utils.text_utils import canonical_query_family
 
 
 class Platform(str, Enum):
@@ -71,6 +73,7 @@ def format_platform_display_name(
     return table.get(platform, platform.value)
 
 
+@lru_cache(maxsize=4096)
 def infer_platform_from_url(url: str) -> Platform | None:
     """Infer a dedicated ``Platform`` when *url* belongs to a known platform host."""
     if not url or not url.strip():
@@ -107,6 +110,7 @@ def infer_platform_from_url(url: str) -> Platform | None:
     return None
 
 
+@lru_cache(maxsize=4096)
 def canonical_url_identity(url: str) -> str:
     """Normalize a URL so cross-source duplicates (e.g. twitter.com vs x.com) match."""
     if not url or not url.strip():
@@ -229,28 +233,46 @@ class RelevanceKind(str, Enum):
 
 
 class QueryFamily(str, Enum):
-    """Planning-stage query families for intent-aware search expansion."""
+    """Unified query-family vocabulary across planning, adaptation, orchestration, and scoring."""
 
-    DIRECT_COMPETITOR = "direct_competitor"
-    ADJACENT_ANALOGY = "adjacent_analogy"
-    WORKFLOW_INTERFACE = "workflow_interface"
+    COMPETITOR_DISCOVERY = "competitor_discovery"
+    ALTERNATIVE_DISCOVERY = "alternative_discovery"
+    WORKFLOW_DISCOVERY = "workflow_discovery"
     PAIN_DISCOVERY = "pain_discovery"
     COMMERCIAL_DISCOVERY = "commercial_discovery"
     DISCUSSION_DISCOVERY = "discussion_discovery"
+    MIGRATION_DISCOVERY = "migration_discovery"
+    ECOSYSTEM_DISCOVERY = "ecosystem_discovery"
+    LAUNCH_DISCOVERY = "launch_discovery"
+    POSITIONING_DISCOVERY = "positioning_discovery"
+
+    # Backward-compatible enum aliases for existing planner callers and checkpoints
+    DIRECT_COMPETITOR = "competitor_discovery"
+    ADJACENT_ANALOGY = "alternative_discovery"
+    WORKFLOW_INTERFACE = "workflow_discovery"
 
 
 class QueryRewrite(BaseModel):
     """One rewritten query generated during planning."""
 
     query: str = Field(description="One concrete rewritten query string")
-    family: QueryFamily = Field(description="Planning family for this query")
+    family: QueryFamily = Field(description="Canonical research family for this query")
     purpose: str = Field(description="Short rationale for why this query exists")
+
+    @field_validator("family", mode="before")
+    @classmethod
+    def _coerce_family_alias(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return canonical_query_family(value)
+        return value
 
 
 class QueryGroup(BaseModel):
     """A family of rewritten queries anchored to explicit entities."""
 
-    family: QueryFamily = Field(description="Planning family represented by this group")
+    family: QueryFamily = Field(
+        description="Canonical research family represented by this group"
+    )
     anchor_terms: list[str] = Field(
         default_factory=list,
         description="Exact entities that must remain visible in rewrites",
@@ -263,6 +285,13 @@ class QueryGroup(BaseModel):
         default_factory=list,
         description="Concrete rewrites generated for this group",
     )
+
+    @field_validator("family", mode="before")
+    @classmethod
+    def _coerce_family_alias(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return canonical_query_family(value)
+        return value
 
 
 class QueryPlan(BaseModel):

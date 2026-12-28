@@ -15,7 +15,6 @@ from ideago.models.research import (
     QueryRewrite,
 )
 from ideago.pipeline.query_builder import (
-    _slugify,
     build_queries,
     build_query_families,
 )
@@ -26,6 +25,7 @@ from ideago.pipeline.query_planning import (
 )
 from ideago.pipeline.text import clean_keywords
 from ideago.sources.query import infer_query_family
+from ideago.utils.text_utils import slugify_term
 
 
 def _make_intent(
@@ -327,7 +327,9 @@ class TestQueryPlanningRewriting:
 
         assert plan.query_groups
         direct_group = next(
-            group for group in plan.query_groups if group.family == "direct_competitor"
+            group
+            for group in plan.query_groups
+            if group.family == QueryFamily.COMPETITOR_DISCOVERY
         )
         assert "Claude Code" in direct_group.anchor_terms
         assert "Cursor" in direct_group.comparison_anchors
@@ -578,9 +580,9 @@ class TestHelpers:
         assert result == ["notes", "api"]
 
     def test_slugify_basic(self) -> None:
-        assert _slugify("browser extension") == "browser-extension"
-        assert _slugify("Real-Time API") == "real-time-api"
-        assert _slugify("markdown") == "markdown"
+        assert slugify_term("browser extension") == "browser-extension"
+        assert slugify_term("Real-Time API") == "real-time-api"
+        assert slugify_term("markdown") == "markdown"
 
     @pytest.mark.parametrize(
         ("app_type", "platform", "min_queries"),

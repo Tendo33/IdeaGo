@@ -1,17 +1,18 @@
-import { motion, useReducedMotion, AnimatePresence } from 'framer-motion'
 import type { TFunction } from 'i18next'
-import { Activity, CheckCircle2, Hash, Radar, XCircle } from 'lucide-react'
+import { Activity, ArrowLeft, CheckCircle2, Radar, RotateCcw, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
+import { buttonVariants } from '@/components/ui/buttonVariants'
 import { HorizontalStepper } from '@/features/reports/components/HorizontalStepper'
 import { PlatformIcon } from '@/components/platformIcons'
-import type { PipelineEvent, Platform } from '@/lib/types/research'
-import { deriveProgressModel, type ProgressStepStatus } from '@/features/reports/model/progressModel'
+import { getPlatformDisplayName, isKnownPlatform } from '@/lib/i18n/platforms'
+import type { PipelineEvent } from '@/lib/types/research'
+import {
+  deriveProgressModel,
+  type ProgressStepStatus,
+} from '@/features/reports/model/progressModel'
 import type { LoadPhase } from '@/features/reports/hooks/useReportLifecycle'
-
-function isKnownPlatform(platform: string): platform is Platform {
-  return platform in PlatformIcon
-}
 
 function getStatusLabel(t: TFunction, status: ProgressStepStatus): string {
   switch (status) {
@@ -30,197 +31,209 @@ function getStatusLabel(t: TFunction, status: ProgressStepStatus): string {
 
 function ProgressPreview({ events }: { events: PipelineEvent[] }) {
   const { t } = useTranslation()
-  const reduceMotion = useReducedMotion()
   const model = deriveProgressModel(events, t)
-  const hasIdeaProfileContent = Boolean(model.appType || model.targetScenario || model.keywords.length > 0)
+  const hasIdeaProfileContent = Boolean(
+    model.appType || model.targetScenario || model.keywords.length > 0,
+  )
   const totalSources = model.sourcePreviews.length
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    show: {
-      opacity: 1,
-      transition: { staggerChildren: 0.08 }
-    }
-  }
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 15, filter: 'blur(4px)' },
-    show: {
-      opacity: 1, y: 0, filter: 'blur(0px)',
-      transition: { type: 'spring' as const, stiffness: 300, damping: 24 }
-    }
-  }
-
   return (
-    <div className="grid lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_400px] gap-16 xl:gap-24 items-start pt-6 pb-20">
+    <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px] gap-8 xl:gap-10 items-start pb-12">
+      {/* Main Stamped Stage: Current Focus + 3x3 Live Source Matrix */}
+      <div className="flex flex-col gap-8 min-w-0">
+        <div className="rounded-none border-2 border-border bg-card p-6 sm:p-7 shadow space-y-6">
+          <div className="space-y-3">
+            <span className="inline-flex items-center rounded-none border-2 border-border bg-primary px-2.5 py-0.5 text-xs font-bold text-primary-foreground">
+              {model.focusLabel}
+            </span>
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold font-heading tracking-tight text-foreground leading-tight">
+              {model.currentTitle}
+            </h2>
+            <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-2xl">
+              {model.currentDescription}
+            </p>
+          </div>
 
-      {/* Left Column: Big typography & Metrics & Source tracking */}
-      <div className="flex flex-col gap-16">
-
-        {/* Giant Hero Section */}
-        <div className="space-y-8">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={`${model.currentStage}-${model.focusLabel}`}
-              initial={reduceMotion ? false : { opacity: 0, y: 10 }}
-              animate={reduceMotion ? false : { opacity: 1, y: 0 }}
-              exit={reduceMotion ? undefined : { opacity: 0, y: -10 }}
-              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-              className="space-y-5"
-            >
-              <div className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold uppercase tracking-[0.2em]">
-                {model.focusLabel}
-              </div>
-              <h2 className="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight text-foreground leading-[1.05]">
-                {model.currentTitle}
-              </h2>
-              <p className="text-base sm:text-lg text-muted-foreground/80 font-medium leading-relaxed max-w-2xl">
-                {model.currentDescription}
-              </p>
-            </motion.div>
-          </AnimatePresence>
-
-          {/* Metric Numbers */}
-          <div className="flex flex-wrap gap-x-12 gap-y-8 pt-4">
-            <div className="flex flex-col gap-2">
-              <span className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <div className="rounded-none border-2 border-border bg-background p-4">
+              <span className="block text-xs font-semibold text-muted-foreground">
                 {t('report.progress.metrics.sourcesDone')}
               </span>
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-5xl font-light font-mono tracking-tighter text-foreground tabular-nums">{model.completedSources}</span>
-                <span className="text-xl text-muted-foreground font-light font-mono tabular-nums">/ {totalSources}</span>
+              <div className="mt-1.5 flex items-baseline gap-1.5 font-mono tabular-nums">
+                <span className="text-3xl font-bold text-foreground">
+                  {model.completedSources}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  / {totalSources}
+                </span>
               </div>
             </div>
 
-            <div className="flex flex-col gap-2">
-              <span className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
+            <div className="rounded-none border-2 border-border bg-background p-4">
+              <span className="block text-xs font-semibold text-muted-foreground">
                 {t('report.progress.metrics.extracted')}
               </span>
-              <span className="text-5xl font-light font-mono tracking-tighter text-foreground tabular-nums">
+              <span className="mt-1.5 block text-3xl font-bold font-mono text-foreground tabular-nums">
                 {model.aggregationCount ?? model.extractionCount}
               </span>
             </div>
 
-            <div className="flex flex-col gap-2">
-              <span className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
+            <div className="rounded-none border-2 border-border bg-background p-4">
+              <span className="block text-xs font-semibold text-muted-foreground">
                 {t('report.progress.metrics.activeSources')}
               </span>
-              <span className="text-5xl font-light font-mono tracking-tighter text-foreground tabular-nums">{model.activeSources}</span>
+              <span className="mt-1.5 block text-3xl font-bold font-mono text-foreground tabular-nums">
+                {model.activeSources}
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Dynamic Source Tracking List (Staggered) */}
-        <div className="space-y-8">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground flex items-center gap-2">
-              <Activity className="h-3.5 w-3.5" strokeWidth={2} />
+        {/* 3x3 Responsive Stamped Source Grid */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold font-heading text-foreground flex items-center gap-2">
+              <Activity className="h-4 w-4 text-primary" strokeWidth={2} />
               {t('report.progress.searchResults')}
             </h3>
             {model.failedSources > 0 && (
-              <span className="text-xs text-danger font-medium uppercase tracking-widest bg-danger/10 px-2.5 py-0.5 rounded-full">
-                {t('report.progress.failedSources', { count: model.failedSources })}
+              <span className="rounded-none border-2 border-danger bg-danger/10 px-2.5 py-0.5 text-xs font-bold text-danger">
+                {t('report.progress.failedSources', {
+                  count: model.failedSources,
+                })}
               </span>
             )}
           </div>
 
-          <motion.div
-            variants={containerVariants}
-            initial="hidden"
-            animate="show"
-            className="flex flex-col gap-0.5"
+          <div
+            data-testid="progress-source-matrix"
+            className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-3"
           >
-            {model.sourcePreviews.map((source) => {
-              const Icon = isKnownPlatform(source.platform) ? PlatformIcon[source.platform] : Activity
-              const displayCount = source.count ?? (source.status === 'done' || source.status === 'failed' ? 0 : '—')
-
+            {model.sourcePreviews.map(source => {
+              const Icon = isKnownPlatform(source.platform)
+                ? PlatformIcon[source.platform]
+                : Activity
+              const brandLabel = getPlatformDisplayName(source.platform, t)
+              const displayCount =
+                source.count ??
+                (source.status === 'done' || source.status === 'failed'
+                  ? 0
+                  : '—')
               const isActive = source.status === 'active'
               const isDone = source.status === 'done'
               const isFailed = source.status === 'failed'
 
               return (
-                <motion.div
+                <div
                   key={source.platform}
-                  variants={itemVariants}
-                  className={`group relative flex items-center justify-between py-4 px-4 -mx-4 rounded-xl transition-all duration-500 ${
+                  className={`flex flex-col justify-between gap-2.5 rounded-none border-2 p-3.5 transition-colors duration-150 min-w-0 ${
                     isActive
-                      ? 'bg-primary/5 scale-[1.02] shadow-[0_8px_30px_rgba(0,0,0,0.04)] z-10'
-                      : 'hover:bg-muted/30'
+                      ? 'border-primary bg-primary/8 shadow-sm'
+                      : isFailed
+                        ? 'border-danger bg-danger/8'
+                        : isDone
+                          ? 'border-border bg-card'
+                          : 'border-border/60 bg-muted/30'
                   }`}
                 >
-                  <div className="flex items-center gap-5 min-w-0">
-                    <div className={`flex items-center justify-center h-10 w-10 rounded-full transition-colors duration-500 ${
-                      isActive ? 'bg-primary/20 text-primary' : isDone ? 'bg-transparent text-foreground/80' : isFailed ? 'bg-danger/10 text-danger' : 'bg-transparent text-muted-foreground/40'
-                    }`}>
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <div className="flex flex-col min-w-0 gap-1.5">
-                      <span className={`text-base font-medium truncate transition-colors duration-500 ${isActive ? 'text-foreground' : 'text-muted-foreground'}`}>
-                        {source.label}
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-none border-2 ${
+                          isActive
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : isFailed
+                              ? 'border-danger bg-danger/15 text-danger'
+                              : isDone
+                                ? 'border-border bg-background text-foreground'
+                                : 'border-border/60 bg-background text-muted-foreground'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <span
+                        className="truncate text-sm font-bold text-foreground leading-tight"
+                        title={brandLabel}
+                      >
+                        {brandLabel}
                       </span>
-                      <span className={`text-xs uppercase tracking-widest transition-colors duration-500 ${isActive ? 'text-primary' : isFailed ? 'text-danger' : 'text-muted-foreground'}`}>
-                        {getStatusLabel(t, source.status)}
-                      </span>
                     </div>
-                  </div>
 
-                  <div className="flex flex-col items-end pl-4 gap-1">
-                    <span className={`text-3xl font-light font-mono leading-none tabular-nums transition-colors duration-500 ${isActive ? 'text-primary' : 'text-foreground'}`}>
+                    <span
+                      className={`shrink-0 font-mono text-xl font-bold leading-none tabular-nums ${
+                        isActive ? 'text-primary' : 'text-foreground'
+                      }`}
+                    >
                       {displayCount}
                     </span>
-                    <span className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span
+                      className={`whitespace-nowrap text-xs font-semibold ${
+                        isActive
+                          ? 'text-primary'
+                          : isFailed
+                            ? 'text-danger'
+                            : 'text-muted-foreground'
+                      }`}
+                    >
+                      {getStatusLabel(t, source.status)}
+                    </span>
+                    <span className="whitespace-nowrap text-xs text-muted-foreground">
                       {t('report.progress.resultUnit')}
                     </span>
                   </div>
-                </motion.div>
+                </div>
               )
             })}
-          </motion.div>
+          </div>
 
           {model.extractionCount > 0 && (
-            <motion.div
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-              className="flex items-center gap-2 pt-4 text-sm text-primary font-medium"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              {t('report.progress.potentialCompetitors', { count: model.aggregationCount ?? model.extractionCount })}
-            </motion.div>
+            <div className="flex items-center gap-2.5 rounded-none border-2 border-primary bg-primary/10 px-4 py-3 text-sm font-semibold text-foreground">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" strokeWidth={2.25} />
+              <span>
+                {t('report.progress.potentialCompetitors', {
+                  count: model.aggregationCount ?? model.extractionCount,
+                })}
+              </span>
+            </div>
           )}
         </div>
       </div>
 
-      {/* Right Column: Timeline & Profile (Floating look) */}
-      <div className="flex flex-col gap-16 sticky top-8">
-
-        {/* Idea Profile Metadata */}
+      {/* Right Column: Stamped Idea Brief & Live Event Log */}
+      <aside className="flex flex-col gap-6 min-w-0">
         {hasIdeaProfileContent && (
-          <div className="space-y-6">
-            <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground flex items-center gap-2">
-              <Radar className="h-3.5 w-3.5" strokeWidth={2} />
+          <div className="rounded-none border-2 border-border bg-card p-5 shadow-sm space-y-4">
+            <h3 className="text-sm font-bold font-heading text-foreground flex items-center gap-2">
+              <Radar className="h-4 w-4 text-primary" strokeWidth={2} />
               {t('report.progress.ideaProfile')}
             </h3>
 
-            <div className="flex flex-col gap-6">
+            <div className="space-y-4">
               {model.appType && (
-                <div className="space-y-2">
-                  <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground font-semibold">
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-muted-foreground">
                     {t('report.progress.appTypeLabel')}
                   </p>
-                  <div className="text-sm font-medium text-foreground">
+                  <p className="text-sm font-bold text-foreground">
                     {model.appType}
-                  </div>
+                  </p>
                 </div>
               )}
 
               {model.keywords.length > 0 && (
-                <div className="space-y-2.5">
-                  <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground font-semibold">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-muted-foreground">
                     {t('report.progress.keywordsLabel')}
                   </p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5">
                     {model.keywords.map(keyword => (
-                      <span key={keyword} className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                        <Hash className="h-3 w-3 opacity-60" strokeWidth={2} />
+                      <span
+                        key={keyword}
+                        className="inline-flex items-center rounded-none border border-border bg-muted px-2 py-0.5 font-mono text-xs font-medium text-foreground"
+                      >
                         {keyword}
                       </span>
                     ))}
@@ -229,68 +242,55 @@ function ProgressPreview({ events }: { events: PipelineEvent[] }) {
               )}
 
               {model.targetScenario && (
-                <div className="space-y-2">
-                  <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground font-semibold">
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-muted-foreground">
                     {t('report.progress.targetScenarioLabel')}
                   </p>
-                  <div className="text-sm text-muted-foreground leading-relaxed">
+                  <p className="text-sm text-muted-foreground leading-relaxed">
                     {model.targetScenario}
-                  </div>
+                  </p>
                 </div>
               )}
             </div>
           </div>
         )}
 
-        {/* Timeline Log */}
-        <div className="space-y-8">
-          <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground flex items-center gap-2">
-            <div className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
+        <div className="rounded-none border-2 border-border bg-card p-5 shadow-sm space-y-4">
+          <h3 className="text-sm font-bold font-heading text-foreground flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-none bg-primary border border-border" />
             {t('report.progress.timeline')}
           </h3>
 
-          <div className="flex flex-col gap-5 relative before:absolute before:inset-y-0 before:left-[11px] before:w-[1px] before:bg-gradient-to-b before:from-border before:to-transparent">
-            <AnimatePresence mode="popLayout" initial={false}>
-              {model.feed.length > 0 ? (
-                model.feed.map((item, index) => {
-                  const isLatest = index === 0;
-                  return (
-                    <motion.div
-                      key={item.id}
-                      layout
-                      initial={{ opacity: 0, x: 20, filter: 'blur(4px)' }}
-                      animate={{ opacity: 1, x: 0, filter: 'blur(0px)' }}
-                      exit={{ opacity: 0, scale: 0.95, filter: 'blur(4px)' }}
-                      transition={{
-                        type: 'spring', stiffness: 400, damping: 30,
-                        opacity: { duration: 0.3 }
-                      }}
-                      className={`relative pl-8 flex flex-col gap-1 transition-opacity duration-500 ${
-                        isLatest ? 'opacity-100' : 'opacity-40 hover:opacity-100'
+          {model.feed.length > 0 ? (
+            <ol className="space-y-3 border-l-2 border-border pl-4">
+              {model.feed.map((item, index) => {
+                const isLatest = index === 0
+                return (
+                  <li
+                    key={item.id}
+                    className={`relative text-sm leading-snug ${
+                      isLatest
+                        ? 'font-semibold text-foreground'
+                        : 'text-muted-foreground'
+                    }`}
+                  >
+                    <span
+                      className={`absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-none border border-border ${
+                        isLatest ? 'bg-primary' : 'bg-muted'
                       }`}
-                    >
-                      <div className={`absolute left-0 top-1.5 h-6 w-6 rounded-full border-[3px] border-background flex items-center justify-center ${isLatest ? 'bg-primary' : 'bg-muted-foreground/30'}`}>
-                        <div className="h-1.5 w-1.5 rounded-full bg-background" />
-                      </div>
-                      <span className={`text-xs font-mono tracking-widest tabular-nums ${isLatest ? 'text-primary' : 'text-muted-foreground'}`}>
-                        STEP {String(model.feed.length - index).padStart(2, '0')}
-                      </span>
-                      <p className={`text-sm leading-relaxed ${isLatest ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>
-                        {item.label}
-                      </p>
-                    </motion.div>
-                  )
-                })
-              ) : (
-                <div className="pl-8 text-xs text-muted-foreground/50 italic">
-                  {t('report.progress.timelineEmpty')}
-                </div>
-              )}
-            </AnimatePresence>
-          </div>
+                    />
+                    {item.label}
+                  </li>
+                )
+              })}
+            </ol>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {t('report.progress.timelineEmpty')}
+            </p>
+          )}
         </div>
-
-      </div>
+      </aside>
     </div>
   )
 }
@@ -301,8 +301,11 @@ interface ReportProgressPaneProps {
   isReconnecting: boolean
   loadPhase: LoadPhase
   isComplete: boolean
+  isCancelled?: boolean
+  isRetrying?: boolean
   reportId: string | undefined
   onCancel: () => void
+  onRestart?: () => void
 }
 
 export function ReportProgressPane({
@@ -311,33 +314,59 @@ export function ReportProgressPane({
   isReconnecting,
   loadPhase,
   isComplete,
+  isCancelled = false,
+  isRetrying = false,
   reportId,
   onCancel,
+  onRestart,
 }: ReportProgressPaneProps) {
   const { t } = useTranslation()
   if (!show) return null
 
   return (
-    <section className="flex flex-col gap-12 max-w-[1200px] mx-auto w-full px-4 sm:px-6 lg:px-8 pt-8">
+    <section className="flex flex-col gap-8 max-w-[1200px] mx-auto w-full px-4 sm:px-6 lg:px-8 pt-6">
       <HorizontalStepper events={events} isReconnecting={isReconnecting} />
-
-      <div className="w-full h-px bg-border/40" />
 
       <ProgressPreview events={events} />
 
-      {(loadPhase === 'processing' || !reportId) && !isComplete && (
-        <div className="flex justify-center pb-24">
+      {(loadPhase === 'processing' || !reportId) && !isComplete && !isCancelled && (
+        <div className="flex justify-center pb-16">
           <Button
             type="button"
-            variant="ghost"
+            variant="secondary"
             size="sm"
             onClick={onCancel}
-            className="group gap-2 px-6 py-3 text-xs font-bold uppercase tracking-[0.16em] hover:text-danger hover:bg-danger/10"
+            className="gap-2 px-5 hover:border-danger hover:text-danger"
             aria-label={t('report.progress.cancel')}
           >
-            <XCircle className="h-4 w-4 transition-transform group-hover:scale-110" strokeWidth={2} />
+            <XCircle className="h-4 w-4" strokeWidth={2} />
             {t('report.progress.cancel')}
           </Button>
+        </div>
+      )}
+
+      {isCancelled && (
+        <div className="flex flex-wrap items-center justify-center gap-3 pb-16">
+          {onRestart && (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={onRestart}
+              disabled={isRetrying}
+              className="gap-2 px-5"
+            >
+              <RotateCcw className="h-4 w-4" strokeWidth={2} />
+              {t('report.failed.startAgain')}
+            </Button>
+          )}
+          <Link
+            to="/"
+            className={buttonVariants({ variant: 'secondary', size: 'sm', className: 'gap-2 px-5' })}
+          >
+            <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+            {t('error.backToHome')}
+          </Link>
         </div>
       )}
     </section>

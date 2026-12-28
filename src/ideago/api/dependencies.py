@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import threading
+from typing import TYPE_CHECKING
 
 import httpx
 
@@ -21,26 +22,12 @@ from ideago.cache.base import ReportRepository
 from ideago.config.settings import get_settings
 from ideago.http import supabase
 from ideago.http.errors import DependencyUnavailableError
-from ideago.llm.chat_model import ChatModelClient
 from ideago.models.research import Platform
 from ideago.observability.error_catalog import log_error_event
 from ideago.observability.log_config import get_logger
-from ideago.pipeline.aggregator import Aggregator
-from ideago.pipeline.extractor import Extractor
-from ideago.pipeline.intent_parser import IntentParser
-from ideago.pipeline.langgraph_engine import LangGraphEngine
-from ideago.pipeline.query_planning import QueryPlanner
-from ideago.sources.agent_reach_client import AgentReachCloudClient
-from ideago.sources.appstore_source import AppStoreSource
-from ideago.sources.bilibili_source import BilibiliSource
-from ideago.sources.github_source import GitHubSource
-from ideago.sources.hackernews_source import HackerNewsSource
-from ideago.sources.producthunt_source import ProductHuntSource
-from ideago.sources.reddit_source import RedditSource
-from ideago.sources.registry import SourceRegistry
-from ideago.sources.tavily_source import TavilySource
-from ideago.sources.x_source import XSource
-from ideago.sources.xiaohongshu_source import XiaohongshuSource
+
+if TYPE_CHECKING:
+    from ideago.pipeline.langgraph_engine import LangGraphEngine
 
 logger = get_logger(__name__)
 
@@ -90,6 +77,24 @@ def get_cache() -> ReportRepository:
 def get_orchestrator() -> LangGraphEngine:
     global _orchestrator
     if _orchestrator is None:
+        from ideago.llm.chat_model import ChatModelClient
+        from ideago.pipeline.aggregator import Aggregator
+        from ideago.pipeline.extractor import Extractor
+        from ideago.pipeline.intent_parser import IntentParser
+        from ideago.pipeline.langgraph_engine import LangGraphEngine
+        from ideago.pipeline.query_planning import QueryPlanner
+        from ideago.sources.agent_reach_client import AgentReachCloudClient
+        from ideago.sources.appstore_source import AppStoreSource
+        from ideago.sources.bilibili_source import BilibiliSource
+        from ideago.sources.github_source import GitHubSource
+        from ideago.sources.hackernews_source import HackerNewsSource
+        from ideago.sources.producthunt_source import ProductHuntSource
+        from ideago.sources.reddit_source import RedditSource
+        from ideago.sources.registry import SourceRegistry
+        from ideago.sources.tavily_source import TavilySource
+        from ideago.sources.x_source import XSource
+        from ideago.sources.xiaohongshu_source import XiaohongshuSource
+
         settings = get_settings()
         llm = ChatModelClient.from_settings(settings)
         max_age = settings.source_max_age_days
@@ -190,15 +195,18 @@ def get_orchestrator() -> LangGraphEngine:
             max_results_per_source=settings.max_results_per_source,
             extractor_max_results_per_source=settings.extractor_max_results_per_source,
             source_global_concurrency=settings.source_global_concurrency,
+            max_concurrent_llm=settings.extractor_max_concurrent_llm,
             checkpoint_db_url=settings.supabase_db_url,
         )
     return _orchestrator
 
 
 async def close_sources() -> None:
-    """Close every source the orchestrator created (no-op if never built)."""
+    """Close every source and checkpoint connection the orchestrator created."""
     if _orchestrator is None:
         return
+    with contextlib.suppress(Exception):
+        await _orchestrator.close()
     for source in _orchestrator.get_all_sources():
         try:
             await source.close()
@@ -390,6 +398,11 @@ async def remove_pipeline_task(report_id: str) -> asyncio.Task[None] | None:
 async def get_pipeline_task_for_report(report_id: str) -> asyncio.Task[None] | None:
     """Atomically read pipeline task for report."""
     return _pipeline_task_registry.get(report_id)
+
+
+def get_pipeline_task_owner(report_id: str) -> str:
+    """Return owning user_id of an active in-process pipeline task, or empty string."""
+    return _pipeline_task_registry.owner_of(report_id)
 
 
 async def release_processing_report(report_id: str) -> None:

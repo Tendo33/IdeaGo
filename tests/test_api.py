@@ -1623,6 +1623,10 @@ async def test_stream_status_only_processing_keeps_ping_until_complete() -> None
     with (
         patch("ideago.api.routes.analyze.get_cache", return_value=mock_cache),
         patch("ideago.api.routes.analyze.asyncio.sleep", new=sleep_mock),
+        patch(
+            "ideago.api.routes.analyze.is_processing_report",
+            new=AsyncMock(return_value=True),
+        ),
     ):
         stream = analyze_route._stream_events(report_id)
         first = await anext(stream)
@@ -1660,6 +1664,10 @@ async def test_stream_status_only_processing_emits_failed_terminal_event() -> No
     with (
         patch("ideago.api.routes.analyze.get_cache", return_value=mock_cache),
         patch("ideago.api.routes.analyze.asyncio.sleep", new=sleep_mock),
+        patch(
+            "ideago.api.routes.analyze.is_processing_report",
+            new=AsyncMock(return_value=True),
+        ),
     ):
         stream = analyze_route._stream_events(report_id)
         first = await anext(stream)
@@ -1691,6 +1699,10 @@ async def test_stream_status_only_processing_times_out_with_terminal_error() -> 
     with (
         patch("ideago.api.routes.analyze.get_cache", return_value=mock_cache),
         patch("ideago.api.routes.analyze.asyncio.sleep", new=_record_sleep),
+        patch(
+            "ideago.api.routes.analyze.is_processing_report",
+            new=AsyncMock(return_value=True),
+        ),
     ):
         stream = analyze_route._stream_events(report_id)
         events = [event async for event in stream]
@@ -4043,6 +4055,10 @@ async def test_run_state_callback_and_stream_event_edge_paths(tmp_path) -> None:
             patch(
                 "ideago.api.routes.analyze.asyncio.sleep",
                 new=AsyncMock(return_value=None),
+            ),
+            patch(
+                "ideago.api.routes.analyze.is_processing_report",
+                new=AsyncMock(return_value=True),
             ),
         ):
             stale_events = [

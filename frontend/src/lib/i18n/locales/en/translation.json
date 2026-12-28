@@ -160,6 +160,7 @@
   "history": {
     "back": "Back to search",
     "title": "Research History",
+    "summaryCount": "{{count}} archived research briefs",
     "filterPlaceholder": "Search your past reports...",
     "deleteConfirmTitle": "Delete this report?",
     "deleteConfirm": "Are you sure you want to delete this report? This action cannot be undone.",
@@ -380,6 +381,7 @@
     "stepper": {
       "reconnecting": "Connection lost. Reconnecting to server...",
       "elapsed": "Running for {{elapsed}}s",
+      "macroSources": "Source Scan",
       "steps": {
         "intent": {
           "label": "Understanding your idea",
@@ -487,14 +489,9 @@
           "noGo": "No-go"
         },
         "title": {
-          "go": "Should we build this? Yes, if we stay focused.",
-          "caution": "Should we build this? Only with a narrow wedge.",
-          "noGo": "Should we build this? Probably not yet."
-        },
-        "subtitle": {
-          "go": "The opportunity looks real enough to justify moving forward with a sharp wedge.",
-          "caution": "There is signal here, but the entry point needs to be disciplined.",
-          "noGo": "The current evidence suggests the opportunity is weak or poorly timed."
+          "go": "Worth building — focus on a sharp entry wedge.",
+          "caution": "Proceed with discipline — narrow your entry wedge.",
+          "noGo": "Hold off for now — signal or timing is weak."
         }
       }
     },

@@ -20,6 +20,7 @@ from ideago.models.research import (
 from ideago.observability.log_config import get_logger
 from ideago.pipeline.llm_metrics import TaskLLMMetrics
 from ideago.pipeline.text import clean_keywords, dedupe_terms
+from ideago.utils.text_utils import canonical_query_family, slugify_term
 
 logger = get_logger(__name__)
 _MAX_REWRITES_PER_GROUP = 4
@@ -34,10 +35,6 @@ _EXPECTED_PLANNER_FAILURES = (
     TimeoutError,
     OSError,
 )
-_QUERY_FAMILY_ALIASES = {
-    "adjacent_analogue": QueryFamily.ADJACENT_ANALOGY.value,
-    "workflow_interface_variant": QueryFamily.WORKFLOW_INTERFACE.value,
-}
 
 
 class QueryPlanner(TaskLLMMetrics):
@@ -77,6 +74,38 @@ class QueryPlanner(TaskLLMMetrics):
                     "Query planner LLM fallback engaged by unexpected error: {}", exc
                 )
         return fallback_plan
+
+
+def resolve_embedded_query_plan(raw_data: Any, intent: Intent) -> QueryPlan | None:
+    """Resolve an embedded single-hop query_groups payload, or None if absent/invalid.
+
+    Returning None when the model omits or mangles ``query_groups`` ensures
+    ``plan_queries_node`` invokes the dedicated ``QueryPlanner`` LLM instead of
+    silently degrading directly to mechanical templates.
+    """
+    if not isinstance(raw_data, dict):
+        return None
+    raw_groups = raw_data.get("query_groups")
+    if not isinstance(raw_groups, list) or not raw_groups:
+        return None
+    fallback_plan = build_query_plan(intent)
+    try:
+        normalized_data = _normalize_query_plan_payload({"query_groups": raw_groups})
+        parsed = QueryPlan.model_validate(normalized_data)
+        if not parsed.query_groups:
+            return None
+        normalized = _normalize_query_plan(
+            parsed,
+            fallback_plan=fallback_plan,
+        )
+        if normalized.query_groups:
+            return normalized
+    except Exception as exc:  # noqa: BLE001
+        logger.debug(
+            "Embedded single-hop query_groups invalid, deferring to QueryPlanner: {}",
+            exc,
+        )
+    return None
 
 
 def build_query_plan(intent: Intent) -> QueryPlan:
@@ -379,27 +408,15 @@ def _map_family_to_platform_bucket(
     platform: Platform,
     family: QueryFamily,
 ) -> str:
-    if family == QueryFamily.DIRECT_COMPETITOR:
-        return "competitor_discovery"
-    if family == QueryFamily.ADJACENT_ANALOGY:
-        return (
-            "ecosystem_discovery"
-            if platform == Platform.GITHUB
-            else "alternative_discovery"
-        )
-    if family == QueryFamily.WORKFLOW_INTERFACE:
-        return "workflow_discovery"
-    if family == QueryFamily.PAIN_DISCOVERY:
-        return "pain_discovery"
-    if family == QueryFamily.COMMERCIAL_DISCOVERY:
-        return "commercial_discovery"
-    if family == QueryFamily.DISCUSSION_DISCOVERY:
-        return (
-            "discussion_discovery"
-            if platform in {Platform.HACKERNEWS, Platform.BILIBILI, Platform.X}
-            else "workflow_discovery"
-        )
-    return "competitor_discovery"
+    if family == QueryFamily.ALTERNATIVE_DISCOVERY and platform == Platform.GITHUB:
+        return QueryFamily.ECOSYSTEM_DISCOVERY.value
+    if family == QueryFamily.DISCUSSION_DISCOVERY and platform not in {
+        Platform.HACKERNEWS,
+        Platform.BILIBILI,
+        Platform.X,
+    }:
+        return QueryFamily.WORKFLOW_DISCOVERY.value
+    return family.value
 
 
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
@@ -477,7 +494,9 @@ def _adapt_rewrite_for_platform(
 
     if platform == Platform.GITHUB:
         if "workflow editor" in rewrite_query.lower():
-            slug_terms = [f"topic:{_slugify(term)}" for term in keywords[:2] if term]
+            slug_terms = [
+                f"topic:{slugify_term(term)}" for term in keywords[:2] if term
+            ]
             slug_terms.append(f"{anchor} gui".strip())
             return " ".join(part for part in slug_terms if part).strip()
         return rewrite_query.strip()
@@ -561,9 +580,7 @@ def _normalize_query_plan_payload(payload: Any) -> Any:
         normalized_payload: dict[str, Any] = {}
         for key, value in payload.items():
             if key == "family" and isinstance(value, str):
-                normalized_payload[key] = _QUERY_FAMILY_ALIASES.get(
-                    value.strip(), value.strip()
-                )
+                normalized_payload[key] = canonical_query_family(value)
             else:
                 normalized_payload[key] = _normalize_query_plan_payload(value)
         return normalized_payload
@@ -606,12 +623,6 @@ def _normalize_rewrites(
     if normalized or fallback_group is None:
         return normalized
     return fallback_group.rewritten_queries[:_MAX_REWRITES_PER_GROUP]
-
-
-def _slugify(text: str) -> str:
-    return "-".join(
-        part for part in text.lower().strip().replace("_", " ").split() if part
-    )
 
 
 def _prefer_ui_rewrites(keywords: list[str], app_type: str) -> bool:

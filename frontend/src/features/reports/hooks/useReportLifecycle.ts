@@ -75,6 +75,22 @@ export function useReportLifecycle(
       ? (runtimeStatus.message ?? null)
       : sseCancelled
 
+  const terminalEventAutoReconciledRef = useRef<string | null>(null)
+  const hasServerTerminalFailureOrCancel = events.some(
+    event => event.type === 'error' || event.type === 'cancelled',
+  )
+
+  useEffect(() => {
+    if (!id || loadPhase !== 'processing' || !hasServerTerminalFailureOrCancel) {
+      return
+    }
+    if (terminalEventAutoReconciledRef.current === id) {
+      return
+    }
+    terminalEventAutoReconciledRef.current = id
+    refreshCurrentReport()
+  }, [hasServerTerminalFailureOrCancel, id, loadPhase, refreshCurrentReport])
+
   useEffect(() => {
     if (!id || loadPhase !== 'processing' || !isComplete) return
     if (cancelled || sseError) return

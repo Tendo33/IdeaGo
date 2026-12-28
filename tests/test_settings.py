@@ -76,13 +76,14 @@ def test_langgraph_json_parse_max_retries_bounds() -> None:
 
 
 def test_source_global_concurrency_default_and_bounds() -> None:
-    settings = Settings()
-    assert settings.source_global_concurrency == 3
+    settings = Settings(_env_file=None)
+    assert settings.source_global_concurrency == 9
+    assert settings.extractor_max_concurrent_llm == 9
 
     with pytest.raises(ValidationError):
         Settings(source_global_concurrency=0)
     with pytest.raises(ValidationError):
-        Settings(source_global_concurrency=9)
+        Settings(source_global_concurrency=13)
 
 
 def test_aggregation_timeout_default_and_bounds() -> None:
@@ -140,22 +141,29 @@ def test_query_family_weights_defaults_and_overrides() -> None:
 
 
 def test_orchestration_profiles_defaults_and_overrides() -> None:
+    from ideago.config.orchestration import OrchestrationProfile
+
     defaults = Settings().get_orchestration_profiles()
     assert "default" in defaults
+    assert isinstance(defaults["default"], OrchestrationProfile)
     assert defaults["default"]["role_query_budgets"]
 
     overridden = Settings(
         app_type_orchestration_profiles=(
             '{"mobile":{"role_query_budgets":{"user_feedback":6},'
-            '"family_weight_overrides":{"pain_discovery":1.5},'
+            '"family_weight_overrides":{"pain_discovery":1.5,"adjacent_analogy":1.3},'
             '"family_trim_threshold":0.75}}'
         )
     ).get_orchestration_profiles()
     mobile_profile = overridden["mobile"]
-    assert mobile_profile["role_query_budgets"]["user_feedback"] == 6
-    assert mobile_profile["family_weight_overrides"]["pain_discovery"] == pytest.approx(
+    assert isinstance(mobile_profile, OrchestrationProfile)
+    assert mobile_profile.role_query_budgets["user_feedback"] == 6
+    assert mobile_profile.family_weight_overrides["pain_discovery"] == pytest.approx(
         1.5
     )
+    assert mobile_profile.family_weight_overrides[
+        "alternative_discovery"
+    ] == pytest.approx(1.3)
     assert mobile_profile["family_trim_threshold"] == pytest.approx(0.75)
 
 

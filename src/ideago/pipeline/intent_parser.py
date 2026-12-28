@@ -5,14 +5,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 
 from ideago.llm.chat_model import ChatModelClient
 from ideago.llm.prompt_loader import load_prompt
-from ideago.models.research import Intent
+from ideago.models.research import Intent, QueryPlan
 from ideago.observability.log_config import get_logger
 from ideago.pipeline.exceptions import IntentParsingError
 from ideago.pipeline.llm_metrics import TaskLLMMetrics
+from ideago.pipeline.query_planning import resolve_embedded_query_plan
 from ideago.pipeline.text import dedupe_terms
 
 logger = get_logger(__name__)
@@ -122,10 +124,18 @@ class IntentParser(TaskLLMMetrics):
 
     def __init__(self, llm: ChatModelClient) -> None:
         self._llm = llm
+        self._query_plan_by_task: dict[int, QueryPlan] = {}
         super().__init__()
 
+    def pop_query_plan_for_current_task(self) -> QueryPlan | None:
+        """Pop the single-hop QueryPlan resolved during parse() for this task."""
+        task = asyncio.current_task()
+        if task is None:
+            return None
+        return self._query_plan_by_task.pop(id(task), None)
+
     async def parse(self, query: str) -> Intent:
-        """Parse user query into Intent with per-platform search queries.
+        """Parse user query into Intent (and pre-resolve single-hop QueryPlan).
 
         Args:
             query: User's natural language startup idea description.
@@ -144,6 +154,13 @@ class IntentParser(TaskLLMMetrics):
             intent = Intent.model_validate(data)
             intent = _normalize_intent(intent, query=query)
             intent.cache_key = intent.compute_cache_key()
+            task = asyncio.current_task()
+            if task is not None:
+                embedded_plan = resolve_embedded_query_plan(data, intent)
+                if embedded_plan is not None:
+                    self._query_plan_by_task[id(task)] = embedded_plan
+                else:
+                    self._query_plan_by_task.pop(id(task), None)
             return intent
         except IntentParsingError:
             raise

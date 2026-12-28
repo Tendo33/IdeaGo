@@ -491,7 +491,7 @@ async def test_language_gating_skips_chinese_sources_for_english_intent() -> Non
     assert all(any("\u4e00" <= ch <= "\u9fff" for ch in q) for q in bili_queries_zh)
     assert build_queries(Platform.X, en_intent)
 
-    # Verify PipelineNodes.fetch_sources_node makes 0 network calls to skipped zh sources
+    # Verify PipelineNodes.retrieve_and_extract_node makes 0 network calls to skipped zh sources
     network_hits: list[str] = []
 
     def fail_if_zh_called(request: httpx.Request) -> httpx.Response:
@@ -526,7 +526,7 @@ async def test_language_gating_skips_chinese_sources_for_english_intent() -> Non
         source_global_concurrency=3,
         source_runtime_metrics={},
     )
-    out = await nodes.fetch_sources_node(
+    out = await nodes.retrieve_and_extract_node(
         {"intent": en_intent, "query_plan": build_query_plan(en_intent)}  # type: ignore[typeddict-item]
     )
     await cloud_client.close()

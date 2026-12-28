@@ -53,7 +53,7 @@ function ViewModeToggleButton({ icon: Icon, active, ariaLabel, onClick }: ViewMo
       variant={active ? 'chipActive' : 'ghost'}
       size="icon"
       onClick={onClick}
-      className="min-w-[40px] min-h-[40px] border-0 shadow-none focus-visible:ring-inset"
+      className="min-w-[40px] min-h-[40px] [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:min-h-[44px] border-0 shadow-none focus-visible:ring-inset"
       aria-label={ariaLabel}
       aria-pressed={active}
     >
@@ -133,7 +133,7 @@ export function ReportCompetitorSection({
           {t('report.competitors.title', { count: filteredCompetitors.length, total: allCompetitors.length })}
         </h2>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="interactive-surface flex items-center">
+          <div className="interactive-surface flex items-center [@media(pointer:coarse)]:gap-1.5">
             <ViewModeToggleButton
               icon={LayoutGrid}
               active={viewMode === 'grid'}
@@ -186,7 +186,7 @@ export function ReportCompetitorSection({
               id={sortSelectId}
               value={sortBy}
               onChange={event => setSortBy(event.target.value as SortKey)}
-              className="min-h-[36px] py-1.5 pr-1 text-xs font-semibold bg-transparent text-foreground border-none outline-none cursor-pointer appearance-none focus:outline-none"
+              className="min-h-[36px] [@media(pointer:coarse)]:min-h-[44px] py-1.5 pr-1 text-xs font-semibold bg-transparent text-foreground border-none outline-none cursor-pointer appearance-none focus:outline-none"
             >
               {SORT_OPTIONS.map(option => (
                 <option key={option.value} value={option.value}>

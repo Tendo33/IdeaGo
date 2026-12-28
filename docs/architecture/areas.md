@@ -29,8 +29,9 @@ guard that keeps it that way, and what is still open. Paths are relative to
   SQL by `tests/test_quota_default.py`.
 - **Guards:** layer ranks (`test_packages_only_import_lower_layers`);
   contract tests on the report shape (`research.contract.test.ts`).
-- **Open:** D02 (two query-family vocabularies, including two `_slugify`
-  helpers).
+- **Open:** none (`QueryFamily` now unifies all 10 discovery families with
+  backward-compatible planner aliases in `utils/text_utils.canonical_query_family`,
+  and `slugify_term` lives in `utils/text_utils.py`).
 
 ## 3. API and data contracts
 
@@ -82,8 +83,10 @@ guard that keeps it that way, and what is still open. Paths are relative to
 - **Guards:** `test_environment_is_only_read_by_settings` (attribute reads
   and `from os import environ/getenv`); ESLint `no-restricted-syntax` on
   `import.meta.env` outside `runtime.ts`.
-- **Open:** D03 (settings restructuring; orchestration profiles validated
-  twice), D06 (container defaults).
+- **Open:** D06 (container defaults). (`Settings` fields are now split across
+  domain sections in `config/sections.py` + `config/orchestration.py` with
+  single-pass typed `OrchestrationProfile` validation while preserving 100% flat
+  env vars.)
 
 ## 7. Error handling and retries
 

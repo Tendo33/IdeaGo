@@ -17,6 +17,7 @@ from ideago.models.research import (
     EvidenceItem,
     PainSignal,
     Platform,
+    QueryPlan,
     RawResult,
     ResearchReport,
     SourceResult,
@@ -251,6 +252,58 @@ class PipelineNodes:
         self._orchestration_profiles = settings.get_orchestration_profiles()
         self._source_max_age_days = settings.source_max_age_days
 
+    async def raw_cache_lookup_node(self, state: GraphState) -> GraphState:
+        """L1 fast-cache lookup by normalized raw query before invoking Intent LLM."""
+        started_at_ms = int(
+            state.get("pipeline_started_at_ms", int(time.monotonic() * 1000))
+        )
+        if state.get("force_refresh"):
+            return {
+                "is_cache_hit": False,
+                "pipeline_started_at_ms": started_at_ms,
+            }
+
+        lookup_fn = getattr(self._cache, "get_by_query", None)
+        if not callable(lookup_fn):
+            return {
+                "is_cache_hit": False,
+                "pipeline_started_at_ms": started_at_ms,
+            }
+
+        user_id = state.get("user_id", "")
+        report_id = state.get("report_id")
+        cached = await lookup_fn(state["query"], user_id=user_id)
+        if not isinstance(cached, ResearchReport):
+            return {
+                "is_cache_hit": False,
+                "pipeline_started_at_ms": started_at_ms,
+            }
+
+        logger.info("L1 raw-query cache hit for report {}", cached.id)
+        if report_id and cached.id != report_id:
+            now = datetime.now(UTC)
+            cached = cached.model_copy(
+                update={
+                    "id": report_id,
+                    "query": state["query"],
+                    "created_at": now,
+                    "updated_at": now,
+                }
+            )
+            await self._cache.put(cached, user_id=user_id)
+        await _emit(
+            self._callback,
+            EventType.REPORT_READY,
+            "cache",
+            "Found cached report",
+            {"report_id": cached.id, "cache_hit": True},
+        )
+        return {
+            "is_cache_hit": True,
+            "report": cached,
+            "pipeline_started_at_ms": started_at_ms,
+        }
+
     async def parse_intent_node(self, state: GraphState) -> GraphState:
         """Parse natural language query into structured intent."""
         query = state["query"]
@@ -270,6 +323,10 @@ class PipelineNodes:
                 llm_usage,
                 self._intent_parser.pop_llm_metrics_for_current_task(),
             )
+            pop_plan = getattr(
+                self._intent_parser, "pop_query_plan_for_current_task", None
+            )
+            precomputed_plan = pop_plan() if callable(pop_plan) else None
         except IntentParsingError:
             logger.exception("Intent parsing failed")
             await _emit(
@@ -291,11 +348,14 @@ class PipelineNodes:
                 "target_scenario": intent.target_scenario,
             },
         )
-        return {
+        out: GraphState = {
             "intent": intent,
             "pipeline_started_at_ms": started_at_ms,
             "llm_usage": llm_usage,
         }
+        if isinstance(precomputed_plan, QueryPlan):
+            out["query_plan"] = precomputed_plan
+        return out
 
     async def plan_queries_node(self, state: GraphState) -> GraphState:
         """Create a typed query plan before platform adaptation and source fetch."""
@@ -307,11 +367,18 @@ class PipelineNodes:
             "query_planning",
             "Planning retrieval queries...",
         )
-        query_plan = await self._query_planner.plan(intent)
-        llm_usage = _merge_llm_usage(
-            llm_usage,
-            self._query_planner.pop_llm_metrics_for_current_task(),
-        )
+        precomputed_plan = state.get("query_plan")
+        if (
+            isinstance(precomputed_plan, QueryPlan)
+            and type(self._query_planner) is QueryPlanner
+        ):
+            query_plan = precomputed_plan
+        else:
+            query_plan = await self._query_planner.plan(intent)
+            llm_usage = _merge_llm_usage(
+                llm_usage,
+                self._query_planner.pop_llm_metrics_for_current_task(),
+            )
         await _emit(
             self._callback,
             EventType.QUERY_PLANNING_COMPLETED,
@@ -343,7 +410,15 @@ class PipelineNodes:
 
         logger.info("Cache hit for key {}", intent.cache_key)
         if report_id and cached.id != report_id:
-            cached = cached.model_copy(update={"id": report_id})
+            now = datetime.now(UTC)
+            cached = cached.model_copy(
+                update={
+                    "id": report_id,
+                    "query": state["query"],
+                    "created_at": now,
+                    "updated_at": now,
+                }
+            )
             await self._cache.put(cached, user_id=user_id)
         await _emit(
             self._callback,
@@ -357,16 +432,38 @@ class PipelineNodes:
         )
         return {"is_cache_hit": True, "report": cached}
 
-    async def fetch_sources_node(self, state: GraphState) -> GraphState:
-        """Fetch raw results from all available sources concurrently."""
+    async def retrieve_and_extract_node(self, state: GraphState) -> GraphState:
+        """Stream per-source fetch → pre-filter → LLM extraction without stage barriers.
+
+        Native sources enter quality ranking and LLM extraction immediately as
+        soon as their own HTTP fetch completes instead of waiting for slower
+        sources. Tavily fetches concurrently and runs cross-source native URL
+        deduplication right after native HTTP fetches finish (while native LLM
+        extractions are already in flight).
+        """
         intent = state["intent"]
         query_plan = state.get("query_plan")
-        source_results: list[SourceResult] = []
-        raw_by_source: dict[str, list[RawResult]] = {}
-        runtime_orchestration_by_source: dict[str, dict[str, Any]] = {}
+        llm_usage = _normalize_llm_usage(state.get("llm_usage"))
         sources = self._registry.get_available()
 
-        async def _fetch_source(source: DataSource) -> SourceResult | None:
+        raw_by_source: dict[str, list[RawResult]] = {}
+        filtered_by_source: dict[str, list[RawResult]] = {}
+        runtime_orchestration_by_source: dict[str, dict[str, Any]] = {}
+        source_result_by_platform: dict[str, SourceResult] = {}
+
+        native_sources = [s for s in sources if s.platform != Platform.TAVILY]
+        remaining_native_fetches = len(native_sources)
+        native_fetches_done = asyncio.Event()
+        if remaining_native_fetches == 0:
+            native_fetches_done.set()
+
+        def _mark_native_fetch_done() -> None:
+            nonlocal remaining_native_fetches
+            remaining_native_fetches -= 1
+            if remaining_native_fetches <= 0:
+                native_fetches_done.set()
+
+        async def _fetch_single(source: DataSource) -> SourceResult | None:
             platform_name = source.platform.value
             base_queries, orchestration_payload = build_orchestrated_queries(
                 platform=source.platform,
@@ -432,7 +529,6 @@ class PipelineNodes:
                 "runtime_query_concurrency": runtime_query_concurrency,
             }
             diagnostics: dict[str, Any] = {}
-
             try:
                 async with self._source_semaphore:
                     results = await asyncio.wait_for(
@@ -471,11 +567,10 @@ class PipelineNodes:
                 )
                 error_msg = None
                 if has_partial_failure:
-                    partial_reason = (
+                    error_msg = (
                         f"Partial source failure ({len(failed_queries)} failed, "
                         f"{len(timed_out_queries)} timed out queries)"
                     )
-                    error_msg = partial_reason
                     logger.warning(
                         "Source partial failure: platform={}, failed_queries={}, timed_out_queries={}",
                         platform_name,
@@ -552,22 +647,166 @@ class PipelineNodes:
                 )
                 return source_result
 
-        fetch_results = await asyncio.gather(
-            *[_fetch_source(source) for source in sources],
+        async def _extract_single(
+            platform_name: str,
+            ranked_results: list[RawResult],
+        ) -> tuple[
+            str,
+            list[Competitor],
+            list[PainSignal],
+            list[CommercialSignal],
+            list[EvidenceItem],
+            dict[str, Any],
+        ]:
+            await _emit(
+                self._callback,
+                EventType.EXTRACTION_STARTED,
+                f"{platform_name}_extraction",
+                f"Extracting insights from {platform_name}...",
+            )
+            logger.info(
+                "Extractor input for {}: {} ranked results",
+                platform_name,
+                len(ranked_results),
+            )
+            try:
+                async with self._llm_semaphore:
+                    structured = await asyncio.wait_for(
+                        self._extractor.extract_structured(ranked_results, intent),
+                        timeout=self._extraction_timeout,
+                    )
+                logger.info(
+                    "Extracted {} structured competitors from {}",
+                    len(structured.competitors),
+                    platform_name,
+                )
+                await _emit(
+                    self._callback,
+                    EventType.EXTRACTION_COMPLETED,
+                    f"{platform_name}_extraction",
+                    f"Extracted {len(structured.competitors)} competitors from {platform_name}",
+                    {"platform": platform_name, "count": len(structured.competitors)},
+                )
+                return (
+                    platform_name,
+                    structured.competitors,
+                    structured.pain_signals,
+                    structured.commercial_signals,
+                    [*structured.evidence_items, *structured.migration_signals],
+                    self._extractor.pop_llm_metrics_for_current_task(),
+                )
+            except (TimeoutError, ExtractionError) as exc:
+                logger.warning(
+                    "Extraction failed for {}: {}, degrading to raw results",
+                    platform_name,
+                    exc,
+                )
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception(
+                    "Unexpected extraction error for {}, degrading to raw results",
+                    platform_name,
+                )
+
+            degraded = degrade_raw_to_competitors(
+                ranked_results,
+                output_language=intent.output_language,
+            )
+            sr = source_result_by_platform.get(platform_name)
+            if sr is not None:
+                sr.status = SourceStatus.DEGRADED
+                sr.error_msg = extraction_degraded_message(intent.output_language)
+            logger.info(
+                "Falling back to {} degraded competitors from {}",
+                len(degraded),
+                platform_name,
+            )
+            return (
+                platform_name,
+                degraded,
+                [],
+                [],
+                [],
+                self._extractor.pop_llm_metrics_for_current_task(),
+            )
+
+        async def _stream_source_pipeline(
+            source: DataSource,
+        ) -> (
+            tuple[
+                str,
+                list[Competitor],
+                list[PainSignal],
+                list[CommercialSignal],
+                list[EvidenceItem],
+                dict[str, Any],
+            ]
+            | None
+        ):
+            platform_name = source.platform.value
+            is_tavily = source.platform == Platform.TAVILY
+            try:
+                sr = await _fetch_single(source)
+                if sr is not None:
+                    source_result_by_platform[platform_name] = sr
+            finally:
+                if not is_tavily:
+                    _mark_native_fetch_done()
+
+            raw_items = raw_by_source.get(platform_name, [])
+            if not raw_items:
+                return None
+
+            if is_tavily:
+                await native_fetches_done.wait()
+                dedupe_input = {
+                    k: v for k, v in raw_by_source.items() if k != Platform.TAVILY.value
+                }
+                dedupe_input[Platform.TAVILY.value] = raw_items
+                ranked_map = filter_raw_results(
+                    dedupe_input,
+                    max_per_source=self._extractor_max_results,
+                    max_age_days=self._source_max_age_days,
+                )
+                ranked = ranked_map.get(Platform.TAVILY.value, [])
+                if not ranked:
+                    tavily_sr = source_result_by_platform.get(Platform.TAVILY.value)
+                    if tavily_sr is not None:
+                        source_result_by_platform[Platform.TAVILY.value] = (
+                            tavily_sr.model_copy(update={"raw_count": 0})
+                        )
+                    return None
+            else:
+                ranked_map = filter_raw_results(
+                    {platform_name: raw_items},
+                    max_per_source=self._extractor_max_results,
+                    max_age_days=self._source_max_age_days,
+                )
+                ranked = ranked_map.get(platform_name, [])
+                if not ranked:
+                    return None
+
+            filtered_by_source[platform_name] = ranked
+            return await _extract_single(platform_name, ranked)
+
+        pipeline_outcomes = await asyncio.gather(
+            *[_stream_source_pipeline(source) for source in sources],
             return_exceptions=True,
         )
-        for source, result in zip(sources, fetch_results, strict=False):
-            if result is None:
-                continue
-            if isinstance(result, SourceResult):
-                source_results.append(result)
-            elif isinstance(result, Exception):
-                logger.error("Unexpected fetch error: {}", result)
+
+        source_results: list[SourceResult] = []
+        for source, outcome in zip(sources, pipeline_outcomes, strict=False):
+            sr = source_result_by_platform.get(source.platform.value)
+            if sr is not None:
+                source_results.append(sr)
+            elif isinstance(outcome, Exception):
+                logger.error("Unexpected fetch error: {}", outcome)
                 source_results.append(
                     SourceResult(
                         platform=source.platform,
                         status=SourceStatus.FAILED,
-                        error_msg=str(result),
+                        error_msg=str(outcome),
                     )
                 )
 
@@ -642,170 +881,24 @@ class PipelineNodes:
             },
         )
 
-        return {
-            "source_results": source_results,
-            "raw_by_source": raw_by_source,
-        }
-
-    async def pre_filter_node(self, state: GraphState) -> GraphState:
-        """Rank and truncate raw results per source using quality signals."""
-        raw_by_source = state.get("raw_by_source", {})
-        filtered = filter_raw_results(
-            raw_by_source,
-            max_per_source=self._extractor_max_results,
-            max_age_days=self._source_max_age_days,
-        )
         total_before = sum(len(v) for v in raw_by_source.values())
-        total_after = sum(len(v) for v in filtered.values())
+        total_after = sum(len(v) for v in filtered_by_source.values())
         logger.info(
             "Ranked and selected top {} per source: {} → {} results across {} sources",
             self._extractor_max_results,
             total_before,
             total_after,
-            len(filtered),
+            len(filtered_by_source),
         )
-        updated_source_results = state.get("source_results", [])
-        if raw_by_source.get(Platform.TAVILY.value) and not filtered.get(
-            Platform.TAVILY.value
-        ):
-            updated_source_results = [
-                sr.model_copy(update={"raw_count": 0})
-                if sr.platform == Platform.TAVILY
-                else sr
-                for sr in updated_source_results
-            ]
-            return {
-                "filtered_by_source": filtered,
-                "source_results": updated_source_results,
-            }
-        return {"filtered_by_source": filtered}
 
-    async def extract_map_node(self, state: GraphState) -> GraphState:
-        """Extract competitors from raw source results concurrently."""
-        raw_by_source = state.get("filtered_by_source") or state.get(
-            "raw_by_source", {}
-        )
-        intent = state["intent"]
-        source_results = state.get("source_results", [])
         all_competitors: list[Competitor] = []
         extracted_pain_signals: list[PainSignal] = []
         extracted_commercial_signals: list[CommercialSignal] = []
         extracted_evidence_items: list[EvidenceItem] = []
         extracted_count_by_source: dict[str, int] = {}
-        llm_usage = _normalize_llm_usage(state.get("llm_usage"))
 
-        def _degrade_source_extraction(
-            platform_name: str,
-            raw_results: list[RawResult],
-        ) -> list[Competitor]:
-            degraded = degrade_raw_to_competitors(
-                raw_results,
-                output_language=intent.output_language,
-            )
-            for source_result in source_results:
-                if source_result.platform.value == platform_name:
-                    source_result.status = SourceStatus.DEGRADED
-                    source_result.error_msg = extraction_degraded_message(
-                        intent.output_language
-                    )
-            logger.info(
-                "Falling back to {} degraded competitors from {}",
-                len(degraded),
-                platform_name,
-            )
-            return degraded
-
-        async def _extract_for_source(
-            platform_name: str,
-            raw_results: list[RawResult],
-        ) -> tuple[
-            str,
-            list[Competitor],
-            list[PainSignal],
-            list[CommercialSignal],
-            list[EvidenceItem],
-            dict[str, Any],
-        ]:
-            await _emit(
-                self._callback,
-                EventType.EXTRACTION_STARTED,
-                f"{platform_name}_extraction",
-                f"Extracting insights from {platform_name}...",
-            )
-            logger.info(
-                "Extractor input for {}: {} ranked results",
-                platform_name,
-                len(raw_results),
-            )
-            try:
-                async with self._llm_semaphore:
-                    structured = await asyncio.wait_for(
-                        self._extractor.extract_structured(raw_results, intent),
-                        timeout=self._extraction_timeout,
-                    )
-                logger.info(
-                    "Extracted {} structured competitors from {}",
-                    len(structured.competitors),
-                    platform_name,
-                )
-                await _emit(
-                    self._callback,
-                    EventType.EXTRACTION_COMPLETED,
-                    f"{platform_name}_extraction",
-                    f"Extracted {len(structured.competitors)} competitors from {platform_name}",
-                    {"platform": platform_name, "count": len(structured.competitors)},
-                )
-                return (
-                    platform_name,
-                    structured.competitors,
-                    structured.pain_signals,
-                    structured.commercial_signals,
-                    [*structured.evidence_items, *structured.migration_signals],
-                    self._extractor.pop_llm_metrics_for_current_task(),
-                )
-            except (TimeoutError, ExtractionError) as exc:
-                logger.warning(
-                    "Extraction failed for {}: {}, degrading to raw results",
-                    platform_name,
-                    exc,
-                )
-                degraded = _degrade_source_extraction(platform_name, raw_results)
-                return (
-                    platform_name,
-                    degraded,
-                    [],
-                    [],
-                    [],
-                    self._extractor.pop_llm_metrics_for_current_task(),
-                )
-            except asyncio.CancelledError:
-                raise
-            except Exception:
-                logger.exception(
-                    "Unexpected extraction error for {}, degrading to raw results",
-                    platform_name,
-                )
-                degraded = _degrade_source_extraction(platform_name, raw_results)
-                return (
-                    platform_name,
-                    degraded,
-                    [],
-                    [],
-                    [],
-                    self._extractor.pop_llm_metrics_for_current_task(),
-                )
-
-        extraction_tasks = [
-            _extract_for_source(platform_name, raw_results)
-            for platform_name, raw_results in raw_by_source.items()
-            if raw_results
-        ]
-        extraction_results = await asyncio.gather(
-            *extraction_tasks,
-            return_exceptions=True,
-        )
-        for extraction_result in extraction_results:
-            if isinstance(extraction_result, tuple):
+        for outcome in pipeline_outcomes:
+            if isinstance(outcome, tuple):
                 (
                     platform_name,
                     competitors,
@@ -813,18 +906,19 @@ class PipelineNodes:
                     commercial_signals,
                     evidence_items,
                     extractor_metrics,
-                ) = extraction_result
+                ) = outcome
                 all_competitors.extend(competitors)
                 extracted_pain_signals.extend(pain_signals)
                 extracted_commercial_signals.extend(commercial_signals)
                 extracted_evidence_items.extend(evidence_items)
                 extracted_count_by_source[platform_name] = len(competitors)
-                for source_result in source_results:
-                    if source_result.platform.value == platform_name:
-                        source_result.competitors = competitors
+                for sr in source_results:
+                    if sr.platform.value == platform_name:
+                        sr.competitors = competitors
                 llm_usage = _merge_llm_usage(llm_usage, extractor_metrics)
-            elif isinstance(extraction_result, Exception):
-                logger.error("Unexpected extraction error: {}", extraction_result)
+            elif isinstance(outcome, Exception):
+                logger.error("Unexpected streaming pipeline error: {}", outcome)
+
         if extracted_count_by_source:
             logger.info(
                 "Per-source extracted content counts: {}",
@@ -832,11 +926,13 @@ class PipelineNodes:
             )
 
         return {
+            "source_results": source_results,
+            "raw_by_source": raw_by_source,
+            "filtered_by_source": filtered_by_source,
             "all_competitors": all_competitors,
             "extracted_pain_signals": extracted_pain_signals,
             "extracted_commercial_signals": extracted_commercial_signals,
             "extracted_evidence_items": extracted_evidence_items,
-            "source_results": source_results,
             "llm_usage": llm_usage,
         }
 
@@ -1046,13 +1142,15 @@ class PipelineNodes:
         """
         report = state["report"]
         user_id = state.get("user_id", "")
-        await self._cache.put(report, user_id=user_id)
-        await self._cache.put_status(
-            report.id,
-            "complete",
-            report.query,
-            message="Report ready",
-            user_id=user_id,
+        await asyncio.gather(
+            self._cache.put(report, user_id=user_id),
+            self._cache.put_status(
+                report.id,
+                "complete",
+                report.query,
+                message="Report ready",
+                user_id=user_id,
+            ),
         )
         await _emit(
             self._callback,

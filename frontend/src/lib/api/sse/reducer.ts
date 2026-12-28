@@ -33,16 +33,36 @@ export function sseReducer(state: SSEState, action: SSEAction): SSEState {
   switch (action.type) {
     case 'reset':
       return { events: [], pendingEvents: [], isComplete: false, isReconnecting: false, error: null, cancelled: null, pendingTerminalState: null }
-    case 'event':
+    case 'event': {
       if (state.events.some(existing => eventKey(existing) === eventKey(action.event)) ||
           state.pendingEvents.some(existing => eventKey(existing) === eventKey(action.event))) {
         return { ...state, isReconnecting: false }
+      }
+      const isTerminalEvent =
+        action.event.type === 'report_ready' ||
+        action.event.type === 'error' ||
+        action.event.type === 'cancelled'
+      if (isTerminalEvent) {
+        return {
+          ...state,
+          events: [...state.events, ...state.pendingEvents, action.event].slice(-MAX_EVENT_HISTORY),
+          pendingEvents: [],
+          isReconnecting: false,
+        }
+      }
+      if (state.events.length === 0 && state.pendingEvents.length === 0) {
+        return {
+          ...state,
+          events: [action.event],
+          isReconnecting: false,
+        }
       }
       return {
         ...state,
         pendingEvents: [...state.pendingEvents, action.event],
         isReconnecting: false,
       }
+    }
     case 'flush': {
       if (state.pendingEvents.length === 0) {
         if (state.pendingTerminalState) {

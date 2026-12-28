@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/Button'
-import * as Sentry from '@sentry/react'
+import { captureException } from '@/lib/monitoring/sentry'
 import { Component, Suspense, lazy, useEffect, type ReactNode, type ErrorInfo } from 'react'
 import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation, withTranslation, type WithTranslation } from 'react-i18next'
@@ -109,11 +109,7 @@ class ErrorBoundaryInner extends Component<ErrorBoundaryProps, ErrorBoundaryStat
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    // Sentry is initialized at bootstrap but never heard about render crashes,
-    // so the errors users actually hit were invisible in production.
-    Sentry.captureException(error, {
-      contexts: { react: { componentStack: info.componentStack ?? '' } },
-    })
+    captureException(error, info.componentStack ?? '')
     console.error('ErrorBoundary caught:', error, info)
   }
 

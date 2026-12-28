@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
@@ -378,6 +379,7 @@ def _normalize_evidence_entry(entry: object) -> object:
     return normalized
 
 
+@lru_cache(maxsize=4096)
 def _normalize_url(url: str) -> str:
     """Normalize URL for strict source-link verification."""
     if not url:
@@ -513,7 +515,12 @@ def _build_fallback_weaknesses(
 
 def _serialize_raw_for_extraction(raw: RawResult) -> dict[str, Any]:
     if raw.platform != Platform.APPSTORE:
-        return raw.model_dump(mode="json", exclude={"raw_data", "fetched_at"})
+        return {
+            "title": raw.title,
+            "description": raw.description,
+            "url": raw.url,
+            "platform": raw.platform.value,
+        }
 
     appstore_meta = {
         "track_id": raw.raw_data.get("track_id"),

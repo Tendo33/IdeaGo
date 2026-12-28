@@ -194,8 +194,11 @@ export function ReportPage() {
           isReconnecting={isReconnecting}
           loadPhase={loadPhase}
           isComplete={isComplete}
+          isCancelled={Boolean(cancelled)}
+          isRetrying={isRetryingAnalysis}
           reportId={effectiveId}
           onCancel={handleCancel}
+          onRestart={retryCurrentQuery}
         />
 
         {quotaExceeded && (

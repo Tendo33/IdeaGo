@@ -54,6 +54,9 @@ export interface PipelineEventData {
   target_scenario?: string
   platform?: string
   count?: number
+  report_id?: string
+  error_code?: string
+  cache_hit?: boolean
 }
 
 export interface PipelineEvent {

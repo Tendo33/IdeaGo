@@ -5,9 +5,9 @@
 
 from __future__ import annotations
 
-from datetime import UTC
+from datetime import UTC, datetime
 
-from ideago.cache.base import ReportIndex
+from ideago.cache.base import ReportIndex, canonical_raw_query
 from ideago.config.settings import get_settings
 from ideago.http import supabase
 from ideago.http.errors import DependencyUnavailableError
@@ -66,6 +66,54 @@ class SupabaseReportRepository:
         except Exception:
             logger.opt(exception=True).warning("Failed to parse report from DB")
             return None
+
+    async def get_by_query(
+        self, query: str, *, user_id: str = ""
+    ) -> ResearchReport | None:
+        normalized = canonical_raw_query(query)
+        if not normalized:
+            return None
+        if not user_id:
+            self._warn_missing_user_id("get_by_query")
+        ilike_pattern = (
+            "*"
+            + "*".join(supabase.escape_ilike(tok) for tok in normalized.split())
+            + "*"
+        )
+        now_iso = datetime.now(UTC).isoformat()
+        params: dict[str, str] = {
+            "query": f"ilike.{ilike_pattern}",
+            "select": "query,report_data",
+            "order": "created_at.desc",
+            "limit": "5",
+            "user_id": f"eq.{user_id}" if user_id else "is.null",
+            "or": f"(expires_at.is.null,expires_at.gt.{now_iso})",
+        }
+        resp = await supabase.rest(
+            "GET",
+            "reports",
+            accept_json=True,
+            params=params,
+        )
+        if resp.status_code != 200:
+            logger.warning("Supabase get by query failed: {}", resp.status_code)
+            raise DependencyUnavailableError(
+                "report_cache_lookup_failed", dependency="supabase_reports"
+            )
+        rows = resp.json()
+        if not rows:
+            return None
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            if canonical_raw_query(str(row.get("query", ""))) != normalized:
+                continue
+            try:
+                return ResearchReport.model_validate(row["report_data"])
+            except Exception:
+                logger.opt(exception=True).warning("Failed to parse report from DB")
+                return None
+        return None
 
     async def get_by_id(
         self, report_id: str, *, user_id: str = ""

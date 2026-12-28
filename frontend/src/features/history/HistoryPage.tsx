@@ -31,16 +31,17 @@ interface HistoryReportCardProps {
 
 const HistoryReportCard = memo(function HistoryReportCard({ report, isDeleting, onDelete, t, language }: HistoryReportCardProps) {
   return (
-    <div className="group relative flex flex-col sm:flex-row items-start sm:items-center justify-between border-2 border-border bg-card p-5 shadow hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-sm transition-all duration-150 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
-      <div className="mr-6 min-w-0 flex-1 mb-4 sm:mb-0">
-        <Link
-          to={`/reports/${report.id}`}
-          className="truncate block text-lg sm:text-xl font-black text-foreground transition-colors duration-150 group-hover:text-primary outline-none before:absolute before:inset-0"
-          title={report.query}
-        >
+    <div className="group relative flex items-center justify-between gap-4 border-2 border-border bg-card p-4 sm:p-5 shadow hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-sm transition-all duration-150 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
+      <Link
+        to={`/reports/${report.id}`}
+        className="min-w-0 flex-1 py-1 outline-none"
+        title={report.query}
+        aria-label={report.query}
+      >
+        <span className="truncate block text-base sm:text-xl font-black text-foreground transition-colors duration-150 group-hover:text-primary">
           {report.query}
-        </Link>
-        <div className="mt-3 flex flex-wrap items-center gap-2 sm:gap-4 relative z-10 pointer-events-none">
+        </span>
+        <span className="mt-2.5 flex flex-wrap items-center gap-2 sm:gap-3">
           <Badge variant="secondary">
             <Clock className="h-3.5 w-3.5" />
             {formatAppDate(report.created_at, language)}
@@ -49,15 +50,15 @@ const HistoryReportCard = memo(function HistoryReportCard({ report, isDeleting, 
             <Users className="h-3.5 w-3.5" />
             {report.competitor_count} {t('home.competitors')}
           </Badge>
-        </div>
-      </div>
+        </span>
+      </Link>
       <Button
         type="button"
         variant="secondary"
         size="icon"
         onClick={e => onDelete(report.id, e)}
         disabled={isDeleting}
-        className="relative z-10 p-3 text-muted-foreground hover:bg-destructive hover:text-destructive-foreground hover:border-destructive"
+        className="shrink-0 p-3 text-muted-foreground hover:bg-destructive hover:text-destructive-foreground hover:border-destructive"
         aria-label={isDeleting ? t('history.deleting') : t('history.delete')}
       >
         {isDeleting ? (
@@ -167,14 +168,16 @@ export function HistoryPage() {
           {t('history.back')}
         </Link>
 
-        <div className="border-4 border-border bg-card p-6 md:p-10 mb-8 shadow-lg">
-          <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <div className="border-4 border-border bg-card p-6 md:p-8 mb-8 shadow-lg">
+          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
-              <h1 className="text-4xl md:text-5xl font-black uppercase tracking-tighter mb-2">
+              <h1 className="text-3xl md:text-4xl font-black tracking-tight mb-1.5">
                 {t('history.title')}
               </h1>
-              <p className="text-lg font-bold text-muted-foreground uppercase tracking-widest">
-                {t('home.description')}
+              <p className="text-sm font-medium text-muted-foreground font-mono tabular-nums">
+                {isFirstLoad
+                  ? t('loading.page')
+                  : t('history.summaryCount', { count: total })}
               </p>
             </div>
             {showSearchInput && (

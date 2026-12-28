@@ -13,12 +13,15 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, StateGraph
 
 from ideago.cache.base import ReportRepository
 from ideago.models.research import ResearchReport
 from ideago.observability.log_config import get_logger
-from ideago.pipeline.aggregator import Aggregator
+from ideago.pipeline.aggregator import (
+    Aggregator,
+)
 from ideago.pipeline.events import ProgressCallback
 from ideago.pipeline.extractor import Extractor
 from ideago.pipeline.graph_state import GraphState
@@ -29,6 +32,41 @@ from ideago.sources.base import DataSource
 from ideago.sources.registry import SourceRegistry
 
 logger = get_logger(__name__)
+
+_ALLOWED_CHECKPOINT_MSGPACK_MODULES: list[tuple[str, str]] = [
+    ("ideago.models.research", "CommercialSignal"),
+    ("ideago.models.research", "Competitor"),
+    ("ideago.models.research", "ConfidenceMetrics"),
+    ("ideago.models.research", "CostBreakdown"),
+    ("ideago.models.research", "EvidenceCategory"),
+    ("ideago.models.research", "EvidenceItem"),
+    ("ideago.models.research", "EvidenceSummary"),
+    ("ideago.models.research", "Intent"),
+    ("ideago.models.research", "LlmFaultToleranceMeta"),
+    ("ideago.models.research", "OpportunityScoreBreakdown"),
+    ("ideago.models.research", "PainSignal"),
+    ("ideago.models.research", "Platform"),
+    ("ideago.models.research", "QueryFamily"),
+    ("ideago.models.research", "QueryGroup"),
+    ("ideago.models.research", "QueryPlan"),
+    ("ideago.models.research", "QueryRewrite"),
+    ("ideago.models.research", "RawResult"),
+    ("ideago.models.research", "RecommendationType"),
+    ("ideago.models.research", "RelevanceKind"),
+    ("ideago.models.research", "ReportMeta"),
+    ("ideago.models.research", "ResearchReport"),
+    ("ideago.models.research", "SearchQuery"),
+    ("ideago.models.research", "SourceResult"),
+    ("ideago.models.research", "SourceStatus"),
+    ("ideago.models.research", "WhitespaceOpportunity"),
+    ("ideago.pipeline.aggregator", "AggregationResult"),
+]
+
+
+def _build_checkpoint_serde() -> JsonPlusSerializer:
+    return JsonPlusSerializer(
+        allowed_msgpack_modules=_ALLOWED_CHECKPOINT_MSGPACK_MODULES,
+    )
 
 
 class LangGraphEngine:
@@ -56,7 +94,7 @@ class LangGraphEngine:
         max_results_per_source: int,
         extractor_max_results_per_source: int,
         source_global_concurrency: int,
-        max_concurrent_llm: int = 3,
+        max_concurrent_llm: int = 9,
         checkpoint_db_url: str = "",
     ) -> None:
         self._intent_parser = intent_parser
@@ -78,11 +116,90 @@ class LangGraphEngine:
         self._extractor_max_results_per_source = extractor_max_results_per_source
         self._max_concurrent_llm = max_concurrent_llm
         self._source_global_concurrency = max(1, source_global_concurrency)
+        self._saver_cm: Any = None
+        self._saver: Any = None
+        self._saver_loop: asyncio.AbstractEventLoop | None = None
+        self._saver_lock = asyncio.Lock()
+        self._saver_lock_loop: asyncio.AbstractEventLoop | None = None
 
         if self._checkpoint_db_url:
             logger.info("Checkpoint backend: PostgreSQL")
         else:
             logger.info("Checkpoint backend: SQLite ({})", self._checkpoint_db_path)
+
+    def _get_saver_lock(self) -> asyncio.Lock:
+        loop = asyncio.get_running_loop()
+        if self._saver_lock_loop is not loop:
+            self._saver_lock = asyncio.Lock()
+            self._saver_lock_loop = loop
+        return self._saver_lock
+
+    @staticmethod
+    def _is_saver_conn_healthy(saver: Any) -> bool:
+        conn = getattr(saver, "conn", None)
+        if conn is None:
+            return True
+        return not (
+            bool(getattr(conn, "closed", False)) or bool(getattr(conn, "broken", False))
+        )
+
+    async def _ensure_shared_saver(self, *, force_reopen: bool = False) -> Any:
+        loop = asyncio.get_running_loop()
+        if (
+            not force_reopen
+            and self._saver is not None
+            and self._saver_loop is loop
+            and self._is_saver_conn_healthy(self._saver)
+        ):
+            return self._saver
+
+        async with self._get_saver_lock():
+            if (
+                not force_reopen
+                and self._saver is not None
+                and self._saver_loop is loop
+                and self._is_saver_conn_healthy(self._saver)
+            ):
+                return self._saver
+            if self._saver_cm is not None:
+                with contextlib.suppress(Exception):
+                    await self._saver_cm.__aexit__(None, None, None)
+                self._saver_cm = None
+                self._saver = None
+                self._saver_loop = None
+
+            saver_cm, saver = await self._open_checkpoint_saver()
+            try:
+                serde = _build_checkpoint_serde()
+                if hasattr(saver, "serde"):
+                    saver.serde = serde
+                conn = getattr(saver, "conn", None)
+                if (
+                    not self._checkpoint_db_url
+                    and conn is not None
+                    and hasattr(conn, "execute")
+                ):
+                    await conn.execute("PRAGMA busy_timeout=5000;")
+                await saver.setup()
+            except BaseException:
+                await asyncio.shield(saver_cm.__aexit__(*sys.exc_info()))
+                raise
+
+            self._saver_cm = saver_cm
+            self._saver = saver
+            self._saver_loop = loop
+            return saver
+
+    async def close(self) -> None:
+        """Close the shared checkpoint connection cleanly on shutdown."""
+        if self._saver_cm is None:
+            return
+        saver_cm = self._saver_cm
+        self._saver_cm = None
+        self._saver = None
+        self._saver_loop = None
+        with contextlib.suppress(Exception):
+            await asyncio.shield(saver_cm.__aexit__(None, None, None))
 
     def get_all_sources(self) -> list[DataSource]:
         """Return all registered source plugins."""
@@ -124,26 +241,31 @@ class LangGraphEngine:
         )
         thread_id = report_id or str(uuid4())
         config = {"configurable": {"thread_id": thread_id}}
-        saver_cm, saver = await self._open_checkpoint_saver()
+        saver = await self._ensure_shared_saver()
+        graph = self._build_graph(nodes, saver)
         try:
-            await saver.setup()
+            snapshot = await graph.aget_state(config)
+        except Exception as exc:
+            if not self._checkpoint_db_url:
+                raise
+            logger.warning(
+                "Postgres checkpoint connection error ({}); reopening saver once",
+                type(exc).__name__,
+            )
+            saver = await self._ensure_shared_saver(force_reopen=True)
             graph = self._build_graph(nodes, saver)
             snapshot = await graph.aget_state(config)
-            if snapshot.next:
-                result_state = await graph.ainvoke(None, config=config)
-            else:
-                input_state: GraphState = {"query": query}
-                if report_id:
-                    input_state["report_id"] = report_id
-                if user_id:
-                    input_state["user_id"] = user_id
-                if force_refresh:
-                    input_state["force_refresh"] = True
-                result_state = await graph.ainvoke(input_state, config=config)
-        finally:
-            # Shielded so a cancelled run still closes the checkpoint saver.
-            # Inside `finally`, sys.exc_info() is the exception in flight, if any.
-            await asyncio.shield(saver_cm.__aexit__(*sys.exc_info()))
+        if snapshot.next:
+            result_state = await graph.ainvoke(None, config=config)
+        else:
+            input_state: GraphState = {"query": query}
+            if report_id:
+                input_state["report_id"] = report_id
+            if user_id:
+                input_state["user_id"] = user_id
+            if force_refresh:
+                input_state["force_refresh"] = True
+            result_state = await graph.ainvoke(input_state, config=config)
 
         report = result_state.get("report")
         if not isinstance(report, ResearchReport):
@@ -190,18 +312,25 @@ class LangGraphEngine:
 
     def _build_graph(self, nodes: PipelineNodes, saver: Any):
         builder = StateGraph(GraphState)
+        builder.add_node("raw_cache_lookup", nodes.raw_cache_lookup_node)
         builder.add_node("parse_intent", nodes.parse_intent_node)
         builder.add_node("cache_lookup", nodes.cache_lookup_node)
         builder.add_node("plan_queries", nodes.plan_queries_node)
-        builder.add_node("fetch_sources", nodes.fetch_sources_node)
-        builder.add_node("pre_filter", nodes.pre_filter_node)
-        builder.add_node("extract_map", nodes.extract_map_node)
+        builder.add_node("retrieve_and_extract", nodes.retrieve_and_extract_node)
         builder.add_node("merge", nodes.merge_node)
         builder.add_node("analyze", nodes.analyze_node)
         builder.add_node("assemble_report", nodes.assemble_report_node)
         builder.add_node("persist_report", nodes.persist_report_node)
 
-        builder.set_entry_point("parse_intent")
+        builder.set_entry_point("raw_cache_lookup")
+        builder.add_conditional_edges(
+            "raw_cache_lookup",
+            self._route_after_cache,
+            {
+                "cached": END,
+                "fetch": "parse_intent",
+            },
+        )
         builder.add_edge("parse_intent", "cache_lookup")
         builder.add_conditional_edges(
             "cache_lookup",
@@ -211,10 +340,8 @@ class LangGraphEngine:
                 "fetch": "plan_queries",
             },
         )
-        builder.add_edge("plan_queries", "fetch_sources")
-        builder.add_edge("fetch_sources", "pre_filter")
-        builder.add_edge("pre_filter", "extract_map")
-        builder.add_edge("extract_map", "merge")
+        builder.add_edge("plan_queries", "retrieve_and_extract")
+        builder.add_edge("retrieve_and_extract", "merge")
         builder.add_edge("merge", "analyze")
         builder.add_edge("analyze", "assemble_report")
         builder.add_edge("assemble_report", "persist_report")

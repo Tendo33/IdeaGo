@@ -176,6 +176,13 @@ class PipelineTaskRegistry:
         with self._lock:
             return self._tasks.get(report_id)
 
+    def owner_of(self, report_id: str) -> str:
+        with self._lock:
+            task = self._tasks.get(report_id)
+            if task is None or task.done():
+                return ""
+            return self._owners.get(report_id, "")
+
     def snapshot(self) -> list[asyncio.Task[None]]:
         with self._lock:
             return list(self._tasks.values())

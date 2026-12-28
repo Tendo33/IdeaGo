@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-28
+
+Unified hosted edition on `main` (`ghcr.io/tendo33/ideago:latest` and `0.5.0`).
+
+### Added
+- **Agent Reach Cloud 9-Source Retrieval**: Integrated server-side `Xiaohongshu`, `Bilibili`, and `X` sources plus `Reddit` cloud fallback via `AgentReachCloudClient`, with Chinese intent gating (zero requests/charges on non-Chinese queries) and cross-source URL deduplication.
+- **L1 Raw-Query Fast Cache & Single-Hop Planning**: Added case/whitespace-insensitive L1 query cache lookups (zero LLM calls and instant `report_id` reuse on repeat queries) and single-hop `Intent + QueryPlan` generation with automatic fallback to `QueryPlanner`.
+
+### Changed
+- **Streaming Retrieval & Extraction Pipeline**: Replaced the 3-stage `fetch_sources -> pre_filter -> extract_map` barrier with per-source streaming `retrieve_and_extract_node`, lazy orchestrator imports (`-61%` cold start, `-40%` RSS), single-roundtrip owned report reads, and mtime-validated `FileCache` in-memory indexing.
+- **Domain-Sectioned Configuration & Unified `QueryFamily`**: Split `Settings` into cohesive domain sections with startup-validated `OrchestrationProfile` (`ADR-009`) and unified the 10-member `QueryFamily` vocabulary.
+- **Zero-Dependency Native SVG Quadrant & Stamped Progress UI**: Replaced `recharts` (`-343 KB` decoded JS, 38 pruned packages) with a native `<svg>` `LandscapeChart` featuring co-located point de-stacking and a zero-occlusion inspector bar; redesigned live progress into a 5-phase stamped bar and responsive source matrix, lazy-loaded `@sentry/react` only when `SENTRY_DSN` is configured, and added coarse-pointer `44px` touch floors and unified `Pager`.
+
+### Fixed
+- **Concurrency & Recovery**: Eliminated 10-way concurrent SQLite `database is locked` failures via shared long-lived checkpointer connections (`PRAGMA busy_timeout=5000` + Postgres auto-reopen), healed orphaned `processing` SSE streams in `<10 ms` instead of stalling 180s, and preserved user report bookmarks across cache hits.
+
 ## [0.4.3-saas] - 2026-12-25
 
 Hosted edition on `saas`. GitHub pre-release; Docker tag is `0.4.3-saas`

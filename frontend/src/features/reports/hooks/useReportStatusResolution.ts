@@ -170,7 +170,7 @@ function useRevealReport(dispatch: Dispatch<ResolutionAction>) {
     revealTimerRef.current = setTimeout(() => {
       dispatch({ type: 'set_ready_report', report, showReport: true })
       revealTimerRef.current = null
-    }, 100)
+    }, 16)
   }, [clearRevealTimer, dispatch])
 
   const setReadyReportState = useCallback((nextReport: ResearchReport, reveal: boolean) => {

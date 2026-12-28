@@ -42,7 +42,9 @@ from ideago.auth.supabase_admin import (
     refund_quota_charge,
 )
 from ideago.config.settings import get_settings
+from ideago.http import supabase
 from ideago.http.errors import DependencyUnavailableError
+from ideago.models.research import ResearchReport
 from ideago.notifications.service import notify_quota_warning, notify_report_ready
 from ideago.observability.error_catalog import log_error_event
 from ideago.observability.log_config import get_logger
@@ -61,7 +63,7 @@ _EXISTING_SLOT_CONFIRM_TIMEOUT_SECONDS = 10.5
 _EXISTING_SLOT_CONFIRM_INITIAL_DELAY_SECONDS = 0.1
 _EXISTING_SLOT_CONFIRM_MAX_DELAY_SECONDS = 1.5
 _RESERVE_RETRY_MAX = 3
-_CANCEL_WATCH_INTERVAL_SECONDS = 1.0
+_CANCEL_WATCH_INTERVAL_SECONDS = 3.0
 
 
 def _assert_capacity_available(user_id: str) -> None:
@@ -191,6 +193,14 @@ def _was_served_from_cache(run_state: ReportRunState) -> bool:
     )
 
 
+def _was_persisted_by_pipeline(run_state: ReportRunState) -> bool:
+    """True when persist_report_node already wrote complete status & report."""
+    return any(
+        event.type == EventType.REPORT_READY and not bool(event.data.get("cache_hit"))
+        for event in run_state.history_snapshot()
+    )
+
+
 # Quota warnings fired on every request once usage crossed the threshold, so a
 # user near their limit received one email per analysis. One per user per UTC
 # day is the intent. Kept in-process: the quota itself resets daily, the cost of
@@ -230,10 +240,12 @@ async def _watch_shared_cancellation(
 ) -> None:
     """Cancel the local orchestrator task when another worker persisted cancel."""
     while not run_task.done():
+        await asyncio.sleep(_CANCEL_WATCH_INTERVAL_SECONDS)
+        if run_task.done():
+            return
         if await _status_is_cancelled(report_id):
             run_task.cancel()
             return
-        await asyncio.sleep(_CANCEL_WATCH_INTERVAL_SECONDS)
 
 
 async def _run_pipeline(
@@ -265,26 +277,29 @@ async def _run_pipeline(
                 force_refresh=force_refresh,
             )
         )
-        watch_task = asyncio.create_task(
-            _watch_shared_cancellation(report_id, run_task)
-        )
+        if supabase.is_configured():
+            watch_task = asyncio.create_task(
+                _watch_shared_cancellation(report_id, run_task)
+            )
         report = await asyncio.wait_for(
             run_task,
             timeout=get_settings().analysis_total_timeout_seconds,
         )
-        if await _status_is_cancelled(report_id) or (
+        if (
             run_state.history and run_state.history[-1].type == EventType.CANCELLED
-        ):
+        ) or await _status_is_cancelled(report_id):
             logger.info("Skipping completion for cancelled report {}", report_id)
             return
+        already_persisted = _was_persisted_by_pipeline(run_state)
+        if not already_persisted:
+            await _persist_terminal_status(
+                report_id,
+                "complete",
+                query,
+                message="Report ready",
+                user_id=user_id,
+            )
         logger.info("Pipeline completed for report {}", report.id)
-        await _persist_terminal_status(
-            report_id,
-            "complete",
-            query,
-            message="Report ready",
-            user_id=user_id,
-        )
         if _was_served_from_cache(run_state):
             # Nothing was spent producing this, so nothing should be charged.
             app_metrics.increment_event("quota_refunded", reason="cache_hit")
@@ -377,6 +392,17 @@ async def start_analysis(
     """Start a competitor research pipeline for the given idea."""
     query = request.query.strip()
     _assert_capacity_available(user.id)
+
+    if not request.force_refresh and user.id:
+        lookup_fn = getattr(get_cache(), "get_by_query", None)
+        if callable(lookup_fn):
+            existing_cached = await lookup_fn(query, user_id=user.id)
+            if isinstance(existing_cached, ResearchReport):
+                logger.info(
+                    "Fast-returning existing cached report {} for repeat query",
+                    existing_cached.id,
+                )
+                return AnalyzeResponse(report_id=existing_cached.id)
 
     query_hash = hashlib.sha256(query.encode()).hexdigest()[:16]
     report_id = ""
@@ -493,10 +519,21 @@ async def start_analysis(
     return AnalyzeResponse(report_id=report_id)
 
 
-async def _status_terminal_event(report_id: str) -> PipelineEvent | None:
-    """Resolve status-file state into a terminal SSE event if available."""
-    status = await get_cache().get_status(report_id)
+async def _status_terminal_event(
+    report_id: str, *, user_id: str = ""
+) -> PipelineEvent | None:
+    """Resolve status-file (or persisted report) state into a terminal SSE event."""
+    cache = get_cache()
+    status = await cache.get_status(report_id)
     if not status:
+        existing_report = await cache.get_by_id(report_id, user_id=user_id)
+        if isinstance(existing_report, ResearchReport):
+            return PipelineEvent(
+                type=EventType.REPORT_READY,
+                stage="complete",
+                message="Report ready",
+                data={"report_id": report_id, "cache_hit": True},
+            )
         return None
     state = status.get("status")
     if state == "complete":
@@ -560,31 +597,59 @@ async def _confirm_existing_report_is_active(report_id: str) -> bool:
         delay = min(delay * 2, _EXISTING_SLOT_CONFIRM_MAX_DELAY_SECONDS)
 
 
-async def _stream_events(report_id: str) -> AsyncGenerator[dict]:
+async def _heal_orphaned_processing_status(
+    report_id: str,
+    status: dict | None,
+) -> PipelineEvent:
+    """Persist failed stale status immediately when no active slot/runtime exists."""
+    query = str(status.get("query", "") or "") if isinstance(status, dict) else ""
+    user_id = str(status.get("user_id", "") or "") if isinstance(status, dict) else ""
+    message = (
+        "Analysis is still marked processing but no active "
+        "runtime was found. Please retry."
+    )
+    await _persist_terminal_status(
+        report_id,
+        "failed",
+        query,
+        error_code="PIPELINE_PROCESSING_STALE",
+        message=message,
+        user_id=user_id,
+    )
+    return PipelineEvent(
+        type=EventType.ERROR,
+        stage="pipeline",
+        message=message,
+        data={
+            "report_id": report_id,
+            "error_code": "PIPELINE_PROCESSING_STALE",
+        },
+    )
+
+
+async def _stream_events(report_id: str, *, user_id: str = "") -> AsyncGenerator[dict]:
     """Yield replay + live SSE events for a report run."""
     run_state = get_report_run(report_id)
     if run_state is None:
         # No in-process runtime for this report (another worker, or a restart).
-        # Fall back to polling the persisted status — with backoff, because a
-        # fixed 2s poll over the 180s ceiling meant up to 90 PostgREST reads per
-        # connected viewer.
+        # If neither this process nor the shared processing slot registry holds
+        # the report, it is an orphaned status left behind by a restart — heal
+        # immediately instead of stalling the browser for 180 seconds.
         waited = 0.0
         delay = _STATUS_ONLY_INITIAL_DELAY_SECONDS
         while True:
             status = await get_cache().get_status(report_id)
             if status and status.get("status") == "processing":
+                if not await is_processing_report(report_id):
+                    healed = await _heal_orphaned_processing_status(report_id, status)
+                    yield {
+                        "event": healed.type.value,
+                        "data": healed.to_sse(),
+                    }
+                    return
                 if waited >= _STATUS_ONLY_MAX_WAIT_SECONDS:
-                    stale_terminal = PipelineEvent(
-                        type=EventType.ERROR,
-                        stage="pipeline",
-                        message=(
-                            "Analysis is still marked processing but no active "
-                            "runtime was found. Please retry."
-                        ),
-                        data={
-                            "report_id": report_id,
-                            "error_code": "PIPELINE_PROCESSING_STALE",
-                        },
+                    stale_terminal = await _heal_orphaned_processing_status(
+                        report_id, status
                     )
                     yield {
                         "event": stale_terminal.type.value,
@@ -597,7 +662,7 @@ async def _stream_events(report_id: str) -> AsyncGenerator[dict]:
                 delay = min(delay * 2, _STATUS_ONLY_MAX_DELAY_SECONDS)
                 continue
 
-            terminal = await _status_terminal_event(report_id)
+            terminal = await _status_terminal_event(report_id, user_id=user_id)
             if terminal is None:
                 terminal = PipelineEvent(
                     type=EventType.ERROR,
@@ -638,7 +703,7 @@ async def stream_progress(
 ) -> EventSourceResponse:
     """SSE endpoint — stream pipeline progress events for a report."""
     await assert_report_owner(get_cache(), report_id, user.id)
-    return EventSourceResponse(_stream_events(report_id))
+    return EventSourceResponse(_stream_events(report_id, user_id=user.id))
 
 
 @router.delete("/reports/{report_id}/cancel")

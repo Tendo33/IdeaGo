@@ -14,11 +14,11 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 
 from ideago.api.dependencies import (
     get_cache,
+    get_pipeline_task_owner,
     is_report_id_processing,
     release_processing_report,
 )
 from ideago.api.errors import AppError, ErrorCode
-from ideago.api.report_access import assert_report_owner, owns_report
 from ideago.api.schemas import (
     PaginatedReportList,
     ReportDetailV2,
@@ -151,23 +151,36 @@ async def get_report(
     user: AuthUser = Depends(get_current_user),
 ) -> ReportDetailV2 | JSONResponse:
     """Get a completed report by ID. Returns 202 if still processing, 404 if not found."""
+    if not user.id:
+        raise AppError(404, ErrorCode.REPORT_NOT_FOUND, "Report not found")
+
     cache = get_cache()
-    await assert_report_owner(cache, report_id, user.id)
     report = await cache.get_by_id(report_id, user_id=user.id)
     if report is not None:
         return _report_to_detail_v2(report)
 
     if is_report_id_processing(report_id):
         status = await _get_status_for_processing_context(cache, report_id)
-        return JSONResponse(
-            status_code=202,
-            content=_processing_status_from_payload(report_id, status).model_dump(
-                mode="json"
-            ),
+        owner_id = (
+            (status.get("user_id") or "")
+            if status
+            else get_pipeline_task_owner(report_id)
         )
+        if owner_id == user.id:
+            return JSONResponse(
+                status_code=202,
+                content=_processing_status_from_payload(report_id, status).model_dump(
+                    mode="json"
+                ),
+            )
+        raise AppError(404, ErrorCode.REPORT_NOT_FOUND, "Report not found")
 
     status = await cache.get_status(report_id)
-    if status and status.get("status") == "processing":
+    if (
+        status
+        and (status.get("user_id") or "") == user.id
+        and status.get("status") == "processing"
+    ):
         return JSONResponse(
             status_code=202,
             content=_processing_status_from_payload(report_id, status).model_dump(
@@ -184,11 +197,11 @@ async def get_report_status(
     user: AuthUser = Depends(get_current_user),
 ) -> ReportRuntimeStatus:
     """Get report runtime status for processing/failed/cancelled/complete/not_found."""
-    cache = get_cache()
-    if not await owns_report(cache, report_id, user.id):
+    if not user.id:
         app_metrics.increment_event("report_status_not_found", reason="missing_owner")
         return ReportRuntimeStatus(status="not_found", report_id=report_id)
 
+    cache = get_cache()
     report = await cache.get_by_id(report_id, user_id=user.id)
     if report is not None:
         return ReportRuntimeStatus(
@@ -200,10 +213,23 @@ async def get_report_status(
 
     if is_report_id_processing(report_id):
         status_payload = await _get_status_for_processing_context(cache, report_id)
-        return _processing_status_from_payload(report_id, status_payload)
+        owner_id = (
+            (status_payload.get("user_id") or "")
+            if status_payload
+            else get_pipeline_task_owner(report_id)
+        )
+        if owner_id == user.id:
+            return _processing_status_from_payload(report_id, status_payload)
+        app_metrics.increment_event("report_status_not_found", reason="missing_owner")
+        return ReportRuntimeStatus(status="not_found", report_id=report_id)
 
     status_payload = await cache.get_status(report_id)
     if status_payload:
+        if (status_payload.get("user_id") or "") != user.id:
+            app_metrics.increment_event(
+                "report_status_not_found", reason="missing_owner"
+            )
+            return ReportRuntimeStatus(status="not_found", report_id=report_id)
         status_value = status_payload.get("status")
         if isinstance(status_value, str) and status_value in {
             "processing",
@@ -223,8 +249,10 @@ async def get_report_status(
                 updated_at=_parse_status_updated_at(status_payload.get("updated_at")),
                 query=status_payload.get("query"),
             )
+        app_metrics.increment_event("report_status_not_found", reason="missing_status")
+        return ReportRuntimeStatus(status="not_found", report_id=report_id)
 
-    app_metrics.increment_event("report_status_not_found", reason="missing_status")
+    app_metrics.increment_event("report_status_not_found", reason="missing_owner")
     return ReportRuntimeStatus(status="not_found", report_id=report_id)
 
 
@@ -235,8 +263,9 @@ async def delete_report(
     user: AuthUser = Depends(get_current_user),
 ) -> dict:
     """Delete a cached report owned by the authenticated user."""
+    if not user.id:
+        raise AppError(404, ErrorCode.REPORT_NOT_FOUND, "Report not found")
     cache = get_cache()
-    await assert_report_owner(cache, report_id, user.id)
     deleted = await cache.delete(report_id, user_id=user.id)
     if not deleted:
         raise AppError(404, ErrorCode.REPORT_NOT_FOUND, "Report not found")
@@ -259,8 +288,9 @@ async def export_report(
     user: AuthUser = Depends(get_current_user),
 ) -> PlainTextResponse:
     """Export a report as Markdown."""
+    if not user.id:
+        raise AppError(404, ErrorCode.REPORT_NOT_FOUND, "Report not found")
     cache = get_cache()
-    await assert_report_owner(cache, report_id, user.id)
     report = await cache.get_by_id(report_id, user_id=user.id)
     if report is None:
         raise AppError(404, ErrorCode.REPORT_NOT_FOUND, "Report not found")

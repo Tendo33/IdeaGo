@@ -28,13 +28,13 @@ export function buttonVariants({
     'inline-flex items-center justify-center rounded-none font-semibold tracking-wide transition-all duration-150 ease-brutal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:border-border disabled:shadow-none disabled:hover:bg-muted disabled:hover:text-muted-foreground disabled:hover:translate-x-0 disabled:hover:translate-y-0 disabled:hover:shadow-none shrink-0 cursor-pointer'
 
   const sizeClasses = {
-    xs: 'px-2.5 py-1.5 text-xs min-h-[36px] gap-1.5',
+    xs: 'px-2.5 py-1.5 text-xs min-h-[36px] [@media(pointer:coarse)]:min-h-[44px] gap-1.5',
     sm: 'px-4 py-2 text-xs min-h-[44px]',
     md: 'px-6 py-3 text-sm min-h-[44px]',
     lg: 'px-8 py-4 text-lg min-h-[56px]',
     icon: 'min-h-[44px] min-w-[44px] p-2',
-    chip: 'px-3 py-1.5 text-xs min-h-[40px] gap-1.5',
-    inline: 'px-1.5 py-1 text-xs min-h-[32px] gap-1.5',
+    chip: 'px-3 py-1.5 text-xs min-h-[40px] [@media(pointer:coarse)]:min-h-[44px] gap-1.5',
+    inline: 'px-1.5 py-1 text-xs min-h-[32px] [@media(pointer:coarse)]:min-h-[44px] gap-1.5',
   }[size]
 
   const variantClasses = {

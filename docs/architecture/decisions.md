@@ -201,3 +201,34 @@ would also block future backporting to `main`.
 **Enforced by** `tests/test_architecture.py`:
 `test_agent_reach_cloud_calls_go_through_one_client` and
 `test_packages_only_import_lower_layers`.
+
+## ADR-009 Lifecycle checkpointer, single-hop streaming pipeline and single-roundtrip owned reads
+
+Status: accepted
+
+**Context.** Opening and running `setup()` on `AsyncSqliteSaver` /
+`AsyncPostgresSaver` inside every `LangGraphEngine.run()` call caused
+`sqlite3.OperationalError: database is locked` under 10x concurrent analyses.
+Sequentially chaining `IntentParser` and `QueryPlanner` incurred two blocking
+LLM round-trips before retrieval, while a full-stage barrier between
+`fetch_sources`, `pre_filter` and `extract_map` forced fast sources to sit idle
+until the slowest source finished. On the read path, calling
+`assert_report_owner` (`get_report_user_id`) before `get_by_id(report_id, user_id)`
+issued two `reports` SELECT queries for every view and export.
+
+**Decision.**
+- `LangGraphEngine` initializes and reuses one event-loop-scoped checkpoint
+  saver (`PRAGMA busy_timeout=5000` on SQLite) protected by an `asyncio.Lock`
+  and closes it during shutdown.
+- `raw_cache_lookup_node` performs a 0-LLM L1 normalized raw-query lookup
+  before `parse_intent_node`; `IntentParser` embeds single-hop `query_groups`
+  (falling back to deterministic `build_query_plan`), and
+  `retrieve_and_extract_node` streams per-source fetch → pre-filter → LLM
+  extraction immediately while preserving Tavily cross-source native URL
+  deduplication.
+- Owned report reads/exports/deletes authorize and act in a single
+  `user_id`-scoped repository operation (failing closed when `user_id` is empty
+  or mismatched), and orphaned `processing` statuses without an active slot heal
+  immediately on SSE attach instead of stalling 180s.
+
+**Enforced by** `tests/test_analysis_resilience.py` and `tests/test_langgraph_engine.py`.

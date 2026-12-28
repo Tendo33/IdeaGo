@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from typing import TypeVar
 
+from ideago.config.orchestration import (
+    DEFAULT_ORCHESTRATION_PROFILES,
+    OrchestrationProfile,
+)
 from ideago.models.research import Intent, Platform, QueryPlan
 from ideago.observability.log_config import get_logger
 from ideago.pipeline.query_builder import (
@@ -13,6 +18,7 @@ from ideago.pipeline.query_builder import (
 )
 from ideago.sources.query import infer_query_family
 from ideago.utils.coerce import non_negative_float, positive_int
+from ideago.utils.text_utils import canonical_query_family
 
 logger = get_logger(__name__)
 
@@ -58,9 +64,9 @@ def build_orchestrated_queries(
     platform: Platform,
     intent: Intent,
     query_plan: QueryPlan | None,
-    source_query_caps: dict[str, int],
-    family_default_weights: dict[str, float],
-    orchestration_profiles: dict[str, dict[str, object]],
+    source_query_caps: Mapping[str, int],
+    family_default_weights: Mapping[str, float],
+    orchestration_profiles: Mapping[str, OrchestrationProfile | Mapping[str, object]],
 ) -> tuple[list[str], dict[str, object]]:
     """Build weighted, capped query list for one source platform."""
     profile = _resolve_orchestration_profile(orchestration_profiles, intent.app_type)
@@ -95,7 +101,7 @@ def build_orchestrated_queries(
             "selected_family_counts": {},
         }
     family_weights = _merge_family_weights(family_default_weights, profile)
-    trim_threshold = non_negative_float(profile.get("family_trim_threshold")) or 0.0
+    trim_threshold = profile.family_trim_threshold
     trimmed_families = _trim_query_families(
         families=families,
         family_weights=family_weights,
@@ -136,48 +142,64 @@ def build_query_family_coverage(queries: list[str]) -> dict[str, int]:
     return coverage
 
 
+def _coerce_ad_hoc_profile(raw: Mapping[str, object]) -> OrchestrationProfile:
+    """Support ad-hoc raw dicts passed directly in unit tests while runtime uses OrchestrationProfile."""
+    raw_budgets = raw.get("role_query_budgets")
+    budgets: dict[str, int] = {}
+    if isinstance(raw_budgets, Mapping):
+        for k, v in raw_budgets.items():
+            parsed = positive_int(v)
+            if parsed is not None:
+                budgets[str(k)] = parsed
+    raw_overrides = raw.get("family_weight_overrides")
+    overrides: dict[str, float] = {}
+    if isinstance(raw_overrides, Mapping):
+        for k, v in raw_overrides.items():
+            weight = non_negative_float(v)
+            if weight is not None:
+                overrides[canonical_query_family(str(k))] = weight
+    threshold = non_negative_float(raw.get("family_trim_threshold")) or 0.0
+    return OrchestrationProfile(
+        role_query_budgets=budgets,
+        family_weight_overrides=overrides,
+        family_trim_threshold=threshold,
+    )
+
+
 def _resolve_orchestration_profile(
-    orchestration_profiles: dict[str, dict[str, object]],
+    orchestration_profiles: Mapping[str, OrchestrationProfile | Mapping[str, object]],
     app_type: str,
-) -> dict[str, object]:
+) -> OrchestrationProfile:
     app_key = app_type.strip().lower()
-    profile = orchestration_profiles.get(app_key)
-    if isinstance(profile, dict):
-        return profile
-    fallback = orchestration_profiles.get("default", {})
-    return fallback if isinstance(fallback, dict) else {}
+    candidate = orchestration_profiles.get(app_key)
+    if candidate is None:
+        candidate = orchestration_profiles.get("default")
+    if isinstance(candidate, OrchestrationProfile):
+        return candidate
+    if isinstance(candidate, Mapping):
+        return _coerce_ad_hoc_profile(candidate)
+    return DEFAULT_ORCHESTRATION_PROFILES["default"]
 
 
-def _resolve_role_budget(profile: dict[str, object], source_role: str) -> int:
-    role_budgets = profile.get("role_query_budgets", {})
-    if not isinstance(role_budgets, dict):
-        return _DEFAULT_ROLE_QUERY_BUDGET
-    role_cap = positive_int(role_budgets.get(source_role))
-    if role_cap is not None:
-        return role_cap
-    general_cap = positive_int(role_budgets.get("general"))
-    if general_cap is not None:
-        return general_cap
+def _resolve_role_budget(profile: OrchestrationProfile, source_role: str) -> int:
+    budgets = profile.role_query_budgets
+    if source_role in budgets:
+        return budgets[source_role]
+    if "general" in budgets:
+        return budgets["general"]
     return _DEFAULT_ROLE_QUERY_BUDGET
 
 
 def _merge_family_weights(
-    family_default_weights: dict[str, float],
-    profile: dict[str, object],
+    family_default_weights: Mapping[str, float],
+    profile: OrchestrationProfile,
 ) -> dict[str, float]:
-    merged: dict[str, float] = {}
-    for key, value in family_default_weights.items():
-        weight = non_negative_float(value)
-        merged[key] = _DEFAULT_QUERY_FAMILY_WEIGHT if weight is None else weight
-    raw_overrides = profile.get("family_weight_overrides", {})
-    if not isinstance(raw_overrides, dict):
-        return merged
-    for family_name, raw_weight in raw_overrides.items():
-        family_key = str(family_name).strip().lower()
-        if family_key not in merged:
-            continue
-        weight = non_negative_float(raw_weight)
-        if weight is not None:
+    merged = {
+        canonical_query_family(str(key)): float(value)
+        for key, value in family_default_weights.items()
+    }
+    for family_key, weight in profile.family_weight_overrides.items():
+        if family_key in merged:
             merged[family_key] = weight
     return merged
 

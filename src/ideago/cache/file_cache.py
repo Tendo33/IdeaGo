@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from ideago.cache.base import ReportIndex
+from ideago.cache.base import ReportIndex, canonical_raw_query
 from ideago.models.research import ResearchReport
 from ideago.observability.log_config import get_logger
 
@@ -37,6 +37,9 @@ class FileCache:
         self._max_entries = max_entries
         self._index_path = self._dir / "_index.json"
         self._index_lock = threading.Lock()
+        self._cached_index: list[ReportIndex] | None = None
+        self._cached_index_sig: tuple[int, int] | None = None
+        self._cached_by_id: dict[str, ReportIndex] = {}
 
     def _is_expired(self, created_at: datetime, *, has_owner: bool = False) -> bool:
         if has_owner:
@@ -44,15 +47,40 @@ class FileCache:
         age = datetime.now(UTC) - created_at
         return age.total_seconds() > self._ttl_hours * 3600
 
+    def _index_stat_sig(self) -> tuple[int, int] | None:
+        try:
+            st = self._index_path.stat()
+            return (st.st_mtime_ns, st.st_size)
+        except FileNotFoundError:
+            return None
+
+    def _set_cached_index(
+        self, entries: list[ReportIndex], sig: tuple[int, int] | None
+    ) -> None:
+        self._cached_index = list(entries)
+        self._cached_index_sig = sig
+        self._cached_by_id = {entry.report_id: entry for entry in entries}
+
     def _read_index(self) -> list[ReportIndex]:
-        if not self._index_path.exists():
+        sig = self._index_stat_sig()
+        if sig is None:
+            self._set_cached_index([], None)
             return []
+        if self._cached_index is not None and self._cached_index_sig == sig:
+            return list(self._cached_index)
         try:
             data = json.loads(self._index_path.read_text(encoding="utf-8"))
-            return [ReportIndex.model_validate(entry) for entry in data]
+            parsed = [ReportIndex.model_validate(entry) for entry in data]
+            self._set_cached_index(parsed, sig)
+            return list(parsed)
         except Exception:
             logger.warning("Failed to read cache index, starting fresh")
+            self._set_cached_index([], None)
             return []
+
+    def _lookup_entry_by_id(self, report_id: str) -> ReportIndex | None:
+        self._read_index()
+        return self._cached_by_id.get(report_id)
 
     def _write_index(self, entries: list[ReportIndex]) -> None:
         data = [e.model_dump(mode="json") for e in entries]
@@ -62,6 +90,7 @@ class FileCache:
             encoding="utf-8",
         )
         temp_path.replace(self._index_path)
+        self._set_cached_index(entries, self._index_stat_sig())
 
     async def get(self, cache_key: str, *, user_id: str = "") -> ResearchReport | None:
         """Retrieve a cached report by cache key. Returns None if missing or expired.
@@ -76,7 +105,7 @@ class FileCache:
             index = self._read_index()
         for entry in index:
             if entry.cache_key == cache_key:
-                if user_id and entry.user_id != user_id:
+                if entry.user_id != user_id:
                     continue
                 if self._is_expired(entry.created_at, has_owner=bool(entry.user_id)):
                     return None
@@ -89,6 +118,39 @@ class FileCache:
                 except Exception:
                     logger.warning("Failed to read cached report {}", entry.report_id)
                     return None
+        return None
+
+    async def get_by_query(
+        self, query: str, *, user_id: str = ""
+    ) -> ResearchReport | None:
+        """Retrieve a cached report by normalized raw query string (0-LLM L1 cache)."""
+        return await asyncio.to_thread(self._get_by_query_sync, query, user_id)
+
+    def _get_by_query_sync(
+        self, query: str, user_id: str = ""
+    ) -> ResearchReport | None:
+        normalized = canonical_raw_query(query)
+        if not normalized:
+            return None
+        with self._index_lock:
+            index = self._read_index()
+        candidates = sorted(index, key=lambda e: e.created_at, reverse=True)
+        for entry in candidates:
+            if canonical_raw_query(entry.query) != normalized:
+                continue
+            if entry.user_id != user_id:
+                continue
+            if self._is_expired(entry.created_at, has_owner=bool(entry.user_id)):
+                continue
+            report_path = self._dir / f"{entry.report_id}.json"
+            if not report_path.exists():
+                continue
+            try:
+                data = json.loads(report_path.read_text(encoding="utf-8"))
+                return ResearchReport.model_validate(data)
+            except Exception:
+                logger.warning("Failed to read cached report {}", entry.report_id)
+                return None
         return None
 
     async def get_by_id(
@@ -106,8 +168,7 @@ class FileCache:
     ) -> ResearchReport | None:
         if user_id:
             with self._index_lock:
-                index = self._read_index()
-            entry = next((e for e in index if e.report_id == report_id), None)
+                entry = self._lookup_entry_by_id(report_id)
             if entry is None:
                 return None
             if entry.user_id != user_id:
@@ -121,8 +182,7 @@ class FileCache:
             has_owner = bool(user_id)
             if not has_owner:
                 with self._index_lock:
-                    idx = self._read_index()
-                owner_entry = next((e for e in idx if e.report_id == report_id), None)
+                    owner_entry = self._lookup_entry_by_id(report_id)
                 has_owner = bool(owner_entry and owner_entry.user_id)
             if self._is_expired(report.created_at, has_owner=has_owner):
                 return None
@@ -144,11 +204,29 @@ class FileCache:
 
         with self._index_lock:
             index = self._read_index()
-            index = [
-                e
-                for e in index
-                if not (e.cache_key == report.intent.cache_key and e.user_id == user_id)
-            ]
+            if user_id:
+                replaced_ids: list[str] = []
+                index = [e for e in index if e.report_id != report.id]
+            else:
+                replaced_ids = [
+                    e.report_id
+                    for e in index
+                    if not e.user_id
+                    and e.cache_key == report.intent.cache_key
+                    and e.report_id != report.id
+                ]
+                index = [
+                    e
+                    for e in index
+                    if not (
+                        e.report_id == report.id
+                        or (not e.user_id and e.cache_key == report.intent.cache_key)
+                    )
+                ]
+            for stale_id in replaced_ids:
+                stale_file = self._dir / f"{stale_id}.json"
+                if stale_file.exists():
+                    stale_file.unlink()
             index.append(
                 ReportIndex(
                     report_id=report.id,
@@ -227,11 +305,8 @@ class FileCache:
     def _get_report_user_id_sync(self, report_id: str) -> str:
         """Return the user_id for a report, or empty string."""
         with self._index_lock:
-            entries = self._read_index()
-        for entry in entries:
-            if entry.report_id == report_id:
-                return entry.user_id
-        return ""
+            entry = self._lookup_entry_by_id(report_id)
+        return entry.user_id if entry is not None else ""
 
     async def get_report_user_id(self, report_id: str) -> str:
         """Return the user_id for a report, or empty string (async)."""

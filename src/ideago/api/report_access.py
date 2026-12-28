@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from ideago.api.dependencies import get_pipeline_task_owner
 from ideago.api.errors import AppError, ErrorCode
 from ideago.cache.base import ReportRepository
 
 
 async def resolve_report_owner(cache: ReportRepository, report_id: str) -> str:
-    """Owner of the finished report, else of its runtime status, else ``""``."""
+    """Owner of the active local task, finished report, else runtime status, else ``""``."""
+    active_owner = get_pipeline_task_owner(report_id)
+    if active_owner:
+        return active_owner
     owner_id = await cache.get_report_user_id(report_id)
     if owner_id:
         return owner_id

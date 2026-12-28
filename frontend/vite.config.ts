@@ -39,15 +39,12 @@ export default defineConfig({
 						return "i18n-vendor"
 					}
 
-					if (
-						id.includes("node_modules/@supabase/") ||
-						id.includes("node_modules/@sentry/")
-					) {
-						return "service-vendor"
+					if (id.includes("node_modules/@supabase/")) {
+						return "supabase-vendor"
 					}
 
-					if (id.includes("node_modules/recharts")) {
-						return "recharts"
+					if (id.includes("node_modules/@sentry/")) {
+						return "sentry-vendor"
 					}
 
 					if (id.includes("node_modules/framer-motion")) {

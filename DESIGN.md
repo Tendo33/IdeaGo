@@ -6,7 +6,7 @@ Use this document as the visual contract for the hosted product. Values come fro
 
 - Product: IdeaGo, a hosted idea-validation workspace that turns one sentence into a decision-first research report.
 - Audience: founders and builders deciding whether to pursue an idea.
-- Primary task: submit an idea, watch six-source research, read a go / caution / no-go report.
+- Primary task: submit an idea, watch nine-source research, read a go / caution / no-go report.
 - Visual direction: neo-brutalist utility. Hard borders, zero radius, offset shadows, electric blue on tinted paper.
 - Tone: direct, evidence-first, slightly loud. Not playful, not enterprise-soft.
 - Memorable idea: a research instrument that looks like a stamped brief, not a glowing AI dashboard.
@@ -79,7 +79,7 @@ Reuse the existing primitives. Do not install shadcn or a second component syste
 
 ## Implementation mapping
 
-- Component foundation: `frontend/src/components/ui/{Button,Dialog,Alert,Badge,Skeleton}.tsx`
+- Component foundation: `frontend/src/components/ui/{Button,Pager,Dialog,Alert,Badge,Skeleton}.tsx`
 - Token file / CSS variables: `frontend/src/styles/globals.css`
-- Icon set: `lucide-react`, plus authored SVGs for GitHub, Google, LinuxDo, and Hacker News
-- Approved reference components: existing Button / Dialog / Alert / landing mock card. No third-party marketing kits.
+- Icon set: `lucide-react` plus shared brand SVGs in `frontend/src/components/platformIcons.tsx` across all 9 sources (GitHub, Tavily, Hacker News, App Store, Product Hunt, Reddit, Xiaohongshu, Bilibili, X)
+- Data visualization & live progress: zero-dependency native SVG `LandscapeChart.tsx` (zero-occlusion inspector strip, de-stacked scatter points & accessible jump chips) and stamped 5-phase + responsive live source progress matrix (`HorizontalStepper.tsx`, `ReportProgressPane.tsx`). No third-party chart or marketing kits.
